@@ -5,11 +5,11 @@
 O **Autômato Primo** combina duas frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
 
 1. **Aplicação Web Interativa (`dist/` + `checks/`)**:
-   - Testes determinísticos e probabilísticos de primalidade, visualização modular e laboratório RSA/Shor;
-   - Motor **SIQS em WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** escalando nos 16 *Web Workers* do navegador, validado por **3.118 asserções automatizadas** (`checks/math.mjs`, `checks/fast.mjs`, `checks/shor.mjs`).
+   - Testes determinísticos e probabilísticos de primalidade (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers* e **Visualizador Geométrico de Anéis & Órbitas**);
+   - Motor **SIQS em WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** escalando nos 16 *Web Workers* do navegador, validado por **28.351 asserções automatizadas** (`checks/math.mjs`: `25.812`, `checks/fast.mjs`: `2.519`, `checks/shor.mjs`: `20`).
 2. **Motor Nativo Híbrido GPU CUDA PTX + CPU AVX2 em Rust Puro (`rust-siqs/`)**:
    - Implementação *zero-crate* (`100% std`, sem dependências externas e sem exigir CUDA Toolkit instalado — carrega `nvcuda.dll` dinamicamente e compila *inline PTX `7.0`*);
-   - Suporte completo até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
+   - Unifica no mesmo binário o módulo **`--automato`** (**`automato_cyclotomic_u64` Mont64** certificando $M_{61}$ em `1,9853 s` polimoniais na RTX 3070) e o crivo **`SIQS v6`** com suporte completo até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
 
 ---
 

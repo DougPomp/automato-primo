@@ -1,4 +1,7 @@
-# Análise Técnica e Matemática — Autômato Primo (v2)
+# Análise Técnica e Matemática — Autômato Primo (v2 · Referência Histórica)
+
+> [!TIP]
+> **Status na `v6.1.0` (Atualizado):** Este relatório preserva a auditoria matemática original da versão **`v2`**. Desde então, **todas** as 6 recomendações de engenharia da Seção 4 (reaproveitamento de *Workers*, padronização de tipos, atalhos de paridade, MDC em lote e via rápida numérica) foram incorporadas e expandidas com as **5 Evoluções de Anéis & Órbitas** (`r = 8 × R_D`, fatoração por MDC no defeito em `70,0%` dos compostos `< 200k`, anel ciclotômico `Φᵣ(X)` + cota de Lenstra em 16 *Web Workers* e GPU CUDA PTX `--automato`, e Visualizador Geométrico Ao Vivo), validadas por **`28.351` asserções automatizadas** e documentadas em [`teoria_aneis_orbitas_automato_primo.md`](teoria_aneis_orbitas_automato_primo.md).
 
 > [!IMPORTANT]
 > **Veredito Geral:** O projeto **Autômato Primo v2** é matematicamente **sólido, exato e sem falsos positivos ou falsos negativos** em todos os seus modos determinísticos, além de calibrar rigorosamente as garantias probabilísticas acima de $2^{64}$. A suíte nativa passou integralmente em Node v24.22.1 (**432 decisões exatas**, **143 verificações da sonda $r=8$** e **2.517 verificações do modo rápido**), complementada por testes independentes de fronteira em torno de $48!$ e varredura exaustiva até $200.000$.
@@ -7,7 +10,7 @@
 
 ## 1. Arquitetura e Fluxo de Decisão
 
-O pacote está estruturado como uma aplicação web estática sem dependências externas (`zero-dependency`), pronta para hospedagem estática via [hosting.json](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/.openai/hosting.json) e com isolamento total de processamento pesado em `Web Worker`.
+O pacote está estruturado como uma aplicação web estática sem dependências externas (`zero-dependency`), pronta para hospedagem estática via [hosting.json](../.openai/hosting.json) e com isolamento total de processamento pesado em `Web Worker`.
 
 ```mermaid
 flowchart TD
@@ -32,19 +35,19 @@ flowchart TD
 
 | Módulo | Tamanho | Responsabilidade Principal |
 | :--- | ---: | :--- |
-| [engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs) | 10,6 KB | Sonda quadrática $r=8$ e provas determinísticas polinomiais (`aks`, `sinais`, `reciprocos`) |
-| [fast.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/fast.mjs) | 4,4 KB | Miller–Rabin determinístico ($<2^{64}$), Lucas–Lehmer (Mersenne $<2^{4096}$) e MR-32 com CSPRNG |
-| [mapa.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/mapa.mjs) | 3,9 KB | Cálculo $O(1)$ dos 48 primeiros resíduos internos da linha de Pascal e arte fractal $\bmod 2$ |
-| [worker.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/worker.mjs) | 2,1 KB | Orquestração assíncrona, *throttling* de progresso (100 ms) e captura segura de falta de memória |
-| [app.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/app.mjs) | 11,4 KB | Validação de entrada, ciclo de vida do Worker, histórico de sessão e acessibilidade ARIA |
-| [index.html](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/index.html) / [style.css](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/style.css) | 22,2 KB | Layout responsivo *dark-mode*, ícones SVG embutidos e modal explicativo |
-| [math.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/checks/math.mjs) / [fast.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/checks/fast.mjs) | 8,2 KB | Suíte de verificação matemática, casos adversariais de Carmichael e fronteiras IEEE-754 / $2^{64}$ |
+| [engine.mjs](../dist/engine.mjs) | 10,6 KB | Sonda quadrática $r=8$ e provas determinísticas polinomiais (`aks`, `sinais`, `reciprocos`) |
+| [fast.mjs](../dist/fast.mjs) | 4,4 KB | Miller–Rabin determinístico ($<2^{64}$), Lucas–Lehmer (Mersenne $<2^{4096}$) e MR-32 com CSPRNG |
+| [mapa.mjs](../dist/mapa.mjs) | 3,9 KB | Cálculo $O(1)$ dos 48 primeiros resíduos internos da linha de Pascal e arte fractal $\bmod 2$ |
+| [worker.mjs](../dist/worker.mjs) | 2,1 KB | Orquestração assíncrona, *throttling* de progresso (100 ms) e captura segura de falta de memória |
+| [app.mjs](../dist/app.mjs) | 11,4 KB | Validação de entrada, ciclo de vida do Worker, histórico de sessão e acessibilidade ARIA |
+| [index.html](../dist/index.html) / [style.css](../dist/style.css) | 22,2 KB | Layout responsivo *dark-mode*, ícones SVG embutidos e modal explicativo |
+| [math.mjs](../checks/math.mjs) / [fast.mjs](../checks/fast.mjs) | 8,2 KB | Suíte de verificação matemática, casos adversariais de Carmichael e fronteiras IEEE-754 / $2^{64}$ |
 
 ---
 
 ## 2. Auditoria Matemática dos Algoritmos
 
-### 2.1. O Observador $r = 8$ ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L6-L39))
+### 2.1. O Observador $r = 8$ ([engine.mjs](../dist/engine.mjs))
 
 A função `observeR8(n)` verifica a congruência do autômato cíclico de 8 células para $N = 2k + 1 \ge 3$:
 
@@ -58,11 +61,11 @@ Em vez de elevar um vetor denso de 8 coeficientes, o código projeta o problema 
 3. Em $\mathbb{Z}_N[X]/(X^4 + 1)$, tomando $s = X + X^{-1} = X - X^3$ (onde $s^2 = 2$), vale $(1 + X)^{2k+1} = X^k(1 + X)(2 + s)^k$. Como $X^k(1 + X)$ é unidade em $\mathbb{Z}_N[X]/(X^4 + 1)$ (pois $(1+X)(1-X)(1+X^2) = 1 - X^4 \equiv 2$), a igualdade módulo $X^4 + 1$ equivale exatamente a $(2 + \sqrt{2})^k \equiv h_0 + h_1\sqrt{2} \pmod N$.
 4. Aplicando a norma algébrica $N(a + b\sqrt{2}) = a^2 - 2b^2$ a ambos os lados de $(2 + \sqrt{2})^k \equiv h_0 + h_1\sqrt{2} \pmod N$, obtém-se automaticamente $2^{(N-1)/2} \equiv h_0^2 - 2h_1^2 = \left(\frac{2}{N}\right) \pmod N$ (que é exatamente a condição em $X^2 + 1$) e, elevando ao quadrado, $2^{N-1} \equiv 1 \pmod N$ (a condição em $X - 1$).
 
-**Seletividade empírica:** Entre todos os $\approx 82.000$ compostos ímpares menores que $200.000$, **apenas dois** sobrevivem à sonda `observeR8`: $15.841 = 7 \times 31 \times 73$ e $162.401 = 17 \times 41 \times 233$ (ambos devidamente incluídos como controles adversariais em [math.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/checks/math.mjs#L65)).
+**Seletividade empírica:** Entre todos os $\approx 82.000$ compostos ímpares menores que $200.000$, **apenas dois** sobrevivem à sonda `observeR8`: $15.841 = 7 \times 31 \times 73$ e $162.401 = 17 \times 41 \times 233$ (ambos devidamente incluídos como controles adversariais em [math.mjs](../checks/math.mjs)).
 
 ---
 
-### 2.2. As Três Provas Exatas no Laboratório ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L193-L289))
+### 2.2. As Três Provas Exatas no Laboratório ([engine.mjs](../dist/engine.mjs))
 
 Após descartar potências perfeitas (`perfectPower`) e divisores até $r$, todo divisor primo $p \mid N$ satisfaz $p > r$, e o limite de AKS (Agrawal–Kayal–Saxena, *Annals of Mathematics*, 2004) exige certificar $\ell + 1$ polinômios lineares $X + c$ distintos módulo $p$, onde $L = \lceil \log_2 N \rceil$ (exato para $N$ não potência de 2 via `(n - 1n).toString(2).length`), $\operatorname{ord}_r(N) > L^2$ e $\ell = \lfloor \sqrt{\varphi(r)} \cdot L \rfloor \le \varphi(r) - 1 \le r - 2 < p$:
 
@@ -70,13 +73,13 @@ Após descartar potências perfeitas (`perfectPower`) e divisores até $r$, todo
 2. **`sinais` (Sinais opostos):** Impõe $r$ **par** e $N$ **ímpar**. O automorfismo $\sigma: X \mapsto -X$ preserva $(X^r - 1)$ porque $(-X)^r - 1 = X^r - 1$. Assim, $(X + a)^N \equiv X^N + a$ implica $(-X + a)^N \equiv (-X)^N + a \implies (X - a)^N \equiv X^N - a$. Testando $m = \lceil \ell/2 \rceil$ bases positivas, obtêm-se $2m + 1 \ge \ell + 1$ constantes $\{0, \pm 1, \dots, \pm m\}$. Como $r$ é par, $\varphi(r) \le r/2$, logo $\ell \le r/2 - 1 \implies 2m \le \ell + 1 \le r/2 < p$, garantindo que todas as classes positivas e negativas são distintas módulo todo primo $p \mid N$.
 3. **`reciprocos` (Pares recíprocos — destaque algorítmico do projeto):** Funciona para **qualquer** $r$ (inclusive $r$ ímpar primo!). Aplicando o automorfismo $\tau: X \mapsto X^{-1} = X^{r-1}$ em $\mathbb{Z}_N[X]/(X^r - 1)$:
    $$(X^{-1} + a)^N = a^N X^{-N}(X + a^{-1})^N \equiv X^{-N} + a \pmod{X^r - 1, N}$$
-   Multiplicando por $a^{-1} X^N$ e usando o pré-teste escalar de Fermat $a^{N-1} \equiv 1 \pmod N$ ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L211-L215)), segue $a^{-1}a^N \equiv 1 \pmod N$, certificando $(X + a^{-1})^N \equiv X^N + a^{-1}$ gratuitamente!
-   - **Prova de não-colisão módulo $p$:** Para todo $a_i, a_j \in \{2, \dots, \ell + 1\}$, temos $a_i a_j - 1 \le (r - 1)^2 - 1 < r^2$. Se $N$ é composto na etapa polinomial, todos os seus fatores primos são $\ge r + 1$, logo $N \ge (r + 1)^2 > r^2 > a_i a_j - 1 > 0$. Assim, qualquer colisão $a_i \equiv a_j^{-1} \pmod p$ implica $p \mid \gcd(a_i a_j - 1, N) \le a_i a_j - 1 < N$, sendo **obrigatoriamente** capturada como fator próprio na etapa `colisao_reciproca` ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L203-L210))!
+   Multiplicando por $a^{-1} X^N$ e usando o pré-teste escalar de Fermat $a^{N-1} \equiv 1 \pmod N$ ([engine.mjs](../dist/engine.mjs)), segue $a^{-1}a^N \equiv 1 \pmod N$, certificando $(X + a^{-1})^N \equiv X^N + a^{-1}$ gratuitamente!
+   - **Prova de não-colisão módulo $p$:** Para todo $a_i, a_j \in \{2, \dots, \ell + 1\}$, temos $a_i a_j - 1 \le (r - 1)^2 - 1 < r^2$. Se $N$ é composto na etapa polinomial, todos os seus fatores primos são $\ge r + 1$, logo $N \ge (r + 1)^2 > r^2 > a_i a_j - 1 > 0$. Assim, qualquer colisão $a_i \equiv a_j^{-1} \pmod p$ implica $p \mid \gcd(a_i a_j - 1, N) \le a_i a_j - 1 < N$, sendo **obrigatoriamente** capturada como fator próprio na etapa `colisao_reciproca` ([engine.mjs](../dist/engine.mjs))!
    - Além disso, o erro defensivo na linha 221 (`known.size < ell + 1`) é matematicamente inalcançável para entradas válidas, pois ao fim do laço $a = 2 \dots \ell + 1$ o conjunto `known` contém no mínimo $\{0, 2, 3, \dots, \ell + 1\}$, de cardinalidade $\ge \ell + 1$.
 
 ---
 
-### 2.3. Quadrado Cíclico via Kronecker Hexadecimal ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L152-L168))
+### 2.3. Quadrado Cíclico via Kronecker Hexadecimal ([engine.mjs](../dist/engine.mjs))
 
 Em `squareCyclic`, os $r$ coeficientes são empacotados em um único `BigInt` hexadecimal de largura fixa `width = (BigInt(r) * (n - 1n)**2n).toString(16).length`.
 - Como $16^{\text{width}} > r(N - 1)^2$ vale estritamente (mesmo quando $r(N-1)^2$ é potência exata de 16), não ocorre transporte (*carry*) entre blocos vizinhos.
@@ -85,7 +88,7 @@ Em `squareCyclic`, os $r$ coeficientes são empacotados em um único `BigInt` he
 
 ---
 
-### 2.4. Mapa da Linha de Pascal e Modo Rápido ([mapa.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/mapa.mjs#L7-L30) e [fast.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/fast.mjs))
+### 2.4. Mapa da Linha de Pascal e Modo Rápido ([mapa.mjs](../dist/mapa.mjs) e [fast.mjs](../dist/fast.mjs))
 
 - **Redução periódica por $48!$ em `mapCells(n)`:** Para $1 \le k \le 48$, vale $k! \mid 48!$. Logo, reduzindo $r = (N - 1) \bmod 48!$, o produto decrescente preserva $\prod_{j=0}^{k-2}(N - 1 - j) \equiv \prod_{j=0}^{k-2}(r - j) \pmod{k!}$. Dividindo exatamente por $(k - 1)!$, obtém-se $\binom{N-1}{k-1} \equiv \binom{r}{k-1} \pmod k$, e portanto:
   $$\binom{N}{k} \bmod N = \frac{N \cdot \left(\binom{r}{k-1} \bmod k\right)}{k}$$
@@ -117,25 +120,25 @@ Os tempos abaixo foram medidos em Node v24.22.1 chamando `decide(N, method)` dir
 
 Nenhum defeito compromete a correção matemática dos vereditos. Os pontos abaixo são melhorias de engenharia, desempenho e consistência:
 
-1. **Recriação de `Web Worker` a cada execução e sobrescrita de `elapsed` ([app.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/app.mjs#L236-L249)):**
-   - A cada clique em "Executar teste" (ou nos botões de exemplo), `start()` instancia um `new Worker(...)` do zero, carrega os 4 módulos ES, recalcula $48!$, sobrescreve `result.elapsed` (que já havia sido medido com precisão dentro de [worker.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/worker.mjs#L39)) com o tempo total desde o clique na thread principal e em seguida chama `terminate()`.
-   - **Impacto:** Testes que levam $< 0{,}1\text{ ms}$ de matemática exibem o *overhead* de criação da thread ($10\text{–}40\text{ ms}$), tornando o ramo `if (ms < 0.1) return '< 0,1 ms'` em `duration()` ([app.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/app.mjs#L30)) praticamente inalcançável. Reutilizar um único Worker ocioso (chamando `terminate()` apenas em cancelamento ou falha) deixaria a UI instantânea e o cronômetro fiel ao cálculo.
+1. **Recriação de `Web Worker` a cada execução e sobrescrita de `elapsed` ([app.mjs](../dist/app.mjs)):**
+   - A cada clique em "Executar teste" (ou nos botões de exemplo), `start()` instancia um `new Worker(...)` do zero, carrega os 4 módulos ES, recalcula $48!$, sobrescreve `result.elapsed` (que já havia sido medido com precisão dentro de [worker.mjs](../dist/worker.mjs)) com o tempo total desde o clique na thread principal e em seguida chama `terminate()`.
+   - **Impacto:** Testes que levam $< 0{,}1\text{ ms}$ de matemática exibem o *overhead* de criação da thread ($10\text{–}40\text{ ms}$), tornando o ramo `if (ms < 0.1) return '< 0,1 ms'` em `duration()` ([app.mjs](../dist/app.mjs)) praticamente inalcançável. Reutilizar um único Worker ocioso (chamando `terminate()` apenas em cancelamento ou falha) deixaria a UI instantânea e o cronômetro fiel ao cálculo.
 
 2. **Inconsistência de tipo em `result.factor` (`BigInt` vs `string`):**
-   - Em [engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L234) e [worker.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/worker.mjs#L26), `factor` é `string`. Já em [fast.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/fast.mjs#L44) (linhas 44 e 66), `factor` é retornado como `BigInt`. Hoje funciona porque `postMessage` usa *Structured Clone* e a UI converte com `BigInt(...)`, mas qualquer serialização futura (ex.: persistir histórico em `localStorage` via `JSON.stringify`) lançará `TypeError`. Padronizar `String(factor)` em `fast.mjs` elimina o risco.
+   - Em [engine.mjs](../dist/engine.mjs) e [worker.mjs](../dist/worker.mjs), `factor` é `string`. Já em [fast.mjs](../dist/fast.mjs) (linhas 44 e 66), `factor` é retornado como `BigInt`. Hoje funciona porque `postMessage` usa *Structured Clone* e a UI converte com `BigInt(...)`, mas qualquer serialização futura (ex.: persistir histórico em `localStorage` via `JSON.stringify`) lançará `TypeError`. Padronizar `String(factor)` em `fast.mjs` elimina o risco.
 
-3. **Atalho para números pares na API direta de `decide()` ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L236-L241)):**
-   - O filtro `if (evenRing && n % 2n === 0n)` só roda no método `sinais`. Na UI isso não afeta o usuário porque [worker.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/worker.mjs#L25) intercepta pares antes, mas quem consumir `decide(n, 'aks')` ou `decide(n, 'reciprocos')` diretamente como biblioteca para um par grande (ex.: $2^{1000} + 2$) executará `perfectPower` e toda a busca de `chooseModulus` antes de testar $a = 2$. Basta remover `evenRing &&` na linha 237.
+3. **Atalho para números pares na API direta de `decide()` ([engine.mjs](../dist/engine.mjs)):**
+   - O filtro `if (evenRing && n % 2n === 0n)` só roda no método `sinais`. Na UI isso não afeta o usuário porque [worker.mjs](../dist/worker.mjs) intercepta pares antes, mas quem consumir `decide(n, 'aks')` ou `decide(n, 'reciprocos')` diretamente como biblioteca para um par grande (ex.: $2^{1000} + 2$) executará `perfectPower` e toda a busca de `chooseModulus` antes de testar $a = 2$. Basta remover `evenRing &&` na linha 237.
 
-4. **Assimetria de método exibido no "Teste rápido" em $2^{64}$ ([worker.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/worker.mjs#L27-L35)):**
+4. **Assimetria de método exibido no "Teste rápido" em $2^{64}$ ([worker.mjs](../dist/worker.mjs)):**
    - Para $N < 2^{64}$ ímpar no modo `rapido` (como o padrão $N = 35$), o Worker roda `observeR8(n)` **antes** de `fastDecide(n)`, rotulando o método aplicado como `"Observador r = 8"`. Já para $N \ge 2^{64}$ no modo `rapido`, `observeR8(n)` é pulado e divisores pequenos caem em `"Verificação direta"`. A escolha faz sentido didático (exibir o observador logo na abertura em $N = 35$), mas vale ter ciência dessa transição de comportamento em $2^{64}$.
 
 5. **Otimizações opcionais de performance para `engine.mjs`:**
-   - **Via rápida IEEE-754 em `squareCyclic`:** Assim como `validOrder` já usa `Number` quando $r \le 94.906.265$ ([engine.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/engine.mjs#L115)), quando $r(N - 1)^2 < 2^{53}$ (entradas até $\approx 21$ bits), uma convolução simétrica em `Float64Array` reduz o tempo de `squareCyclic` quase pela metade ($94{,}5\text{ ms}$ vs $175{,}3\text{ ms}$ em $N = 65.537$).
+   - **Via rápida IEEE-754 em `squareCyclic`:** Assim como `validOrder` já usa `Number` quando $r \le 94.906.265$ ([engine.mjs](../dist/engine.mjs)), quando $r(N - 1)^2 < 2^{53}$ (entradas até $\approx 21$ bits), uma convolução simétrica em `Float64Array` reduz o tempo de `squareCyclic` quase pela metade ($94{,}5\text{ ms}$ vs $175{,}3\text{ ms}$ em $N = 65.537$).
    - **MDC em lote em `reciprocalPlan`:** Acumular o produto $\prod_j (a \cdot b_j - 1) \bmod N$ a cada base $a$ e tirar um único `gcd(prod, n)` por iteração externa reduz o número de chamadas ao algoritmo de Euclides de $O(\ell^2)$ para $O(\ell)$ (fazendo busca individual apenas se `gcd > 1`).
    - **Progresso intra-base em `witness`:** Para entradas maiores no modo laboratório, emitir progresso a cada 16 ou 32 bits dentro de `witness` (similar ao que `fast.mjs` faz para $\ge 1024$ bits) evitaria que o contador de etapas pareça congelado durante a primeira congruência polinomial.
 
 6. **Pequenos detalhes de UI / limpeza residual:**
    - Clicar nos exemplos (`1.009`, `162.401`) ou em `#switch-fast` preenche o `<input>` sem separador de milhar (`1009`), enquanto clicar no histórico preenche formatado (`formatN(result.n)` $\to$ `1.009`).
-   - Há duas referências órfãs inofensivas de versões anteriores: o seletor `#help-secondary` em [app.mjs](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/app.mjs#L291) e a regra `.presets button[aria-pressed=true]` em [style.css](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/style.css#L5).
-   - No modal "Como funciona" ([index.html](file:///C:/Users/Doug/.gemini/antigravity/brain/cf71a589-cd0b-4053-aeb9-fad30119e56b/scratch/Automato_Primo_v2/dist/index.html#L67)), vale mencionar brevemente junto à explicação da primeira célula ativa que compostos cujo menor fator primo é $> 48$ (como $1.009 \times 1.013 = 1.022.117$) terão as 48 células visíveis iguais a zero porque sua primeira célula ativa está além do recorte exibido.
+   - Há duas referências órfãs inofensivas de versões anteriores: o seletor `#help-secondary` em [app.mjs](../dist/app.mjs) e a regra `.presets button[aria-pressed=true]` em [style.css](../dist/style.css).
+   - No modal "Como funciona" ([index.html](../dist/index.html)), vale mencionar brevemente junto à explicação da primeira célula ativa que compostos cujo menor fator primo é $> 48$ (como $1.009 \times 1.013 = 1.022.117$) terão as 48 células visíveis iguais a zero porque sua primeira célula ativa está além do recorte exibido.

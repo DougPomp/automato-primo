@@ -35,7 +35,6 @@ jobs:
           cp Apresentacao_Foco_Automato_Primo.pdf _site/Apresentacao_Foco_Automato_Primo.pdf
           cp artefatos/apresentacao_automato_primo.html _site/apresentacao.html
           cp artefatos/apresentacao_foco_automato_primo.html _site/apresentacao-automato.html
-          cp artefatos/capturas_interface/final_step_18.png _site/capturas_interface/
           cp artefatos/capturas_interface/final_step_118.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_orbitas_composto.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_orbitas_primo.png _site/capturas_interface/
