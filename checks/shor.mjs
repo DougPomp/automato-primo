@@ -1,0 +1,178 @@
+// node checks/shor.mjs
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import {
+  buildRsaKey,
+  encryptTextRsa,
+  decryptBlocksRsa,
+  generateRsaPair,
+  qftInPlace,
+  runShor,
+  recoverRsaFromFactors,
+  initSiqsContext,
+  createSiqsSieveGenerator,
+  createSiqsAggregator,
+  solveSiqsRelations,
+} from '../dist/shor.mjs';
+
+if (!globalThis.crypto?.getRandomValues) {
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
+}
+
+let tests = 0;
+
+// 1. Unitariedade da QFT exata (Teorema de Parseval)
+{
+  const Q = 256;
+  const re = new Float64Array(Q);
+  const im = new Float64Array(Q);
+  const r = 4, x0 = 1;
+  const M = Math.floor((Q - 1 - x0) / r) + 1;
+  for (let x = x0; x < Q; x += r) re[x] = 1 / Math.sqrt(M);
+  qftInPlace(re, im);
+  let norm = 0;
+  for (let y = 0; y < Q; y++) norm += re[y] * re[y] + im[y] * im[y];
+  assert.ok(Math.abs(norm - 1) < 1e-12, `Norma da QFT: ${norm}`);
+  // Para r=4 e Q=256, toda a probabilidade se concentra exatamente em y = 0, 64, 128, 192 (0.25 cada)
+  for (const peak of [0, 64, 128, 192]) {
+    const p = re[peak] ** 2 + im[peak] ** 2;
+    assert.ok(Math.abs(p - 0.25) < 1e-12, `Pico em ${peak}: ${p}`);
+  }
+  tests++;
+}
+
+// 2. Criptografia RSA completa + Quebra por QFT Quântica Real em múltiplos semiprimos
+const quantumPairs = [
+  [3n, 5n, 'OI'],
+  [3n, 7n, 'RSA'],
+  [5n, 7n, 'OLA!'],
+  [7n, 11n, 'SHOR 94'],
+  [11n, 13n, 'SEGREDO'],
+  [13n, 17n, 'PIX 500'],
+];
+
+for (const [p, q, message] of quantumPairs) {
+  const key = buildRsaKey(p, q);
+  assert.equal(BigInt(key.n), p * q);
+  const enc = encryptTextRsa(message, key.n, key.e);
+  const dec = decryptBlocksRsa(enc.cipherBlocks, key.n, key.d, enc.width);
+  assert.equal(dec.text, message, `Decifragem direta falhou em N=${key.n}`);
+
+  const shor = runShor(key.n, { mode: 'quantico' });
+  assert.equal(shor.status, 'factored', `Shor QFT falhou em N=${key.n}`);
+  assert.deepEqual(shor.factors.map(BigInt), [p, q]);
+  assert.doesNotThrow(() => JSON.stringify(shor));
+
+  const rec = recoverRsaFromFactors(shor.factors[0], shor.factors[1], key.e, enc.cipherBlocks, enc.width);
+  assert.equal(rec.isRsaSemiprime, true);
+  assert.equal(rec.decrypted.text, message, `Mensagem recuperada por Shor divergiu em N=${key.n}`);
+  tests++;
+}
+
+// 3. Emulador de período de Shor (BSGS) em chaves didáticas maiores
+for (const [p, q, message] of [
+  [53n, 59n, 'CHAVE 3127'],
+  [1009n, 1013n, 'AUTÔMATO PRIMO'],
+]) {
+  const key = buildRsaKey(p, q);
+  const enc = encryptTextRsa(message, key.n, key.e);
+  const shor = runShor(key.n, { mode: 'auto' });
+  assert.equal(shor.status, 'factored');
+  assert.equal(shor.modeUsed, 'emulador');
+  assert.deepEqual(shor.factors.map(BigInt), [p, q]);
+  const rec = recoverRsaFromFactors(shor.factors[0], shor.factors[1], key.e, enc.cipherBlocks, enc.width);
+  assert.equal(rec.decrypted.text, message);
+  tests++;
+}
+
+// 4. Sorteio automático de chaves (QFT, 24 bits e 64 bits em Chunks sem memória)
+for (const tier of ['quantum', '24', '64']) {
+  const generated = generateRsaPair(tier);
+  const enc = encryptTextRsa('Douglas', generated.n, generated.e);
+  const t0 = performance.now();
+  const shor = runShor(generated.n, { mode: tier === '64' ? 'chunks' : 'auto' });
+  const dt = (performance.now() - t0).toFixed(1);
+  assert.equal(shor.status, 'factored');
+  const rec = recoverRsaFromFactors(shor.factors[0], shor.factors[1], generated.e, enc.cipherBlocks, enc.width);
+  assert.equal(rec.decrypted.text, 'Douglas');
+  if (tier === '64') {
+    console.log(`  Chave RSA de ${generated.bits} bits quebrada em ${dt} ms via Zero-Memória em Chunks (${shor.totalSteps} passos).`);
+  }
+  tests++;
+}
+
+// 5. Quebra real de chave RSA de 128 bits em núcleo único via Crivo Quadrático Subexponencial (MPQS)
+{
+  const key128 = generateRsaPair('128');
+  assert.ok(key128.bits >= 127);
+  const enc = encryptTextRsa('Douglas 128', key128.n, key128.e);
+  const t0 = performance.now();
+  const shor128 = runShor(key128.n, { mode: 'auto' });
+  const dt = (performance.now() - t0).toFixed(1);
+  assert.equal(shor128.status, 'factored');
+  assert.equal(shor128.modeUsed, 'mpqs');
+  const rec = recoverRsaFromFactors(shor128.factors[0], shor128.factors[1], key128.e, enc.cipherBlocks, enc.width);
+  assert.equal(rec.decrypted.text, 'Douglas 128');
+  console.log(`  Chave RSA de ${key128.bits} bits quebrada em ${dt} ms via SIQS de núcleo único (${shor128.polys} polinômios).`);
+  tests++;
+}
+
+// 6. Quebra real de chave RSA de 160 bits (49 dígitos) em núcleo único via SIQS (Gray + SWAR)
+{
+  const key160 = generateRsaPair('160');
+  assert.ok(key160.bits >= 159);
+  const enc = encryptTextRsa('Douglas 160', key160.n, key160.e);
+  const t0 = performance.now();
+  const shor160 = runShor(key160.n, { mode: 'auto' });
+  const dt = (performance.now() - t0).toFixed(1);
+  assert.equal(shor160.status, 'factored');
+  assert.equal(shor160.modeUsed, 'mpqs');
+  assert.equal(shor160.wasmAccelerated, true, 'Kernel WebAssembly SIMD 128-bit deve estar ativo');
+  const rec = recoverRsaFromFactors(shor160.factors[0], shor160.factors[1], key160.e, enc.cipherBlocks, enc.width);
+  assert.equal(rec.decrypted.text, 'Douglas 160');
+  console.log(`  Chave RSA de ${key160.bits} bits quebrada em ${dt} ms via SIQS Wasm SIMD de núcleo único (${shor160.polys} polinômios).`);
+  tests++;
+}
+
+// 7. Validação do agregador SIQS paralelo (2 fluxos independentes compartilhando o pool de parciais)
+{
+  const key160p = generateRsaPair('160');
+  const ctx = initSiqsContext(key160p.n);
+  const g0 = createSiqsSieveGenerator(ctx, 0);
+  const g1 = createSiqsSieveGenerator(ctx, 1);
+  const agg = createSiqsAggregator(ctx);
+  while (!agg.ready()) {
+    const b0 = g0.nextBatch(16);
+    agg.ingest(b0.polys, b0.fulls, b0.partials);
+    if (agg.ready()) break;
+    const b1 = g1.nextBatch(16);
+    agg.ingest(b1.polys, b1.fulls, b1.partials);
+  }
+  const solved = solveSiqsRelations(ctx, agg.exportPayload());
+  assert.ok(solved && BigInt(key160p.n) % solved.factor === 0n);
+  tests++;
+}
+
+// 8. Geração, cifragem/decifragem e inicialização SIQS sem overflow em chave comercial histórica de 512 bits (155 dígitos)
+{
+  const key512 = generateRsaPair('512');
+  assert.ok(key512.bits >= 511 && key512.bits <= 512);
+  const enc = encryptTextRsa('Douglas 512', key512.n, key512.e);
+  const dec = decryptBlocksRsa(enc.cipherBlocks, key512.n, key512.d, enc.width);
+  assert.equal(dec.text, 'Douglas 512');
+  const ctx512 = initSiqsContext(key512.n);
+  assert.ok(!ctx512.earlyFactor && ctx512.FTotal >= 3000);
+  const gen512 = createSiqsSieveGenerator(ctx512, 0);
+  const b512 = gen512.nextBatch(16);
+  assert.equal(b512.polys, 16);
+  tests++;
+}
+
+// 5. Casos de triagem clássica (primos, pares e potências perfeitas)
+assert.equal(runShor(1009n).status, 'prime');
+assert.equal(runShor(2n).status, 'prime');
+assert.deepEqual(runShor(46n).factors, ['2', '23']);
+assert.deepEqual(runShor(27n).factors, ['3', '9']);
+tests += 4;
+
+console.log(`OK — ${tests} verificações completas de RSA, QFT quântica e Algoritmo de Shor.`);

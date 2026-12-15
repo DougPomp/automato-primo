@@ -1,0 +1,86 @@
+# Autômato Primo Non-Commercial Source-Available License v1.0
+**(Explicit Patent Reservation / Reserva Explícita de Patentes)**
+
+Copyright (c) 2026 Douglas Pompermayer. All Rights Reserved.
+
+This license governs the use of **Autômato Primo** ("the Software"), including its source code, WebAssembly/JavaScript web interface, Rust/CUDA PTX kernels, documentation, benchmarks, and accompanying artifacts. Both the English text and the Portuguese text below form part of this License; in case of dispute involving Brazilian law (Laws No. 9.609/1998, 9.610/1998, and 9.279/1996), both texts shall be interpreted together in the manner most protective of the Licensor's intellectual property and patent rights.
+
+---
+
+## English Terms
+
+### 1. Definitions
+- **"Software"** means the Autômato Primo codebase, PTX/CUDA kernels, WebAssembly modules, documentation, and related files distributed in this repository or its releases.
+- **"Licensor"** means **Douglas Pompermayer**, the copyright holder and author/inventor of the Software.
+- **"Non-Commercial Use"** means personal use, classroom or academic teaching, non-profit scientific research, independent security auditing, and private technical evaluation or public demonstration of the unmodified online demo, provided **no fee, revenue, advertising, SaaS/API subscription, paid consulting, or direct or indirect commercial advantage** is derived therefrom.
+- **"Commercial Use"** means any sale, commercial distribution, commercial licensing, hosted SaaS/PaaS/API offering, paid consulting, commercial cloud/HPC integration, or internal business/production use by a for-profit organization in connection with revenue-generating products or services.
+
+### 2. Limited Copyright Grant (Non-Commercial Use Only)
+Subject to full compliance with this License, the Licensor hereby grants You a worldwide, royalty-free, non-exclusive, non-transferable, non-sublicensable, revocable **copyright-only license** to view, download, compile, execute, study, benchmark, and privately test or demonstrate the Software strictly for **Non-Commercial Use**, provided that:
+1. You retain all copyright notices, `LICENSE`, `PATENTS.md`, and `NOTICE` files intact in every copy or derivative work; and
+2. Any public citation, academic paper, fork, or presentation credits **Douglas Pompermayer** and links to `https://github.com/DougPomp/automato-primo`.
+
+### 3. Restrictions & Commercial Licensing
+You may **NOT**, without a prior separate written Commercial License agreement executed by **Douglas Pompermayer**:
+- use the Software, or any derivative or substantial portion thereof, for any **Commercial Use**;
+- sell, rent, lease, sublicense, or offer the Software as a hosted or managed service; or
+- remove, obscure, or alter any copyright, trademark, or patent reservation notice.
+
+### 4. EXPLICIT RESERVATION OF ALL PATENT RIGHTS — NO PATENT LICENSE GRANTED
+**NOTWITHSTANDING ANYTHING TO THE CONTRARY IN THIS LICENSE OR ANY OTHER NOTICE, ACCESS TO OR USE OF THE SOFTWARE GRANTS NO PATENT LICENSE WHATSOEVER.**
+
+Nothing in this License grants — expressly, by implication, by estoppel, by exhaustion, or otherwise — any license, right, permission, immunity, or non-assertion covenant under **any patents, patent applications, utility models, inventive claims, or industrial property rights** (whether currently filed, pending, granted, or filed in the future in Brazil before the INPI or in any foreign jurisdiction, including PCT, USPTO, EPO, or elsewhere) owned, controlled, or licensable by **Douglas Pompermayer**.
+
+All patent and industrial property rights in and to the architecture, hybrid GPU/CPU workflows, sieve/ECM/Lanczos techniques, and technical solutions implemented in the Software are **STRICTLY AND EXCLUSIVELY RESERVED** by Douglas Pompermayer. Making this repository or its live web demonstration publicly accessible does not waive any patent rights or priority claims where permitted by applicable law (including grace periods under Brazilian Law No. 9.279/1996, Art. 12, and comparable statutes).
+
+Any Commercial Use or any practice of patented or patent-pending claims requires a separate written Patent and/or Commercial License agreement directly with Douglas Pompermayer.
+
+### 5. Trademarks
+This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor (including "Autômato Primo" and "Douglas Pompermayer") to endorse or promote products without prior written permission, except as required for attribution under Section 2.
+
+### 6. Automatic Termination
+Your rights under this License terminate immediately and automatically without notice if You:
+1. breach any term or restriction of this License (including any unauthorized Commercial Use); or
+2. initiate or participate in any patent infringement lawsuit, invalidation action, or claim alleging that the Software infringes any patent.
+
+### 7. Disclaimer of Warranty & Limitation of Liability
+THE SOFTWARE IS PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+---
+
+## Termos em Português (Brasil)
+
+### 1. Definições
+- **"Software"** designa o código-fonte do Autômato Primo, seus módulos WebAssembly/JavaScript, kernels CUDA/PTX em Rust, documentação, relatórios de benchmark e artefatos distribuídos neste repositório ou em suas Releases.
+- **"Licenciante"** designa **Douglas Pompermayer**, autor, titular dos direitos autorais e detentor dos direitos inventivos e de propriedade industrial sobre o Software.
+- **"Uso Não-Comercial"** designa o uso pessoal, educacional, acadêmico, pesquisa científica sem fins lucrativos, auditoria técnica independente e avaliação ou visualização da demonstração pública online, desde que **não haja cobrança, receita, monetização, oferta SaaS/API paga, consultoria remunerada ou vantagem comercial direta ou indireta**.
+- **"Uso Comercial"** designa qualquer venda, licenciamento comercial, distribuição remunerada, oferta em nuvem/SaaS/API comercial, consultoria paga, incorporação em produto ou serviço comercial, ou utilização interna empresarial vinculada a atividade com finalidade lucrativa.
+
+### 2. Concessão Limitada de Direitos Autorais (Apenas Uso Não-Comercial)
+Observado o cumprimento integral desta Licença (nos termos da Lei nº 9.609/1998 e da Lei nº 9.610/1998), o Licenciante concede a Você uma licença mundial, gratuita, não exclusiva, intransferível, não sublicenciável e revogável **exclusivamente de direito autoral** para visualizar, baixar, compilar, executar, estudar, auditar e demonstrar o Software estritamente para **Uso Não-Comercial**, desde que:
+1. Sejam mantidos intactos todos os avisos de autoria, copyright e os arquivos `LICENSE`, `PATENTS.md` e `NOTICE`; e
+2. Qualquer citação pública, artigo acadêmico, fork ou apresentação atribua crédito a **Douglas Pompermayer** com link para `https://github.com/DougPomp/automato-primo`.
+
+### 3. Restrições e Licenciamento Comercial
+É expressamente **PROIBIDO**, sem contrato escrito prévio de Licença Comercial firmado diretamente com **Douglas Pompermayer**:
+- utilizar o Software, ou parte substancial/derivada dele, para qualquer **Uso Comercial**;
+- vender, alugar, sublicenciar ou disponibilizar o Software como serviço hospedado/gerenciado pago; ou
+- remover, ocultar ou alterar avisos de copyright, autoria ou reserva de patentes.
+
+### 4. RESERVA TOTAL DE PATENTES — NENHUMA LICENÇA DE PATENTE CONCEDIDA
+**NADA NESTA LICENÇA CONCEDE — DE FORMA EXPRESSA, IMPLÍCITA, POR PRECLUSÃO (*ESTOPPEL*) OU DE QUALQUER OUTRO MODO — QUALQUER LICENÇA, DIREITO, AUTORIZAÇÃO OU IMUNIDADE SOB QUAISQUER PATENTES, PEDIDOS DE PATENTE, MODELOS DE UTILIDADE, REIVINDICAÇÕES INVENTIVAS OU DIREITOS DE PROPRIEDADE INDUSTRIAL** (presentes, pendentes ou futuros, no Brasil perante o **INPI** nos termos da Lei nº 9.279/1996 ou em qualquer jurisdição estrangeira) de titularidade ou controle de **Douglas Pompermayer**.
+
+Todos os direitos de patente e propriedade industrial sobre a arquitetura, métodos técnicos, implementações híbridas GPU/CPU e otimizações presentes neste projeto são **ESTRITA E EXCLUSIVAMENTE RESERVADOS** ao titular. A disponibilização pública do código ou de sua página demonstrativa não implica renúncia a direitos patentários nem a reivindicações de prioridade ou período de graça previstos na legislação aplicável (incluindo o art. 12 da Lei nº 9.279/1996).
+
+Qualquer Uso Comercial ou exploração de matéria objeto de patente ou pedido de patente depende de autorização prévia, expressa e por escrito de **Douglas Pompermayer**.
+
+### 5. Marcas e Atribuição
+Esta Licença não autoriza o uso do nome "Autômato Primo" ou do nome do autor para endosso comercial ou promocional sem consentimento prévio por escrito, salvo na atribuição obrigatória prevista na Seção 2.
+
+### 6. Rescisão Automática
+Os direitos concedidos por esta Licença extinguem-se imediata e automaticamente, sem necessidade de notificação prévia, caso Você:
+1. viole qualquer cláusula desta Licença (incluindo Uso Comercial não autorizado); ou
+2. promova qualquer ação judicial, administrativa ou contestação patentária contra o Licenciante relativa ao Software.
+
+### 7. Isenção de Garantias e Limitação de Responsabilidade
+O SOFTWARE É FORNECIDO **"NO ESTADO EM QUE SE ENCONTRA" ("AS IS")**, SEM GARANTIAS DE QUALQUER NATUREZA, EXPRESSAS OU IMPLÍCITAS. EM NENHUMA HIPÓTESE O LICENCIANTE SERÁ RESPONSÁVEL POR QUAISQUER DANOS DIRETOS, INDIRETOS, INCIDENTAIS OU LUCROS CESSANTES DECORRENTES DO USO OU DA IMPOSSIBILIDADE DE USO DO SOFTWARE.

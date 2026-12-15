@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
+  <meta name="description" content="Teste números inteiros, veja a evidência na linha de Pascal e explore a quebra de chaves RSA com o Algoritmo de Shor.">
+  <title>Autômato Primo · Laboratório de primalidade, RSA &amp; Shor</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+<svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="i-brand" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><path d="M13 2h6v6h-6zM9 11h6v6H9zM17 11h6v6h-6zM5 20h6v6H5zM13 20h6v6h-6zM21 20h6v6h-6z"/></g></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h10m6 0h2"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
+ <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+ <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 6.5v6l4 2"/></symbol>
+ <symbol id="i-composite" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1.2"/><rect x="2" y="16" width="6" height="6" rx="1.2"/><rect x="16" y="16" width="6" height="6" rx="1.2"/><path d="M12 8v4M5 16v-4h14v4"/></symbol>
+ <symbol id="i-prime" viewBox="0 0 24 24"><path d="m3 12 6 6L21 6"/></symbol>
+ <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.3"/></symbol>
+ <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 1.7 6M3 5v6h6m3-5v6l4 2"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.7 1.6c-.7.9-2.2 1.3-2.2 2.9m0 2.6v.2"/></symbol>
+ <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/><rect x="9" y="9" width="6" height="6" rx=".4"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+ <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></symbol>
+ <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 16c2.5 0 2.5-10 5-10s2.5 12 5 12 2.5-14 5-14 2.5 12 5 12"/></symbol>
+</svg>
+<header class="topbar"><div class="wrap top-inner">
+ <a class="brand" href="#laboratorio" id="brand-home" aria-label="Autômato Primo, início"><span class="brandmark"><svg><use href="#i-brand"/></svg></span><span>Autômato <b>Primo</b></span></a>
+ <nav aria-label="Navegação principal">
+  <button type="button" class="nav-current" id="nav-primality" aria-current="page">Laboratório</button>
+  <button type="button" id="nav-shor">RSA &amp; Shor</button>
+  <button type="button" id="open-help">Como funciona</button>
+ </nav>
+ <div class="local-status"><span></span> Execução local</div>
+</div></header>
+<main class="wrap" id="inicio">
+ <div id="view-primality">
+  <section class="hero" aria-labelledby="title">
+   <div class="hero-copy"><h1 id="title">Teste de primalidade<span>.</span></h1>
+   <p>Descubra se um número é primo e explore a evidência<br class="wide-break"> na linha de Pascal.</p></div>
+   <figure class="hero-figure"><canvas id="hero-art" aria-label="Triângulo de Pascal, resíduos módulo 2"></canvas><figcaption>Pascal <span>/</span> mod 2</figcaption></figure>
+  </section>
+  <section class="panel entry" id="laboratorio" aria-labelledby="entrada-title">
+   <div class="section-title"><svg class="ic accent"><use href="#i-sliders"/></svg><h2 id="entrada-title">Entrada do teste</h2></div>
+   <form id="test-form" novalidate>
+     <div class="fields"><div class="number-field"><label for="number">Número inteiro</label><div class="numeric-wrap"><span aria-hidden="true">N</span><input id="number" name="numero" type="text" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" value="35" placeholder="Digite um inteiro" aria-describedby="input-error"></div></div>
+     <div class="method-field"><label for="method">Método de validação</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="method" name="metodo" aria-describedby="method-hint"><option value="rapido" selected>Teste rápido</option><option value="grh">Miller–Bach · GRH (2026)</option><optgroup label="Provas polinomiais AKS · podem demorar"><option value="reciprocos">Pares recíprocos</option><option value="aks">AKS clássico</option><option value="sinais">Sinais opostos</option></optgroup></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
+     <button class="run" id="run" type="submit"><svg class="ic"><use id="run-icon" href="#i-play"/></svg><span id="run-label">Executar teste</span></button></div>
+     <div id="input-error" class="input-error" role="alert"></div>
+     <p id="method-hint" class="method-hint"></p>
+     <div class="presets"><span>Exemplos</span><button type="button" data-example="23">23</button><button type="button" data-example="35">35</button><button type="button" data-example="1009">1.009</button><button type="button" data-example="162401">162.401</button></div>
+   </form>
+  </section>
+  <div class="analysis">
+   <section class="panel result" id="result-panel" data-state="running" aria-labelledby="result-title">
+    <div class="section-title"><svg class="ic accent"><use href="#i-pulse"/></svg><h2 id="result-title">Resultado</h2><span class="duration"><svg class="ic"><use href="#i-clock"/></svg><span id="duration">—</span></span></div>
+    <div class="verdict-block" aria-live="polite" aria-atomic="true"><div id="result-n" class="mono meta">N = 35</div><div class="verdict-line"><span class="verdict-icon"><svg class="ic"><use id="result-icon" href="#i-clock"/></svg></span><h3 id="verdict">Calculando</h3></div><p id="result-description">Iniciando o observador.</p><p id="evidence" hidden></p></div>
+    <button type="button" id="switch-fast" class="test-action" hidden>Trocar para o teste rápido</button>
+    <div class="method-out"><span>Método aplicado</span><b id="result-method">—</b></div>
+   </section>
+   <section class="panel map" aria-labelledby="map-title">
+    <div class="section-title"><svg class="ic accent"><use href="#i-grid"/></svg><h2 id="map-title">Mapa de células</h2><span id="map-n" class="n-tag mono">N = 35</span></div>
+    <p id="map-summary">Resíduos da linha de Pascal antes do dobramento.</p>
+    <div class="cell-grid" id="cell-grid" role="group" aria-label="Resíduos das células internas"></div>
+    <div class="map-footer"><div id="cell-info" class="mono">Aguardando a linha.</div><div class="legend"><span><i></i>Zero</span><span><i></i>Ativa</span></div></div>
+   </section>
+  </div>
+  <section class="panel history-panel" aria-labelledby="history-title"><div class="section-title"><svg class="ic accent"><use href="#i-history"/></svg><h2 id="history-title">Histórico da sessão</h2><button class="text-button" type="button" id="clear-history">Limpar</button></div><p id="history-empty">Os testes concluídos aparecem aqui.</p><div id="history"></div></section>
+ </div>
+
+ <div id="view-shor" hidden>
+  <section class="hero shor-hero" aria-labelledby="shor-title">
+   <div class="hero-copy">
+    <h1 id="shor-title">RSA &amp; Algoritmo de Shor<span>.</span></h1>
+    <p>Crie um cadeado criptográfico RSA com números primos validados pelo Autômato,<br class="wide-break"> tranque uma mensagem e quebre a chave pública buscando o período quântico.</p>
+   </div>
+  </section>
+
+  <section class="panel entry" id="rsa-builder" aria-labelledby="rsa-builder-title">
+   <div class="section-title"><svg class="ic accent"><use href="#i-lock"/></svg><h2 id="rsa-builder-title">1 · Montar cadeado RSA e cifrar mensagem</h2></div>
+   <form id="rsa-form" novalidate>
+    <div class="rsa-fields">
+     <div><label for="rsa-p">Primo secreto p</label><div class="numeric-wrap"><span aria-hidden="true">p</span><input id="rsa-p" type="text" inputmode="numeric" autocomplete="off" value="5"></div></div>
+     <div><label for="rsa-q">Primo secreto q</label><div class="numeric-wrap"><span aria-hidden="true">q</span><input id="rsa-q" type="text" inputmode="numeric" autocomplete="off" value="7"></div></div>
+     <div><label for="rsa-msg">Mensagem secreta</label><div class="numeric-wrap text-wrap"><span aria-hidden="true">M</span><input id="rsa-msg" type="text" maxlength="24" autocomplete="off" value="OLA" placeholder="Ex.: OLA ou 42"></div></div>
+     <button class="run secondary-run" id="rsa-build" type="submit"><svg class="ic"><use href="#i-lock"/></svg><span>Gerar &amp; Cifrar</span></button>
+    </div>
+    <div id="rsa-error" class="input-error" role="alert" hidden></div>
+    <div class="presets">
+     <span>Pares RSA</span>
+     <button type="button" data-rsa="3,5">15 (3×5)</button>
+     <button type="button" data-rsa="5,7" aria-pressed="true">35 (5×7)</button>
+     <button type="button" data-rsa="11,13">143 (11×13)</button>
+     <button type="button" data-rsa="1009,1013">1.022.117</button>
+     <button type="button" id="rsa-rand-quantum" class="preset-accent">Sortear QFT</button>
+     <button type="button" id="rsa-rand-128" class="preset-accent">Sortear 128 bits</button>
+     <button type="button" id="rsa-rand-160" class="preset-accent">Sortear 160 bits</button>
+     <button type="button" id="rsa-rand-212" class="preset-accent">Desafio 212 bits</button>
+     <button type="button" id="rsa-rand-240" class="preset-accent">Desafio 240 bits</button>
+     <button type="button" id="rsa-rand-256" class="preset-accent">Desafio 256 bits</button>
+     <button type="button" id="rsa-rand-512" class="preset-accent">Desafio 512 bits</button>
+    </div>
+   </form>
+   <div class="rsa-summary">
+    <div class="rsa-box">
+     <div class="rsa-box-head"><span>Chave pública (aberta)</span><button type="button" id="inspect-n" class="inline-link">Ver N no Laboratório</button></div>
+     <div id="rsa-public-out" class="mono rsa-val">N = 35 · e = 5</div>
+    </div>
+    <div class="rsa-box">
+     <div class="rsa-box-head"><span>Pacote cifrado (interceptado)</span><span id="rsa-cipher-meta" class="dim-note"></span></div>
+     <div id="rsa-cipher-out" class="mono rsa-val">—</div>
+    </div>
+    <div class="rsa-box">
+     <div class="rsa-box-head"><span>Chave privada original</span><button type="button" id="toggle-secret" class="inline-link">Revelar segredo</button></div>
+     <div id="rsa-private-out" class="mono rsa-val muted-val">Oculta para simular o atacante</div>
+    </div>
+   </div>
+  </section>
+
+  <section class="panel entry shor-attack" aria-labelledby="shor-attack-title">
+   <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="shor-attack-title">2 · Atacar chave pública com o Algoritmo de Shor</h2></div>
+   <form id="shor-form" novalidate>
+    <div class="fields shor-fields">
+     <div class="number-field"><label for="shor-n">Módulo público alvo</label><div class="numeric-wrap"><span aria-hidden="true">N</span><input id="shor-n" type="text" inputmode="text" autocomplete="off" value="35" placeholder="Digite o N público"></div></div>
+     <div class="method-field"><label for="shor-mode">Motor de ataque</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="shor-mode"><option value="auto" selected>Automático</option><option value="mpqs">Crivo SIQS (128–512+ bits)</option><option value="chunks">Zero-Memória (Chunks)</option><option value="quantico">QFT Quântica (≤ 1.023)</option><option value="emulador">Emulador BSGS (≤ 40 bits)</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
+     <div class="cores-field"><label for="shor-cores">Núcleos (SIQS)</label><div class="select-wrap"><svg class="ic"><use href="#i-sliders"/></svg><select id="shor-cores"><option value="1">1 núcleo</option><option value="2">2 núcleos</option><option value="4">4 núcleos</option><option value="8">8 núcleos</option><option value="max" selected>Máximo</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
+     <button class="run" id="shor-run" type="submit"><svg class="ic"><use id="shor-run-icon" href="#i-play"/></svg><span id="shor-run-label">Quebrar com Shor</span></button>
+    </div>
+    <div id="shor-error" class="input-error" role="alert" hidden></div>
+    <p id="shor-hint" class="method-hint"></p>
+   </form>
+  </section>
+
+  <div class="analysis">
+   <section class="panel result" id="shor-result-panel" data-state="prime" aria-labelledby="shor-res-title">
+    <div class="section-title"><svg class="ic accent"><use href="#i-unlock"/></svg><h2 id="shor-res-title">Resultado do ataque</h2><span class="duration"><svg class="ic"><use href="#i-clock"/></svg><span id="shor-duration">—</span></span></div>
+    <div class="verdict-block" aria-live="polite" aria-atomic="true">
+     <div id="shor-result-n" class="mono meta">N = 35</div>
+     <div class="verdict-line"><span class="verdict-icon"><svg class="ic"><use id="shor-result-icon" href="#i-unlock"/></svg></span><h3 id="shor-verdict">Pronto</h3></div>
+     <p id="shor-description">Execute o ataque para fatorar N e reconstruir a chave privada.</p>
+     <p id="shor-factors" class="evidence-badge" hidden></p>
+     <div id="shor-unlocked" class="unlocked-card" hidden>
+      <div class="unlocked-label">Chave RSA reconstruída &amp; mensagem destrancada</div>
+      <div id="shor-recovered-d" class="mono unlocked-meta"></div>
+      <div id="shor-recovered-msg" class="mono unlocked-msg"></div>
+     </div>
+    </div>
+    <div class="method-out"><span>Motor aplicado</span><b id="shor-method-out">—</b></div>
+   </section>
+
+   <section class="panel map" aria-labelledby="shor-vis-title">
+    <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="shor-vis-title">Espectro quântico / Período</h2><span id="shor-vis-tag" class="n-tag mono">—</span></div>
+    <p id="shor-vis-summary">A Transformada Quântica de Fourier concentra as probabilidades em múltiplos de Q / r.</p>
+    <div class="shor-canvas-wrap"><canvas id="shor-canvas" aria-label="Gráfico de interferência quântica ou ciclo modular de Shor"></canvas></div>
+    <div class="map-footer"><div id="shor-vis-info" class="mono">Aguardando execução.</div><div class="legend"><span><i class="leg-bar"></i>Amplitude</span><span><i class="leg-peak"></i>Medição / marco</span></div></div>
+   </section>
+  </div>
+
+  <section class="panel history-panel" aria-labelledby="shor-steps-title">
+   <div class="section-title"><svg class="ic accent"><use href="#i-history"/></svg><h2 id="shor-steps-title">Diário passo a passo de Shor</h2></div>
+   <ol id="shor-steps" class="shor-steps"></ol>
+  </section>
+ </div>
+</main>
+<footer class="wrap foot"><span>Autômato Primo · <a href="https://github.com/DougPomp/automato-primo" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/LICENSE" target="_blank" rel="noopener">Licença</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/PATENTS.md" target="_blank" rel="noopener">Patentes</a></span><span>© 2026 Douglas Pompermayer · Uso Não-Comercial · Direitos de Patente Reservados</span></footer>
+<dialog id="help" aria-labelledby="help-title"><div class="dialog-inner"><div class="section-title"><svg class="ic accent"><use href="#i-help"/></svg><h2 id="help-title">Como funciona</h2><button type="button" id="close-help" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
+<h3>O que as células mostram?</h3><p>Cada célula exibe o resto de um coeficiente da linha de Pascal ao dividir pelo número testado. Para um primo, todos os restos internos são zero. Em um composto, a primeira célula ativa tem como índice o menor fator primo e como valor o outro fator — em 35, a célula 5 contém 7. Como o painel mostra até as 48 primeiras células, compostos cujo menor fator primo seja maior que 48 aparecem com todas as 48 células visíveis em zero.</p>
+<h3>O que significa “Provavelmente primo”?</h3><p>O teste rápido dá um resultado exato para inteiros positivos de até 64 bits. Acima dessa faixa, também consegue provar casos específicos, como certos números de Mersenne. Nos demais casos, o Miller–Rabin sorteia 32 bases. Se o número for composto, a chance de passar por todas é de no máximo 1 em 2⁶⁴. Quando uma base revela que o número é composto, o resultado é definitivo.</p>
+<h3>Como testar com o Autômato?</h3><p>Escolha um dos três métodos de pesquisa. O observador de oito posições procura um resíduo que prove que a entrada é composta. Se o resíduo for zero, o programa segue para a prova selecionada. <strong>Pares recíprocos</strong> reaproveita um cálculo para conferir duas bases. <strong>AKS clássico</strong> testa as bases positivas. <strong>Sinais opostos</strong> verifica pares de bases positivas e negativas. Essas provas podem levar minutos ou horas para entradas grandes.</p>
+<h3>Como funcionam o RSA e o Algoritmo de Shor?</h3><p>O <strong>RSA</strong> multiplica dois números primos secretos (validados pelo próprio Autômato) para formar o cadeado público <strong>N = p × q</strong>. Trancar mensagens com <strong>N</strong> é rápido, mas descobrir quais primos formaram um <strong>N</strong> gigante é inviável em computadores comuns. O <strong>Algoritmo de Shor</strong> começa rodando testes clássicos de paridade, primalidade e potência perfeita; depois sorteia uma base <strong>a</strong> e usa a <strong>Transformada Quântica de Fourier (QFT)</strong> para medir o período de repetição <strong>r</strong> de <strong>aˣ mod N</strong>. Quando <strong>r</strong> é par, o cálculo de <strong>MDC(a^(r/2) ± 1, N)</strong> revela <strong>p</strong> e <strong>q</strong>, reconstrói a chave privada e destranca a mensagem. Neste navegador, entradas até 1.023 simulam as amplitudes quânticas reais da QFT, e entradas maiores usam um emulador matemático de período.</p>
+<h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong> para funções L de Dirichlet — cuja formalização em Lean assistida por IA foi anunciada em novembro de 2026 —, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio, certificando primos de centenas de bits em milissegundos. Já na fatoração RSA, mesmo com a GRH valendo, o problema permanece subexponencial — mas ela garante a abundância de pequenos resíduos quadráticos que alimentam o multiplicador de Knuth–Schroeppel no <strong>SIQS</strong>.</p>
+<p>Todos os cálculos rodam neste navegador. Números grandes podem exigir bastante tempo e memória. Você pode interromper um teste a qualquer momento.</p></div></dialog>
+<noscript>Ative o JavaScript para executar o autômato neste navegador.</noscript>
+<script type="module" src="./app.mjs?v=14"></script></body></html>

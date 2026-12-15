@@ -1,0 +1,59 @@
+# Relatório Técnico Consolidado · Evolução do Motor SIQS (`v1` a `v6`) e Quebra do RSA-100
+
+## 1. Visão Geral do Projeto
+
+O **Autômato Primo** combina duas frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
+
+1. **Aplicação Web Interativa (`dist/` + `checks/`)**:
+   - Testes determinísticos e probabilísticos de primalidade, visualização modular e laboratório RSA/Shor;
+   - Motor **SIQS em WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** escalando nos 16 *Web Workers* do navegador, validado por **3.118 asserções automatizadas** (`checks/math.mjs`, `checks/fast.mjs`, `checks/shor.mjs`).
+2. **Motor Nativo Híbrido GPU CUDA PTX + CPU AVX2 em Rust Puro (`rust-siqs/`)**:
+   - Implementação *zero-crate* (`100% std`, sem dependências externas e sem exigir CUDA Toolkit instalado — carrega `nvcuda.dll` dinamicamente e compila *inline PTX `7.0`*);
+   - Suporte completo até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
+
+---
+
+## 2. Linha do Tempo de Otimização (`v1` → `v6`)
+
+Hardware de referência dos testes empíricos: **Intel Core i7-11800H (8C/16T, AVX2) + NVIDIA GeForce RTX 3070 Laptop GPU (40 SMs · Compute 8.6 · 4 MB L2 · 100 KB SRAM/SM)**.
+
+| Versão | Arquitetura Principal | RSA-256 (`33062547...`) | Taxa 256b | RSA-300 (90–91 díg.) | Marco Alcançado |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| **`v1`** | Rust nativo multi-thread escalar (16 threads CPU) | `44,469 s` | ~17.880 pol./s | — | Base nativa em Rust puro |
+| **`v2`** | Crivo vetorial **CPU AVX2** + *Zero-Branch Bands* | `28,676 s` | `40.981 pol./s` | — | **1,55×** sobre `v1` |
+| **`v3`** | **Híbrido GPU CUDA (`nvcuda.dll`, 3 Kernels PTX)** + CPU AVX2 | `17,292 s` | `79.078 pol./s` | `513,698 s` (`8m 33s`) | Primeira aceleração via PTX |
+| **`v4`** | **4 Kernels PTX + Variação `3LP` + *Block Lanczos* 64-bit** | `8,683 s` | `179.357 pol./s` | `279,887 s` (`4m 39s`) | Abaixo de `10 s` em 256b |
+| **`v5`** | **Gray-Code 16× em SRAM + Fermat-128 + Fusão *Clique* `2/3-way`** | `8,126 s` | `230.880 pol./s` | `259,356 s` (`4m 19s`) | **Quebrou o desafio histórico RSA-100 (`58m 11s`)!** |
+| **`v6`** | **Pool L2 Persistente (80 CTAs) + *Bucket Sieving* + *Warp-Coop* + *Micro-ECM* Suyama + 256-bit `\|g(x)\|`** | **`4,717 s`** | **`440.145 pol./s`** *(pico)* | **`160,137 s` (`2m 40s`)** | **9,43× vs `v1` · Suporte `365+` bits (`RSA-110`) a `~93k pol./s`!** |
+
+---
+
+## 3. Quebra Histórica do Desafio RSA-100 (330 bits · 100 dígitos decimais)
+
+Executado integralmente de ponta a ponta neste computador:
+
+- **Alvo `RSA-100` (RSA Laboratories, 1991)**:
+  `1522605027922533360535618378132637429718068114961380688657908494580122963258952897654000350692006139`
+- **Estatísticas da execução (`v5`, `k = 1`)**:
+  - Polinômios avaliados: `209.174.464` (`~59.917 pol./s`)
+  - Relações coletadas: `217.461` brutas → `90.520` após poda *2-core* → matriz esparsa **`41.399 × 41.310`** após fusão *Clique* `2/3-way`
+  - Tempo de álgebra linear (*Block Lanczos* 64-bit sobre $\mathbb{F}_2$): **`9,654 s`**
+  - Tempo total (`v5`): **`3.491,066 s` (`58m 11s`)** *(estimativa no motor `v6`: ~25–30 min)*
+- **Fatores primos recuperados**:
+  - `p = 37975227936943673922808872755445627854565536638199`
+  - `q = 40094690950920881030683735292761468389214899724061`
+
+---
+
+## 4. Pilares Técnicos do Motor `SIQS v6`
+
+1. **Pool Persistente de 80 CTAs em L2 (`2 CTAs/SM` nos `100 KB` de SRAM Ampere)**:
+   - Configura `CU_FUNC_ATTRIBUTE_PREFERRED_SHARED_MEMORY_CARVEOUT = 100`, permitindo 2 blocos simultâneos de `32 KB` de SRAM por SM e mantendo os vetores de trabalho e baldes ativos quentes nos `4 MB` de cache L2.
+2. **Crivo Cooperativo em *Warp* (`WARP_SMALL_LOOP`)**:
+   - Todas as 32 *lanes* do *warp* atacam cooperativamente cada primo pequeno (`p < 4.096`, passo `32 · p`), eliminando o gargalo serial na barreira `bar.sync 0`.
+3. ***Bucket Sieving* em L2/SRAM (`BKT_SCATTER` + `BKT_DRAIN`)**:
+   - Primos `p ≥ 8.192` (~95% da Base de Fatores) são espalhados uma única vez por polinômio em até 16 baldes de `32 KB` e drenados em *lockstep* coalescido, eliminando divisões de Barrett repetidas por fatia.
+4. **Avaliação Exata de `|g(x)|` em 256 bits (`DIV_OUT_256`) + Fermat-128 Montgomery até 95 bits**:
+   - Usa inverso 2-ádico $a^{-1} \bmod 2^{256}$ direto em PTX para eliminar divisões multiprecisão e filtrar cofatores compostos na GPU até chaves de ~470 bits.
+5. **Aritmética `Mont64`/`Mont128` Sem Divisão + *Micro-ECM* Projetivo de Suyama**:
+   - Elimina `100%` das chamadas de software `__udivti3` na CPU e fatora cofatores `3LP` via escada projetiva de Montgomery (`xDBL` + `xADD`) parametrizada por curvas $\sigma$ de Suyama (`B1 = 360, 1100`, 2º estágio profundo `deep_2lp` com 8 curvas).

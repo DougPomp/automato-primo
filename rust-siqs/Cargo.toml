@@ -1,0 +1,11 @@
+[package]
+name = "automato-primo-siqs"
+version = "0.1.0"
+edition = "2021"
+description = "Motor nativo multi-thread de Crivo Quadrático Auto-Inicializável (SIQS + Código de Gray + SWAR 64-bit + Grafo 2LP) do projeto Autômato Primo"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
