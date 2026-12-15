@@ -57,3 +57,11 @@ Executado integralmente de ponta a ponta neste computador:
    - Usa inverso 2-ádico $a^{-1} \bmod 2^{256}$ direto em PTX para eliminar divisões multiprecisão e filtrar cofatores compostos na GPU até chaves de ~470 bits.
 5. **Aritmética `Mont64`/`Mont128` Sem Divisão + *Micro-ECM* Projetivo de Suyama**:
    - Elimina `100%` das chamadas de software `__udivti3` na CPU e fatora cofatores `3LP` via escada projetiva de Montgomery (`xDBL` + `xADD`) parametrizada por curvas $\sigma$ de Suyama (`B1 = 360, 1100`, 2º estágio profundo `deep_2lp` com 8 curvas).
+
+---
+
+## 5. Apresentação Científica & Publicação
+
+- **Slides Didáticos em PDF (14 páginas `16:9`):** [`Apresentacao_Automato_Primo.pdf`](../Apresentacao_Automato_Primo.pdf) ([PDF online no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Automato_Primo.pdf))
+- **Versão HTML/SVG Vetorial:** [`apresentacao_automato_primo.html`](apresentacao_automato_primo.html) ([slides online](https://dougpomp.github.io/automato-primo/apresentacao.html))
+- **Repositório Oficial:** https://github.com/DougPomp/automato-primo · **Demo Web:** https://dougpomp.github.io/automato-primo/

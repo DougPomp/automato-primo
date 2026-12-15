@@ -50,4 +50,6 @@ Implementação nativa *zero-crate* (100% `std` do Rust, sem dependências exter
 
 ---
 
+> **Documentação & Slides:** Veja a [apresentação científica em PDF (`../Apresentacao_Automato_Primo.pdf`)](../Apresentacao_Automato_Primo.pdf), o [guia geral (`../README.md`)](../README.md) e a [demonstração online](https://dougpomp.github.io/automato-primo/).
+>
 > **Licença e Proteção de Patente:** Distribuído sob a [Licença Não-Comercial com Reserva Explícita de Patente (`../LICENSE`)](../LICENSE). Nenhuma licença de patente é concedida — veja [`../PATENTS.md`](../PATENTS.md).

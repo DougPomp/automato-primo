@@ -1,6 +1,7 @@
 # Autômato Primo
 
 [![Demo Online](https://img.shields.io/badge/Demo_Online-GitHub_Pages-84cc16?style=for-the-badge)](https://dougpomp.github.io/automato-primo/)
+[![Apresentação Científica](https://img.shields.io/badge/Slides_Cient%C3%ADficos-14_P%C3%A1ginas_PDF-0ea5e9?style=for-the-badge)](Apresentacao_Automato_Primo.pdf)
 [![Motor Nativo](https://img.shields.io/badge/SIQS_v6-Rust_%2B_CUDA_PTX_%2B_AVX2-f59e0b?style=for-the-badge)](#motor-nativo-rust--cuda-ptx-siqs-v6)
 [![Release v6.0.0](https://img.shields.io/badge/Release-v6.0.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v6.0.0)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
@@ -9,6 +10,11 @@
 
 > ### 🌐 [Abrir Demonstração Funcional Online (GitHub Pages)](https://dougpomp.github.io/automato-primo/)
 > Execute testes de primalidade, visualize o mapa modular de células de Pascal, gere chaves RSA e ataque chaves públicas direto no navegador via **WebAssembly SIMD multi-worker** — sem instalar nada.
+
+### 📑 Apresentação Científica (14 Slides · PDF & Web)
+- **Slides em PDF (widescreen `16:9`):** [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) · [Abrir direto no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Automato_Primo.pdf)
+- **Slides Interativos em HTML/SVG:** [Abrir no navegador (`apresentacao.html`)](https://dougpomp.github.io/automato-primo/apresentacao.html) · Código editável em [`artefatos/apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)
+- **Conteúdo:** fundamentação didática da Linha de Pascal e redução periódica $48!$, compressão da sonda $r = 8$ em $\mathbb{Z}_N[\sqrt{2}]$, Pares Recíprocos vs. AKS/Sinais e Kronecker ($60{,}3\times$), WebAssembly SIMD no navegador, arquitetura híbrida **SIQS `v6`** (*Bucket-SRAM*, *Warp-Coop*, *Micro-ECM* de Suyama e *Block Lanczos* 64-bit), quebra do **RSA-100** e fronteira **RSA-110**.
 
 ![Autômato Primo — Laboratório Web](artefatos/capturas_interface/final_step_118.png)
 
@@ -66,8 +72,8 @@ Detalhes técnicos completos em [`artefatos/relatorio_evolucao_siqs_v1_a_v6.md`]
 
 ## Como Baixar e Executar Localmente
 
-### Opção 1 — Binário Prontinho (Release `v6.0.0`)
-Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2) e o pacote fonte completo `Automato_Primo_Teste_de_Primalidade_v3.zip` na página de [**Releases (`v6.0.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v6.0.0).
+### Opção 1 — Binário Prontinho & Apresentação (Release `v6.0.0`)
+Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2), o pacote fonte `Automato_Primo_Teste_de_Primalidade_v3.zip` e a apresentação [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) na página de [**Releases (`v6.0.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v6.0.0).
 
 ```powershell
 # Quebrar chave de 256 bits em ~4,7 segundos (com GPU NVIDIA + AVX2):
@@ -100,9 +106,10 @@ cargo build --release
 
 ## Estrutura do Repositório
 
+- [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica em formato de slides (`14` páginas `16:9` com gráficos vetoriais e capturas reais).
 - [`dist/`](dist/) — Aplicação Web estática servida no GitHub Pages (HTML/CSS/ES Modules + WebAssembly SIMD).
 - [`checks/`](checks/) — Suíte automatizada de verificação matemática (`math.mjs`, `fast.mjs`, `shor.mjs`).
 - [`rust-siqs/`](rust-siqs/) — Motor nativo *zero-crate* SIQS `v6` em Rust + PTX (`src/main.rs`, `src/cuda_sieve.rs`).
-- [`artefatos/`](artefatos/) — Relatórios técnicos, análise da arquitetura web, capturas de tela e scripts comparativos de benchmark.
-- [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — Pipeline automático de publicação da demonstração no GitHub Pages.
+- [`artefatos/`](artefatos/) — Slides editáveis ([`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, análise da arquitetura web, capturas de tela e scripts comparativos de benchmark.
+- [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — Pipeline automático de publicação da demo web e dos slides no GitHub Pages.
 - [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md), [`NOTICE`](NOTICE) — Termos de licenciamento não-comercial e reserva integral de patentes.

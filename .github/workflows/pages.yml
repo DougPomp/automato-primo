@@ -27,10 +27,18 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload dist artifact
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site/capturas_interface
+          cp -r dist/. _site/
+          cp Apresentacao_Automato_Primo.pdf _site/Apresentacao_Automato_Primo.pdf
+          cp artefatos/apresentacao_automato_primo.html _site/apresentacao.html
+          cp artefatos/capturas_interface/final_step_18.png _site/capturas_interface/
+          cp artefatos/capturas_interface/final_step_118.png _site/capturas_interface/
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./dist"
+          path: "./_site"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
