@@ -2412,3 +2412,495 @@ impl Drop for CudaSiqsEngine {
         }
     }
 }
+
+const AUTOMATO_PTX_MODULE: &str = concat!(r#"
+.version 7.0
+.target sm_70
+.address_size 64
+
+.visible .entry automato_cyclotomic_u64(
+    .param .u64 param_n,
+    .param .u64 param_ninv,
+    .param .u64 param_one,
+    .param .u64 param_bases,
+    .param .u64 param_defect,
+    .param .u32 param_r,
+    .param .u32 param_nbits,
+    .param .u32 param_nmodr,
+    .param .u32 param_nbases
+)
+{
+    .reg .pred %p<12>;
+    .reg .u32 %r<24>;
+    .reg .u64 %rd<32>;
+    .shared .align 8 .b8 s_auto[32768];
+
+    ld.param.u64 %rd1, [param_n];       // N (< 2^63)
+    ld.param.u64 %rd2, [param_ninv];    // -N^-1 mod 2^64
+    ld.param.u64 %rd3, [param_one];     // 2^64 mod N
+    ld.param.u64 %rd4, [param_bases];   // *bases_mont
+    ld.param.u64 %rd5, [param_defect];  // *defect (u64 min sentinel)
+    ld.param.u32 %r1,  [param_r];       // prime r (3..256)
+    ld.param.u32 %r2,  [param_nbits];   // bit_len(N)
+    ld.param.u32 %r3,  [param_nmodr];   // N % r
+    ld.param.u32 %r4,  [param_nbases];  // total bases
+
+    mov.u32 %r5, %ctaid.x;
+    mov.u32 %r6, %ntid.x;
+    mov.u32 %r7, %tid.x;
+    mad.lo.u32 %r8, %r5, %r6, %r7;      // %r8 = gid
+    setp.ge.u32 %p0, %r8, %r4;
+    @%p0 bra AUTO_EXIT;
+
+    // %rd6 = a_mont = bases[gid]
+    mul.wide.u32 %rd10, %r8, 8;
+    add.u64 %rd10, %rd4, %rd10;
+    ld.global.u64 %rd6, [%rd10];
+
+    // Shared offsets for this thread: 4096 bytes = coef (2048B) + tmp (2048B)
+    mul.wide.u32 %rd11, %r7, 4096;
+    mov.u64 %rd12, s_auto;
+    add.u64 %rd7, %rd12, %rd11;         // %rd7 = &coef[0]
+    add.u64 %rd8, %rd7, 2048;           // %rd8 = &tmp[0]
+
+    // Initialize coef[0..r-1] = 0; coef[0] = a_mont; coef[1] = one_mont
+    mov.u64 %rd0, 0;
+    mov.u32 %r9, 0;
+AUTO_INIT_LOOP:
+    mul.wide.u32 %rd13, %r9, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    st.shared.u64 [%rd13], %rd0;
+    add.u32 %r9, %r9, 1;
+    setp.lt.u32 %p1, %r9, %r1;
+    @%p1 bra AUTO_INIT_LOOP;
+
+    st.shared.u64 [%rd7], %rd6;
+    add.u64 %rd13, %rd7, 8;
+    st.shared.u64 [%rd13], %rd3;
+
+    // Bit loop b_idx = 1 .. n_bits - 1
+    mov.u32 %r9, 1;
+    setp.ge.u32 %p1, %r9, %r2;
+    @%p1 bra AUTO_PROJ;
+
+AUTO_BIT_LOOP:
+    // Cooperative early exit check if defect already found by another CTA/thread
+    ld.global.u64 %rd14, [%rd5];
+    shr.b64 %rd14, %rd14, 32;
+    cvt.u64.u32 %rd15, %r4;
+    setp.lt.u64 %p2, %rd14, %rd15;
+    @%p2 bra AUTO_EXIT;
+
+    // Zero tmp[0..r-1]
+    mov.u32 %r10, 0;
+AUTO_ZTMP_LOOP:
+    mul.wide.u32 %rd13, %r10, 8;
+    add.u64 %rd13, %rd8, %rd13;
+    st.shared.u64 [%rd13], %rd0;
+    add.u32 %r10, %r10, 1;
+    setp.lt.u32 %p2, %r10, %r1;
+    @%p2 bra AUTO_ZTMP_LOOP;
+
+    // Symmetric squaring: i = 0 .. r-1
+    mov.u32 %r10, 0;
+AUTO_SQ_I:
+    mul.wide.u32 %rd13, %r10, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    ld.shared.u64 %rd16, [%rd13];       // %rd16 = ci
+    setp.eq.u64 %p2, %rd16, 0;
+    @%p2 bra AUTO_SQ_NEXT_I;
+
+    // tmp[(2*i) % r] += ci * ci
+    mul.lo.u64 %rd17, %rd16, %rd16;
+    mul.hi.u64 %rd18, %rd16, %rd16;
+    mul.lo.u64 %rd19, %rd17, %rd2;
+    mul.hi.u64 %rd20, %rd19, %rd1;
+    setp.ne.u64 %p3, %rd17, 0;
+    selp.u64 %rd21, 1, 0, %p3;
+    add.u64 %rd22, %rd18, %rd20;
+    add.u64 %rd22, %rd22, %rd21;
+    setp.ge.u64 %p3, %rd22, %rd1;
+    sub.u64 %rd23, %rd22, %rd1;
+    selp.u64 %rd22, %rd23, %rd22, %p3;  // %rd22 = ci^2 mod N
+
+    add.u32 %r11, %r10, %r10;
+    setp.ge.u32 %p3, %r11, %r1;
+    sub.u32 %r12, %r11, %r1;
+    selp.u32 %r11, %r12, %r11, %p3;     // %r11 = (2*i) % r
+    mul.wide.u32 %rd14, %r11, 8;
+    add.u64 %rd14, %rd8, %rd14;
+    ld.shared.u64 %rd24, [%rd14];
+    add.u64 %rd24, %rd24, %rd22;
+    setp.ge.u64 %p3, %rd24, %rd1;
+    sub.u64 %rd25, %rd24, %rd1;
+    selp.u64 %rd24, %rd25, %rd24, %p3;
+    st.shared.u64 [%rd14], %rd24;
+
+    // %rd26 = two_ci = (ci + ci) mod N
+    add.u64 %rd26, %rd16, %rd16;
+    setp.ge.u64 %p3, %rd26, %rd1;
+    sub.u64 %rd27, %rd26, %rd1;
+    selp.u64 %rd26, %rd27, %rd26, %p3;
+
+    // j = i + 1 .. r-1
+    add.u32 %r13, %r10, 1;
+    setp.ge.u32 %p3, %r13, %r1;
+    @%p3 bra AUTO_SQ_NEXT_I;
+
+AUTO_SQ_J:
+    mul.wide.u32 %rd14, %r13, 8;
+    add.u64 %rd14, %rd7, %rd14;
+    ld.shared.u64 %rd28, [%rd14];       // %rd28 = cj
+    setp.eq.u64 %p4, %rd28, 0;
+    @%p4 bra AUTO_SQ_NEXT_J;
+
+    // prod = mont_mul(two_ci, cj)
+    mul.lo.u64 %rd17, %rd26, %rd28;
+    mul.hi.u64 %rd18, %rd26, %rd28;
+    mul.lo.u64 %rd19, %rd17, %rd2;
+    mul.hi.u64 %rd20, %rd19, %rd1;
+    setp.ne.u64 %p4, %rd17, 0;
+    selp.u64 %rd21, 1, 0, %p4;
+    add.u64 %rd22, %rd18, %rd20;
+    add.u64 %rd22, %rd22, %rd21;
+    setp.ge.u64 %p4, %rd22, %rd1;
+    sub.u64 %rd23, %rd22, %rd1;
+    selp.u64 %rd22, %rd23, %rd22, %p4;
+
+    add.u32 %r14, %r10, %r13;
+    setp.ge.u32 %p4, %r14, %r1;
+    sub.u32 %r15, %r14, %r1;
+    selp.u32 %r14, %r15, %r14, %p4;
+    mul.wide.u32 %rd15, %r14, 8;
+    add.u64 %rd15, %rd8, %rd15;
+    ld.shared.u64 %rd24, [%rd15];
+    add.u64 %rd24, %rd24, %rd22;
+    setp.ge.u64 %p4, %rd24, %rd1;
+    sub.u64 %rd25, %rd24, %rd1;
+    selp.u64 %rd24, %rd25, %rd24, %p4;
+    st.shared.u64 [%rd15], %rd24;
+
+AUTO_SQ_NEXT_J:
+    add.u32 %r13, %r13, 1;
+    setp.lt.u32 %p4, %r13, %r1;
+    @%p4 bra AUTO_SQ_J;
+
+AUTO_SQ_NEXT_I:
+    add.u32 %r10, %r10, 1;
+    setp.lt.u32 %p2, %r10, %r1;
+    @%p2 bra AUTO_SQ_I;
+
+    // Copy tmp[0..r-1] -> coef[0..r-1]
+    mov.u32 %r10, 0;
+AUTO_CP_LOOP:
+    mul.wide.u32 %rd13, %r10, 8;
+    add.u64 %rd14, %rd8, %rd13;
+    ld.shared.u64 %rd16, [%rd14];
+    add.u64 %rd15, %rd7, %rd13;
+    st.shared.u64 [%rd15], %rd16;
+    add.u32 %r10, %r10, 1;
+    setp.lt.u32 %p2, %r10, %r1;
+    @%p2 bra AUTO_CP_LOOP;
+
+    // Check bit (n_bits - 1 - b_idx) of N
+    sub.u32 %r16, %r2, 1;
+    sub.u32 %r16, %r16, %r9;
+    shr.b64 %rd14, %rd1, %r16;
+    and.b64 %rd14, %rd14, 1;
+    setp.eq.u64 %p2, %rd14, 0;
+    @%p2 bra AUTO_BIT_NEXT;
+
+    // Multiply coef by (X + a): prev = coef[r - 1]
+    sub.u32 %r17, %r1, 1;
+    mul.wide.u32 %rd13, %r17, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    ld.shared.u64 %rd29, [%rd13];       // %rd29 = prev
+
+    mov.u32 %r10, 0;
+AUTO_MUL_XA:
+    mul.wide.u32 %rd13, %r10, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    ld.shared.u64 %rd16, [%rd13];       // %rd16 = val
+
+    // prod = mont_mul(val, a_mont)
+    mul.lo.u64 %rd17, %rd16, %rd6;
+    mul.hi.u64 %rd18, %rd16, %rd6;
+    mul.lo.u64 %rd19, %rd17, %rd2;
+    mul.hi.u64 %rd20, %rd19, %rd1;
+    setp.ne.u64 %p3, %rd17, 0;
+    selp.u64 %rd21, 1, 0, %p3;
+    add.u64 %rd22, %rd18, %rd20;
+    add.u64 %rd22, %rd22, %rd21;
+    setp.ge.u64 %p3, %rd22, %rd1;
+    sub.u64 %rd23, %rd22, %rd1;
+    selp.u64 %rd22, %rd23, %rd22, %p3;
+
+    // nv = (prod + prev) mod N
+    add.u64 %rd24, %rd22, %rd29;
+    setp.ge.u64 %p3, %rd24, %rd1;
+    sub.u64 %rd25, %rd24, %rd1;
+    selp.u64 %rd24, %rd25, %rd24, %p3;
+    st.shared.u64 [%rd13], %rd24;
+    mov.u64 %rd29, %rd16;               // prev = val
+
+    add.u32 %r10, %r10, 1;
+    setp.lt.u32 %p3, %r10, %r1;
+    @%p3 bra AUTO_MUL_XA;
+
+AUTO_BIT_NEXT:
+    add.u32 %r9, %r9, 1;
+    setp.lt.u32 %p1, %r9, %r2;
+    @%p1 bra AUTO_BIT_LOOP;
+
+AUTO_PROJ:
+    // coef[0] = (coef[0] - a_mont) mod N
+    ld.shared.u64 %rd16, [%rd7];
+    setp.ge.u64 %p3, %rd16, %rd6;
+    sub.u64 %rd17, %rd16, %rd6;
+    add.u64 %rd18, %rd16, %rd1;
+    sub.u64 %rd19, %rd18, %rd6;
+    selp.u64 %rd16, %rd17, %rd19, %p3;
+    st.shared.u64 [%rd7], %rd16;
+
+    // coef[n_mod_r] = (coef[n_mod_r] - one_mont) mod N
+    mul.wide.u32 %rd13, %r3, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    ld.shared.u64 %rd16, [%rd13];
+    setp.ge.u64 %p3, %rd16, %rd3;
+    sub.u64 %rd17, %rd16, %rd3;
+    add.u64 %rd18, %rd16, %rd1;
+    sub.u64 %rd19, %rd18, %rd3;
+    selp.u64 %rd16, %rd17, %rd19, %p3;
+    st.shared.u64 [%rd13], %rd16;
+
+    // Project mod Phi_r(X): top = coef[r - 1]; check all coef[j] == top for j = 0 .. r - 2
+    sub.u32 %r17, %r1, 1;
+    mul.wide.u32 %rd13, %r17, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    ld.shared.u64 %rd30, [%rd13];       // %rd30 = top
+
+    mov.u32 %r10, 0;
+AUTO_CHK_PHI:
+    mul.wide.u32 %rd13, %r10, 8;
+    add.u64 %rd13, %rd7, %rd13;
+    ld.shared.u64 %rd16, [%rd13];
+    setp.ne.u64 %p4, %rd16, %rd30;
+    @%p4 bra AUTO_FOUND_DEFECT;
+    add.u32 %r10, %r10, 1;
+    setp.lt.u32 %p5, %r10, %r17;
+    @%p5 bra AUTO_CHK_PHI;
+    bra AUTO_EXIT;
+
+AUTO_FOUND_DEFECT:
+    cvt.u64.u32 %rd20, %r8;
+    shl.b64 %rd20, %rd20, 32;
+    cvt.u64.u32 %rd21, %r10;
+    or.b64 %rd20, %rd20, %rd21;
+    atom.global.min.u64 %rd22, [%rd5], %rd20;
+
+AUTO_EXIT:
+    ret;
+}
+"#, "\0");
+
+pub struct CudaAutomatoEngine {
+    drv: CudaDriver,
+    ctx: CUcontext,
+    fn_cyclo: CUfunction,
+    d_bases: CUdeviceptr,
+    d_defect: CUdeviceptr,
+    pub device_name: String,
+    pub sm_count: i32,
+}
+
+impl CudaAutomatoEngine {
+    pub fn try_new(num_bases: usize) -> Result<Self, String> {
+        unsafe {
+            let lib = LoadLibraryA(b"nvcuda.dll\0".as_ptr());
+            if lib.is_null() {
+                return Err("nvcuda.dll não encontrada".to_string());
+            }
+            let cu_init: unsafe extern "C" fn(u32) -> CUresult =
+                load_sym(lib, b"cuInit\0", b"").ok_or("cuInit ausente")?;
+            let cu_device_get: unsafe extern "C" fn(*mut CUdevice, i32) -> CUresult =
+                load_sym(lib, b"cuDeviceGet\0", b"").ok_or("cuDeviceGet ausente")?;
+            let cu_device_get_name: Option<unsafe extern "C" fn(*mut u8, i32, CUdevice) -> CUresult> =
+                load_sym(lib, b"cuDeviceGetName\0", b"");
+            let cu_device_get_attr: unsafe extern "C" fn(*mut i32, i32, CUdevice) -> CUresult =
+                load_sym(lib, b"cuDeviceGetAttribute\0", b"").ok_or("cuDeviceGetAttribute ausente")?;
+            let cu_ctx_create: unsafe extern "C" fn(*mut CUcontext, u32, CUdevice) -> CUresult =
+                load_sym(lib, b"cuCtxCreate_v2\0", b"cuCtxCreate\0").ok_or("cuCtxCreate ausente")?;
+            let cu_ctx_destroy: unsafe extern "C" fn(CUcontext) -> CUresult =
+                load_sym(lib, b"cuCtxDestroy_v2\0", b"cuCtxDestroy\0").ok_or("cuCtxDestroy ausente")?;
+            let cu_module_load_data_ex: unsafe extern "C" fn(*mut CUmodule, *const u8, u32, *mut i32, *mut *mut c_void) -> CUresult =
+                load_sym(lib, b"cuModuleLoadDataEx\0", b"").ok_or("cuModuleLoadDataEx ausente")?;
+            let cu_module_get_function: unsafe extern "C" fn(*mut CUfunction, CUmodule, *const u8) -> CUresult =
+                load_sym(lib, b"cuModuleGetFunction\0", b"").ok_or("cuModuleGetFunction ausente")?;
+            let cu_mem_alloc: unsafe extern "C" fn(*mut CUdeviceptr, usize) -> CUresult =
+                load_sym(lib, b"cuMemAlloc_v2\0", b"cuMemAlloc\0").ok_or("cuMemAlloc ausente")?;
+            let cu_mem_free: unsafe extern "C" fn(CUdeviceptr) -> CUresult =
+                load_sym(lib, b"cuMemFree_v2\0", b"cuMemFree\0").ok_or("cuMemFree ausente")?;
+            let cu_memcpy_htod: unsafe extern "C" fn(CUdeviceptr, *const c_void, usize) -> CUresult =
+                load_sym(lib, b"cuMemcpyHtoD_v2\0", b"cuMemcpyHtoD\0").ok_or("cuMemcpyHtoD ausente")?;
+            let cu_memcpy_dtoh: unsafe extern "C" fn(*mut c_void, CUdeviceptr, usize) -> CUresult =
+                load_sym(lib, b"cuMemcpyDtoH_v2\0", b"cuMemcpyDtoH\0").ok_or("cuMemcpyDtoH ausente")?;
+            let cu_memset_d32: unsafe extern "C" fn(CUdeviceptr, u32, usize) -> CUresult =
+                load_sym(lib, b"cuMemsetD32_v2\0", b"cuMemsetD32\0").ok_or("cuMemsetD32 ausente")?;
+            let cu_launch_kernel: unsafe extern "C" fn(
+                CUfunction, u32, u32, u32, u32, u32, u32, u32, usize, *mut *mut c_void, *mut *mut c_void
+            ) -> CUresult = load_sym(lib, b"cuLaunchKernel\0", b"").ok_or("cuLaunchKernel ausente")?;
+            let cu_ctx_synchronize: unsafe extern "C" fn() -> CUresult =
+                load_sym(lib, b"cuCtxSynchronize\0", b"").ok_or("cuCtxSynchronize ausente")?;
+
+            if cu_init(0) != CUDA_SUCCESS {
+                return Err("cuInit falhou".to_string());
+            }
+            let mut dev: CUdevice = 0;
+            if cu_device_get(&mut dev, 0) != CUDA_SUCCESS {
+                return Err("Nenhuma GPU CUDA encontrada".to_string());
+            }
+            let mut sm_count: i32 = 40;
+            let _ = cu_device_get_attr(&mut sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev);
+            let mut name_buf = [0u8; 128];
+            let device_name = if let Some(get_name) = cu_device_get_name {
+                if get_name(name_buf.as_mut_ptr(), 128, dev) == CUDA_SUCCESS {
+                    let end = name_buf.iter().position(|&b| b == 0).unwrap_or(name_buf.len());
+                    String::from_utf8_lossy(&name_buf[..end]).to_string()
+                } else {
+                    "NVIDIA CUDA GPU".to_string()
+                }
+            } else {
+                "NVIDIA CUDA GPU".to_string()
+            };
+
+            let mut ctx: CUcontext = 0;
+            if cu_ctx_create(&mut ctx, 0, dev) != CUDA_SUCCESS {
+                return Err("cuCtxCreate falhou".to_string());
+            }
+
+            let mut err_log = vec![0u8; 8192];
+            let mut opts = [CU_JIT_ERROR_LOG_BUFFER, CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES];
+            let mut opt_vals: [*mut c_void; 2] = [err_log.as_mut_ptr() as *mut c_void, 8192usize as *mut c_void];
+            let mut module: CUmodule = 0;
+            let rc_mod = cu_module_load_data_ex(&mut module, AUTOMATO_PTX_MODULE.as_ptr(), 2, opts.as_mut_ptr(), opt_vals.as_mut_ptr());
+            if rc_mod != CUDA_SUCCESS {
+                let end = err_log.iter().position(|&b| b == 0).unwrap_or(err_log.len());
+                let msg = String::from_utf8_lossy(&err_log[..end]);
+                let _ = cu_ctx_destroy(ctx);
+                return Err(format!("PTX JIT erro automato ({rc_mod}): {msg}"));
+            }
+
+            let mut fn_cyclo: CUfunction = 0;
+            if cu_module_get_function(&mut fn_cyclo, module, b"automato_cyclotomic_u64\0".as_ptr()) != CUDA_SUCCESS {
+                let _ = cu_ctx_destroy(ctx);
+                return Err("cuModuleGetFunction(automato_cyclotomic_u64) falhou".to_string());
+            }
+
+            let mut d_bases: CUdeviceptr = 0;
+            let mut d_defect: CUdeviceptr = 0;
+            if cu_mem_alloc(&mut d_bases, num_bases.max(1) * 8) != CUDA_SUCCESS
+                || cu_mem_alloc(&mut d_defect, 8) != CUDA_SUCCESS
+            {
+                let _ = cu_ctx_destroy(ctx);
+                return Err("Falha ao alocar VRAM para CudaAutomatoEngine".to_string());
+            }
+
+            Ok(Self {
+                drv: CudaDriver {
+                    cu_ctx_destroy,
+                    cu_mem_free,
+                    cu_memcpy_htod,
+                    cu_memcpy_dtoh,
+                    cu_memset_d32,
+                    cu_launch_kernel,
+                    cu_ctx_synchronize,
+                },
+                ctx,
+                fn_cyclo,
+                d_bases,
+                d_defect,
+                device_name,
+                sm_count,
+            })
+        }
+    }
+
+    pub fn verify_cyclotomic_u64(
+        &self,
+        n: u64,
+        n_inv: u64,
+        one_mont: u64,
+        r_prime: u32,
+        bases_mont: &[u64],
+    ) -> Result<Option<(usize, u32)>, String> {
+        unsafe {
+            let num_bases = bases_mont.len() as u32;
+            if num_bases == 0 {
+                return Ok(None);
+            }
+            if (self.drv.cu_memcpy_htod)(self.d_bases, bases_mont.as_ptr() as *const c_void, bases_mont.len() * 8) != CUDA_SUCCESS {
+                return Err("cuMemcpyHtoD(bases) falhou".to_string());
+            }
+            let sentinel = u64::MAX;
+            if (self.drv.cu_memcpy_htod)(self.d_defect, &sentinel as *const u64 as *const c_void, 8) != CUDA_SUCCESS {
+                return Err("cuMemcpyHtoD(defect) falhou".to_string());
+            }
+
+            let mut p_n = n;
+            let mut p_ninv = n_inv;
+            let mut p_one = one_mont;
+            let mut p_bases = self.d_bases;
+            let mut p_defect = self.d_defect;
+            let mut p_r = r_prime;
+            let mut p_nbits = 64 - n.leading_zeros();
+            let mut p_nmodr = (n % (r_prime as u64)) as u32;
+            let mut p_nbases = num_bases;
+
+            let mut params: [*mut c_void; 9] = [
+                &mut p_n as *mut _ as *mut c_void,
+                &mut p_ninv as *mut _ as *mut c_void,
+                &mut p_one as *mut _ as *mut c_void,
+                &mut p_bases as *mut _ as *mut c_void,
+                &mut p_defect as *mut _ as *mut c_void,
+                &mut p_r as *mut _ as *mut c_void,
+                &mut p_nbits as *mut _ as *mut c_void,
+                &mut p_nmodr as *mut _ as *mut c_void,
+                &mut p_nbases as *mut _ as *mut c_void,
+            ];
+
+            let grid = (num_bases + 7) / 8;
+            let rc = (self.drv.cu_launch_kernel)(
+                self.fn_cyclo,
+                grid, 1, 1,
+                8, 1, 1,
+                0, 0,
+                params.as_mut_ptr(),
+                ptr::null_mut(),
+            );
+            if rc != CUDA_SUCCESS {
+                return Err(format!("cuLaunchKernel(automato_cyclotomic_u64) falhou ({rc})"));
+            }
+            if (self.drv.cu_ctx_synchronize)() != CUDA_SUCCESS {
+                return Err("cuCtxSynchronize(automato) falhou".to_string());
+            }
+
+            let mut out: u64 = u64::MAX;
+            let _ = (self.drv.cu_memcpy_dtoh)(&mut out as *mut u64 as *mut c_void, self.d_defect, 8);
+            if out == u64::MAX {
+                Ok(None)
+            } else {
+                Ok(Some(((out >> 32) as usize, (out & 0xffff_ffff) as u32)))
+            }
+        }
+    }
+}
+
+impl Drop for CudaAutomatoEngine {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = (self.drv.cu_mem_free)(self.d_bases);
+            let _ = (self.drv.cu_mem_free)(self.d_defect);
+            let _ = (self.drv.cu_ctx_destroy)(self.ctx);
+        }
+    }
+}

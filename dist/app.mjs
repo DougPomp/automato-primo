@@ -1,4 +1,5 @@
-import { drawPascal } from './mapa.mjs';
+import { drawPascal, renderOrbitGeometry } from './mapa.mjs';
+import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
   encryptTextRsa,
@@ -16,7 +17,14 @@ const input = $('number');
 const methodSelect = $('method');
 const history = [];
 const integers = new Intl.NumberFormat('pt-BR');
-const methods = { rapido: 'Teste rápido', grh: 'Miller–Bach · GRH (2026)', reciprocos: 'Pares recíprocos', aks: 'AKS clássico', sinais: 'Sinais opostos' };
+const methods = {
+  rapido: 'Teste rápido',
+  grh: 'Miller–Bach · GRH (2026)',
+  ciclotomico: 'Ciclotômico Φᵣ · Lenstra',
+  reciprocos: 'Pares recíprocos',
+  aks: 'AKS clássico',
+  sinais: 'Sinais opostos',
+};
 const statusText = {
   prime: 'Primo', probable: 'Provavelmente primo', composite: 'Composto', outside: 'Fora do domínio',
   running: 'Calculando', cancelled: 'Cancelado', error: 'Cálculo interrompido',
@@ -89,6 +97,7 @@ function finishRun() {
 function stopParallelSignals(id) {
   for (const w of workerPool) {
     try { w.postMessage({ id, task: 'siqs_stop' }); } catch {}
+    try { w.postMessage({ id, task: 'poly_stop' }); } catch {}
   }
 }
 
@@ -197,6 +206,95 @@ function handleWorkerMessage(worker, { data }) {
     return;
   }
 
+  if (data.type === 'poly_ready' && activeJob.kind === 'primality') {
+    const job = activeJob;
+    if (data.immediate) {
+      finishRun();
+      const res = data.immediate;
+      showResult(res);
+      const earlier = history.findIndex(h => h.n === res.n && h.method === res.method);
+      if (earlier >= 0) history.splice(earlier, 1);
+      history.unshift(res);
+      history.splice(5);
+      showHistory();
+      return;
+    }
+    const { spec, orbits, map } = data;
+    const maxWorkers = Math.min(navigator.hardwareConcurrency || 4, 16, spec.total);
+    const workers = spec.total >= 8 ? Math.max(1, maxWorkers) : 1;
+    job.poly = { spec, orbits, map, workers, done: 0, remainingShards: workers };
+    job.parallel = workers > 1;
+    const pool = ensureWorkerPool(workers);
+    const step = Math.ceil(spec.total / workers);
+    $('result-description').textContent = `Distribuindo ${formatN(spec.total)} bases em ${workers} ${workers === 1 ? 'núcleo' : 'núcleos'} (r = ${spec.r})…`;
+    for (let w = 0; w < workers; w++) {
+      const start = w * step;
+      const end = Math.min(spec.total, start + step);
+      if (start >= end) {
+        job.poly.remainingShards--;
+        continue;
+      }
+      pool[w].postMessage({ id: job.id, task: 'poly_shard', spec, start, end });
+    }
+    return;
+  }
+
+  if (data.type === 'poly_tick' && activeJob.poly) {
+    const p = activeJob.poly;
+    p.done = Math.min(p.spec.total, p.done + data.delta);
+    $('result-description').textContent =
+      `${p.spec.cyclotomic ? `Ciclotômico Φ_${p.spec.r}` : `Anel r = ${p.spec.r}`} (${p.workers} núcleos) · ${formatN(p.done)} de ${formatN(p.spec.total)} bases`;
+    return;
+  }
+
+  if (data.type === 'poly_defect' && activeJob.poly) {
+    const job = activeJob;
+    const p = job.poly;
+    stopParallelSignals(job.id);
+    const res = {
+      ...data.defect,
+      orbits: p.orbits,
+      n: String(p.spec.n),
+      method: job.method,
+      map: p.map,
+      workers: p.workers,
+      elapsed: performance.now() - job.started,
+    };
+    finishRun();
+    showResult(res);
+    const earlier = history.findIndex(h => h.n === res.n && h.method === res.method);
+    if (earlier >= 0) history.splice(earlier, 1);
+    history.unshift(res);
+    history.splice(5);
+    showHistory();
+    return;
+  }
+
+  if (data.type === 'poly_shard_done' && activeJob.poly) {
+    const job = activeJob;
+    const p = job.poly;
+    p.remainingShards--;
+    if (p.remainingShards <= 0) {
+      const primeCore = formatPolynomialPrimeResult(p.spec, p.workers);
+      const res = {
+        ...primeCore,
+        orbits: p.orbits,
+        n: String(p.spec.n),
+        method: job.method,
+        map: p.map,
+        elapsed: performance.now() - job.started,
+      };
+      finishRun();
+      showResult(res);
+      const earlier = history.findIndex(h => h.n === res.n && h.method === res.method);
+      if (earlier >= 0) history.splice(earlier, 1);
+      history.unshift(res);
+      history.splice(5);
+      showHistory();
+    }
+    return;
+  }
+
   if (data.type === 'progress') {
     const count = data.total === undefined ? '' : ` · ${formatN(data.done)} de ${formatN(data.total)}`;
     if (activeJob.kind === 'primality') {
@@ -225,7 +323,7 @@ function handleWorkerMessage(worker, { data }) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=14', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=15', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -254,10 +352,12 @@ function syncPresets(currentN = null) {
 
 function updateHint() {
   $('method-hint').textContent = methodSelect.value === 'rapido'
-    ? 'Resultado exato até 64 bits. Para números maiores, o teste pode indicar “Provavelmente primo”.'
+    ? 'Escada de órbitas (r = 8 e R_D) + resultado exato até 64 bits. Acima disso, 32 rodadas aleatórias ou Lucas–Lehmer.'
     : methodSelect.value === 'grh'
       ? 'Prova determinística polinomial sem sorteio (teorema de Miller–Bach até 2·ln²N sob a Hipótese de Riemann Generalizada).'
-      : 'Prova exata incondicional (AKS). Em números grandes, pode levar minutos ou horas.';
+      : methodSelect.value === 'ciclotomico'
+        ? 'Anel ciclotômico irredutível Φᵣ(X) + cota de Lenstra + Pares Recíprocos em múltiplos núcleos do navegador.'
+        : 'Prova exata incondicional distribuída em paralelo pelos núcleos do navegador.';
 }
 
 function clearError() {
@@ -293,6 +393,9 @@ function blankMap(n, summary) {
   $('cell-info').textContent = '';
   $('map-n').textContent = 'N = ' + formatN(n);
   $('map-summary').textContent = summary;
+  renderOrbitGeometry($('orbit-svg'), String(n), null);
+  $('orbit-tag').textContent = 'r = 8 · R_D';
+  $('orbit-summary').textContent = 'Calculando a trajetória modular nas órbitas...';
 }
 
 function renderMap(n, map) {
@@ -351,9 +454,12 @@ function methodLabel(result) {
   if (result.reason === 'miller_bach_grh' || result.reason === 'grh_witness' || result.reason === 'grh_divisor') return 'Miller–Bach · GRH';
   if (result.reason === 'lucas_lehmer') return 'Lucas–Lehmer';
   if (result.reason === 'fast_small') return 'Verificação direta';
-  if (result.reason === 'residuo_r8') return 'Observador r = 8';
+  if (result.reason === 'residuo_r8') return result.factor ? 'Órbita r = 8 · Fator MDC' : 'Observador r = 8';
+  if (result.reason === 'residuo_orbita_d' || result.reason === 'divisor_orbita_d') return 'Órbita Ortogonal R_D';
+  if (result.reason === 'potencia_perfeita_orbita') return 'Quadrado Perfeito · Órbita';
+  if (result.reason === 'congruencias_ciclotomicas') return result.workers > 1 ? `Ciclotômico Φᵣ · ${result.workers} núcleos` : 'Ciclotômico Φᵣ · Lenstra';
   if (['dois', 'par', 'menor_que_dois'].includes(result.reason)) return 'Verificação direta';
-  return methods[result.method];
+  return methods[result.method] ?? 'Autômato Primo';
 }
 
 function showResult(result) {
@@ -370,6 +476,12 @@ function showResult(result) {
   $('duration').textContent = duration(result.elapsed);
   $('result-method').textContent = methodLabel(result);
   renderMap(n, map);
+  renderOrbitGeometry($('orbit-svg'), n, result);
+  const tagParts = ['r = 8'];
+  if (result.orbits?.rd?.d) tagParts.push(`R_D (D=${result.orbits.rd.d})`);
+  if (result.r && result.r !== 8) tagParts.push(result.reason === 'congruencias_ciclotomicas' ? `Φ_${result.r}` : `r = ${result.r}`);
+  $('orbit-tag').textContent = tagParts.join(' · ');
+  $('orbit-summary').textContent = result.orbits?.details || details;
 }
 
 function showHistory() {
@@ -430,7 +542,8 @@ function startPrimality() {
     if (activeJob?.kind === 'primality') $('duration').textContent = duration(performance.now() - activeJob.started);
   }, 500);
   try {
-    ensureWorker().postMessage({ id, task: 'primality', n, method });
+    const useMultiWorker = ['ciclotomico', 'reciprocos', 'aks', 'sinais'].includes(method);
+    ensureWorker().postMessage({ id, task: useMultiWorker ? 'poly_prepare' : 'primality', n, method });
   } catch {
     stopActive('error', 'O navegador não conseguiu iniciar o cálculo local. Nenhum veredito foi emitido.', true);
   }

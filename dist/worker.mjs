@@ -1,4 +1,9 @@
-import { decide, observeR8 } from './engine.mjs';
+import {
+  decide,
+  observeOrbits,
+  preparePolynomialJob,
+  runPolynomialShard,
+} from './engine.mjs';
 import { fastDecide, grhDecide } from './fast.mjs';
 import { mapCells } from './mapa.mjs';
 import {
@@ -11,12 +16,17 @@ import {
 } from './shor.mjs';
 
 let activeSieveId = 0;
+let activePolyId = 0;
 
 self.onmessage = ({ data }) => {
   const { id, task = 'primality', n: raw, method } = data;
 
   if (task === 'siqs_stop') {
     if (activeSieveId === id) activeSieveId = 0;
+    return;
+  }
+  if (task === 'poly_stop') {
+    if (activePolyId === id) activePolyId = 0;
     return;
   }
 
@@ -57,7 +67,7 @@ self.onmessage = ({ data }) => {
             partials2: batch.partials2,
           });
           channel.port2.postMessage(null);
-        } catch (err) {
+        } catch {
           activeSieveId = 0;
           self.postMessage({ type: 'error', id, details: 'Falha durante a peneira paralela do SIQS.' });
         }
@@ -114,31 +124,118 @@ self.onmessage = ({ data }) => {
       return;
     }
 
+    if (task === 'poly_prepare') {
+      activePolyId = id;
+      const n = BigInt(raw);
+      const map = mapCells(n);
+      if (n < 2n) {
+        self.postMessage({
+          type: 'poly_ready',
+          id,
+          immediate: { status: 'outside', reason: 'menor_que_dois', details: 'A primalidade está definida para inteiros a partir de 2.', n: n.toString(), method, map, bases: 0, elapsed: performance.now() - started },
+        });
+        return;
+      }
+      if (n === 2n) {
+        self.postMessage({
+          type: 'poly_ready',
+          id,
+          immediate: { status: 'prime', reason: 'dois', details: '2 é o único número primo par.', n: n.toString(), method, map, bases: 0, elapsed: performance.now() - started },
+        });
+        return;
+      }
+      if (n % 2n === 0n) {
+        self.postMessage({
+          type: 'poly_ready',
+          id,
+          immediate: { status: 'composite', reason: 'par', details: 'O número é par e maior que 2.', factor: '2', n: n.toString(), method, map, bases: 0, elapsed: performance.now() - started },
+        });
+        return;
+      }
+      progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
+      const orbits = observeOrbits(n);
+      if (orbits.status === 'composite') {
+        self.postMessage({
+          type: 'poly_ready',
+          id,
+          immediate: { ...orbits, orbits, n: n.toString(), method, map, bases: 0, elapsed: performance.now() - started },
+        });
+        return;
+      }
+      const prep = preparePolynomialJob(n, method, progress);
+      if (prep.immediate) {
+        self.postMessage({
+          type: 'poly_ready',
+          id,
+          immediate: { ...prep.immediate, orbits, n: n.toString(), method, map, bases: prep.immediate.bases ?? 0, elapsed: performance.now() - started },
+        });
+        return;
+      }
+      self.postMessage({ type: 'poly_ready', id, spec: prep.spec, orbits, map });
+      return;
+    }
+
+    if (task === 'poly_shard') {
+      activePolyId = id;
+      let shardReported = 0;
+      const run = runPolynomialShard(data.spec, data.start, data.end, (ev) => {
+        if (activePolyId !== id) return;
+        if (ev.stage === 'Testando congruências polinomiais') {
+          const delta = ev.done - shardReported;
+          shardReported = ev.done;
+          if (delta > 0) self.postMessage({ type: 'poly_tick', id, delta });
+        } else {
+          progress(ev);
+        }
+      });
+      if (activePolyId !== id) return;
+      if (run.defect) {
+        self.postMessage({ type: 'poly_defect', id, defect: run.defect });
+      } else {
+        const remaining = (data.end - data.start) - shardReported;
+        if (remaining > 0) self.postMessage({ type: 'poly_tick', id, delta: remaining });
+        self.postMessage({ type: 'poly_shard_done', id, start: data.start, end: data.end });
+      }
+      return;
+    }
+
     const n = BigInt(raw);
     let result;
+    let orbits = null;
     if (n < 2n) {
       result = { status: 'outside', reason: 'menor_que_dois', details: 'A primalidade está definida para inteiros a partir de 2.' };
     } else if (n === 2n) {
       result = { status: 'prime', reason: 'dois', details: '2 é o único número primo par.' };
     } else if (n % 2n === 0n) {
       result = { status: 'composite', reason: 'par', details: 'O número é par e maior que 2.', factor: '2' };
-    } else if (method === 'rapido' && n >= (1n << 64n)) {
-      result = fastDecide(n, progress);
-    } else if (method === 'grh' && n >= (1n << 64n)) {
-      result = grhDecide(n, progress);
     } else {
-      progress({ stage: 'Calculando o observador r = 8' });
-      const observation = observeR8(n);
-      if (observation.status === 'composite') result = observation;
-      else if (method === 'rapido') result = fastDecide(n, progress);
-      else if (method === 'grh') result = grhDecide(n, progress);
-      else result = decide(n, method, progress);
+      progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
+      orbits = observeOrbits(n);
+      if (orbits.status === 'composite') {
+        result = orbits;
+      } else if (method === 'rapido') {
+        result = fastDecide(n, progress);
+      } else if (method === 'grh') {
+        result = grhDecide(n, progress);
+      } else {
+        result = decide(n, method, progress);
+      }
     }
     progress({ stage: 'Calculando os resíduos do mapa' });
     const map = mapCells(n);
-    self.postMessage({ type: 'result', id, result: {
-      ...result, n: n.toString(), method, map, bases: result.bases ?? 0, elapsed: performance.now() - started,
-    } });
+    self.postMessage({
+      type: 'result',
+      id,
+      result: {
+        ...result,
+        ...(orbits ? { orbits } : {}),
+        n: n.toString(),
+        method,
+        map,
+        bases: result.bases ?? 0,
+        elapsed: performance.now() - started,
+      },
+    });
   } catch (error) {
     const resource = error instanceof RangeError || /allocat|memory|memória|limite|grande demais|índice|recursos/i.test(error?.message ?? '');
     const details = resource

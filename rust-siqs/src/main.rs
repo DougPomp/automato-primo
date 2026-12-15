@@ -22,7 +22,7 @@ use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use cuda_sieve::{CudaSiqsEngine, CHOSEN_STRIDE, LIMBS_U32, REL_OUT_STRIDE, SLOTS_PER_FAM};
+use cuda_sieve::{CudaAutomatoEngine, CudaSiqsEngine, CHOSEN_STRIDE, LIMBS_U32, REL_OUT_STRIDE, SLOTS_PER_FAM};
 
 const LIMBS: usize = 12; // 768 bits na stack
 const SIEVE_START_IDX: usize = 11;
@@ -3645,15 +3645,944 @@ fn factor_siqs(n: BigU, threads: usize, allow_gpu: bool) -> (BigU, BigU, usize, 
     panic!("Espaço nulo insuficiente — aumente a folga de relações.");
 }
 
+// ==================== MODO NATIVO --automato (ANÉIS, ÓRBITAS & CICLOTÔMICO Φ_r GPU PTX) ====================
+#[derive(Clone)]
+struct BigDyn(Vec<u64>);
+
+impl BigDyn {
+    fn from_bigu(v: &BigU) -> Self {
+        let al = v.active_limbs();
+        Self(v.0[..al].to_vec())
+    }
+
+    fn from_u64(v: u64) -> Self {
+        if v == 0 { Self(Vec::new()) } else { Self(vec![v]) }
+    }
+
+    fn trim(&mut self) {
+        while self.0.last() == Some(&0) {
+            self.0.pop();
+        }
+    }
+
+    fn cmp_val(&self, other: &Self) -> std::cmp::Ordering {
+        if self.0.len() != other.0.len() {
+            return self.0.len().cmp(&other.0.len());
+        }
+        for i in (0..self.0.len()).rev() {
+            if self.0[i] != other.0[i] {
+                return self.0[i].cmp(&other.0[i]);
+            }
+        }
+        std::cmp::Ordering::Equal
+    }
+
+    fn mul_u64(&self, m: u64) -> Self {
+        if m == 0 || self.0.is_empty() {
+            return Self(Vec::new());
+        }
+        let mut out = Vec::with_capacity(self.0.len() + 1);
+        let mut carry = 0u128;
+        for &w in &self.0 {
+            let p = (w as u128) * (m as u128) + carry;
+            out.push(p as u64);
+            carry = p >> 64;
+        }
+        if carry != 0 {
+            out.push(carry as u64);
+        }
+        Self(out)
+    }
+
+    fn div_u64(&self, d: u64) -> Self {
+        let mut q = vec![0u64; self.0.len()];
+        let mut rem = 0u128;
+        let dv = d as u128;
+        for i in (0..self.0.len()).rev() {
+            let cur = (rem << 64) | (self.0[i] as u128);
+            q[i] = (cur / dv) as u64;
+            rem = cur % dv;
+        }
+        let mut out = Self(q);
+        out.trim();
+        out
+    }
+
+    fn rem_u64(&self, d: u64) -> u64 {
+        let mut rem = 0u128;
+        let dv = d as u128;
+        for i in (0..self.0.len()).rev() {
+            let cur = (rem << 64) | (self.0[i] as u128);
+            rem = cur % dv;
+        }
+        rem as u64
+    }
+
+    fn mul(&self, other: &Self) -> Self {
+        if self.0.is_empty() || other.0.is_empty() {
+            return Self(Vec::new());
+        }
+        let mut out = vec![0u64; self.0.len() + other.0.len()];
+        for (i, &ai) in self.0.iter().enumerate() {
+            if ai == 0 { continue; }
+            let mut carry = 0u128;
+            for (j, &bj) in other.0.iter().enumerate() {
+                let s = (out[i + j] as u128) + (ai as u128) * (bj as u128) + carry;
+                out[i + j] = s as u64;
+                carry = s >> 64;
+            }
+            out[i + other.0.len()] += carry as u64;
+        }
+        let mut res = Self(out);
+        res.trim();
+        res
+    }
+
+    fn pow_u32(&self, mut exp: u32) -> Self {
+        let mut acc = Self::from_u64(1);
+        let mut base = self.clone();
+        while exp > 0 {
+            if (exp & 1) != 0 {
+                acc = acc.mul(&base);
+            }
+            exp >>= 1;
+            if exp > 0 {
+                base = base.mul(&base);
+            }
+        }
+        acc
+    }
+}
+
+fn mod_signed_bigu(val: i64, n: &BigU) -> BigU {
+    if val >= 0 {
+        let v = BigU::from_u64(val as u64);
+        BigU::div_rem(&v, n).1
+    } else {
+        let v = BigU::from_u64(val.unsigned_abs());
+        let rem = BigU::div_rem(&v, n).1;
+        if rem.is_zero() { BigU::ZERO } else { n.sub(&rem) }
+    }
+}
+
+fn jacobi_bigu(a_signed: i64, n_odd: &BigU) -> i32 {
+    let mut a = mod_signed_bigu(a_signed, n_odd);
+    let mut n = *n_odd;
+    let mut result = 1i32;
+    while !a.is_zero() {
+        while a.is_even() {
+            a.shr1();
+            let nm8 = n.0[0] & 7;
+            if nm8 == 3 || nm8 == 5 {
+                result = -result;
+            }
+        }
+        std::mem::swap(&mut a, &mut n);
+        if (a.0[0] & 3) == 3 && (n.0[0] & 3) == 3 {
+            result = -result;
+        }
+        a = BigU::div_rem(&a, &n).1;
+    }
+    if n == BigU::ONE { result } else { 0 }
+}
+
+fn pascal_map_48(n: &BigU) -> Option<(usize, BigU)> {
+    let mut period = BigU::ONE;
+    for k in 2u64..=48 {
+        period = period.mul_u64(k);
+    }
+    let nm1 = n.sub(&BigU::ONE);
+    let count = if nm1.cmp_val(&BigU::from_u64(48)) == std::cmp::Ordering::Less {
+        nm1.0[0] as usize
+    } else {
+        48
+    };
+    let reduced = BigU::div_rem(&nm1, &period).1;
+    let mut prev = BigDyn::from_u64(1);
+    for idx in 1..=count {
+        let k = idx as u32;
+        let rem_k = prev.rem_u64(k as u64);
+        let res = n.mul_u64(rem_k).div_rem_u32(k).0;
+        if !res.is_zero() {
+            return Some((idx, res));
+        }
+        let factor = if reduced.cmp_val(&BigU::from_u64((k - 1) as u64)) != std::cmp::Ordering::Less {
+            reduced.sub(&BigU::from_u64((k - 1) as u64))
+        } else {
+            BigU::ZERO
+        };
+        let factor_dyn = BigDyn::from_bigu(&factor);
+        prev = prev.mul(&factor_dyn).div_u64(k as u64);
+    }
+    None
+}
+
+fn is_small_prime_u32(r: u32) -> bool {
+    if r < 2 { return false; }
+    if r == 2 { return true; }
+    if (r & 1) == 0 { return false; }
+    let mut d = 3u32;
+    while (d as u64) * (d as u64) <= r as u64 {
+        if r % d == 0 { return false; }
+        d += 2;
+    }
+    true
+}
+
+fn order_mod_r_u32(n: &BigU, r: u32) -> u32 {
+    let step = n.rem_u32(r) as u64;
+    let rm = r as u64;
+    let mut cur = 1u64;
+    for k in 1..r {
+        cur = (cur * step) % rm;
+        if cur == 1 { return k; }
+    }
+    0
+}
+
+fn is_perfect_power_bigu(n: &BigU) -> Option<(BigU, usize)> {
+    let bits = n.bit_len();
+    for e in 2..bits {
+        if e == 2 {
+            let root = n.isqrt();
+            if BigU::mul_low(&root, &root) == *n && BigU::mul_full(&root, &root).1 <= LIMBS {
+                return Some((root, 2));
+            }
+            continue;
+        }
+        if !is_small_prime_u32(e as u32) {
+            continue;
+        }
+        let mut lo = BigU::from_u64(2);
+        let hi_shift = (bits + e - 1) / e;
+        let mut hi = BigU::ZERO;
+        if hi_shift < LIMBS * 64 {
+            hi.0[hi_shift >> 6] = 1u64 << (hi_shift & 63);
+        } else {
+            hi = *n;
+        }
+        while lo.cmp_val(&hi) != std::cmp::Ordering::Greater {
+            let mut mid = lo.add(&hi);
+            mid.shr1();
+            // Compute mid^e without overflowing LIMBS
+            let mut pow = BigU::ONE;
+            let mut overflow = false;
+            for _ in 0..e {
+                let (full, top) = BigU::mul_full(&pow, &mid);
+                if top > LIMBS {
+                    overflow = true;
+                    break;
+                }
+                let mut w = [0u64; LIMBS];
+                w.copy_from_slice(&full[..LIMBS]);
+                pow = BigU(w);
+                if pow.cmp_val(n) == std::cmp::Ordering::Greater {
+                    overflow = true;
+                    break;
+                }
+            }
+            if !overflow && pow == *n {
+                return Some((mid, e));
+            }
+            if overflow || pow.cmp_val(n) == std::cmp::Ordering::Greater {
+                hi = mid.sub(&BigU::ONE);
+            } else {
+                lo = mid.add(&BigU::ONE);
+            }
+        }
+    }
+    None
+}
+
+fn satisfies_lenstra_exact_dyn(n_dyn: &BigDyn, n_log2: f64, t1_list: &[u32], c: u32) -> bool {
+    for &t1 in t1_list {
+        let a_box = (t1 as f64).sqrt().floor() as u32;
+        let b_box = t1 / (a_box + 1);
+        let exp = a_box + b_box;
+        let mut approx_log2 = 0.0f64;
+        for j in 1..t1 {
+            approx_log2 += (((c + j) as f64) / (j as f64)).log2();
+        }
+        if approx_log2 < (exp as f64) * n_log2 - 2.0 {
+            return false;
+        }
+        let target = n_dyn.pow_u32(exp);
+        let mut binom = BigDyn::from_u64(1);
+        let mut reached = false;
+        for j in 1..t1 {
+            binom = binom.mul_u64((c + j) as u64).div_u64(j as u64);
+            if binom.cmp_val(&target) == std::cmp::Ordering::Greater {
+                reached = true;
+                break;
+            }
+        }
+        if !reached && binom.cmp_val(&target) != std::cmp::Ordering::Greater {
+            return false;
+        }
+    }
+    true
+}
+
+fn run_cpu_cyclotomic_u64(
+    n: u64,
+    r: usize,
+    bases: &[u64],
+    threads: usize,
+) -> Option<(usize, u32)> {
+    let mont = Mont64::new(n);
+    let n_bits = 64 - n.leading_zeros();
+    let n_mod_r = (n % (r as u64)) as usize;
+    let found = Arc::new(AtomicBool::new(false));
+    let hit_mutex = Arc::new(Mutex::new(None::<(usize, u32)>));
+    let nt = threads.max(1).min(bases.len().max(1));
+    let chunk = (bases.len() + nt - 1) / nt;
+
+    thread::scope(|s| {
+        for tid in 0..nt {
+            let lo = tid * chunk;
+            let hi = (lo + chunk).min(bases.len());
+            if lo >= hi {
+                continue;
+            }
+            let slice = &bases[lo..hi];
+            let found_ref = Arc::clone(&found);
+            let hit_ref = Arc::clone(&hit_mutex);
+            s.spawn(move || {
+                let mut coef = vec![0u64; r];
+                let mut tmp = vec![0u64; r];
+                for (local_i, &base_val) in slice.iter().enumerate() {
+                    if found_ref.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let a_m = mont.to_mont(base_val);
+                    coef.fill(0);
+                    coef[0] = a_m;
+                    coef[1] = mont.one;
+
+                    for b_idx in 1..n_bits {
+                        if (b_idx & 7) == 0 && found_ref.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        tmp.fill(0);
+                        for i in 0..r {
+                            let ci = coef[i];
+                            if ci == 0 {
+                                continue;
+                            }
+                            let c2 = mont.mul(ci, ci);
+                            let idx2 = if 2 * i >= r { 2 * i - r } else { 2 * i };
+                            tmp[idx2] = mont.add(tmp[idx2], c2);
+                            let two_ci = mont.add(ci, ci);
+                            for j in (i + 1)..r {
+                                let cj = coef[j];
+                                if cj == 0 {
+                                    continue;
+                                }
+                                let prod = mont.mul(two_ci, cj);
+                                let idx = if i + j >= r { i + j - r } else { i + j };
+                                tmp[idx] = mont.add(tmp[idx], prod);
+                            }
+                        }
+                        coef.copy_from_slice(&tmp);
+
+                        let bit = (n >> (n_bits - 1 - b_idx)) & 1;
+                        if bit != 0 {
+                            let mut prev = coef[r - 1];
+                            for j in 0..r {
+                                let val = coef[j];
+                                let prod = mont.mul(val, a_m);
+                                coef[j] = mont.add(prod, prev);
+                                prev = val;
+                            }
+                        }
+                    }
+
+                    coef[0] = mont.sub(coef[0], a_m);
+                    coef[n_mod_r] = mont.sub(coef[n_mod_r], mont.one);
+                    let top = coef[r - 1];
+                    for j in 0..(r - 1) {
+                        if coef[j] != top {
+                            found_ref.store(true, Ordering::Relaxed);
+                            let mut g = hit_ref.lock().unwrap();
+                            let gid = lo + local_i;
+                            if g.map_or(true, |(prev_g, _)| gid < prev_g) {
+                                *g = Some((gid, j as u32));
+                            }
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    let res = *hit_mutex.lock().unwrap();
+    res
+}
+
+fn run_cpu_cyclotomic_big(
+    n: &BigU,
+    r: usize,
+    bases: &[u64],
+    threads: usize,
+) -> Option<(usize, u32)> {
+    let n_bits = n.bit_len();
+    let n_mod_r = n.rem_u32(r as u32) as usize;
+    let found = Arc::new(AtomicBool::new(false));
+    let hit_mutex = Arc::new(Mutex::new(None::<(usize, u32)>));
+    let nt = threads.max(1).min(bases.len().max(1));
+    let chunk = (bases.len() + nt - 1) / nt;
+
+    thread::scope(|s| {
+        for tid in 0..nt {
+            let lo = tid * chunk;
+            let hi = (lo + chunk).min(bases.len());
+            if lo >= hi {
+                continue;
+            }
+            let slice = &bases[lo..hi];
+            let found_ref = Arc::clone(&found);
+            let hit_ref = Arc::clone(&hit_mutex);
+            s.spawn(move || {
+                let mut coef = vec![BigU::ZERO; r];
+                let mut tmp = vec![BigU::ZERO; r];
+                for (local_i, &base_val) in slice.iter().enumerate() {
+                    if found_ref.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let a_b = BigU::from_u64(base_val);
+                    coef.fill(BigU::ZERO);
+                    coef[0] = a_b;
+                    coef[1] = BigU::ONE;
+
+                    for b_idx in 1..n_bits {
+                        if found_ref.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        tmp.fill(BigU::ZERO);
+                        for i in 0..r {
+                            let ci = coef[i];
+                            if ci.is_zero() {
+                                continue;
+                            }
+                            let c2 = BigU::mul_mod(&ci, &ci, n);
+                            let idx2 = if 2 * i >= r { 2 * i - r } else { 2 * i };
+                            let s2 = tmp[idx2].add(&c2);
+                            tmp[idx2] = if s2.cmp_val(n) != std::cmp::Ordering::Less { s2.sub(n) } else { s2 };
+                            let two_ci = {
+                                let d = ci.add(&ci);
+                                if d.cmp_val(n) != std::cmp::Ordering::Less { d.sub(n) } else { d }
+                            };
+                            for j in (i + 1)..r {
+                                let cj = coef[j];
+                                if cj.is_zero() {
+                                    continue;
+                                }
+                                let prod = BigU::mul_mod(&two_ci, &cj, n);
+                                let idx = if i + j >= r { i + j - r } else { i + j };
+                                let sum = tmp[idx].add(&prod);
+                                tmp[idx] = if sum.cmp_val(n) != std::cmp::Ordering::Less { sum.sub(n) } else { sum };
+                            }
+                        }
+                        coef.copy_from_slice(&tmp);
+
+                        let sh = n_bits - 1 - b_idx;
+                        let bit = (n.0[sh >> 6] >> (sh & 63)) & 1;
+                        if bit != 0 {
+                            let mut prev = coef[r - 1];
+                            for j in 0..r {
+                                let val = coef[j];
+                                let prod = BigU::mul_mod(&val, &a_b, n);
+                                let sum = prod.add(&prev);
+                                coef[j] = if sum.cmp_val(n) != std::cmp::Ordering::Less { sum.sub(n) } else { sum };
+                                prev = val;
+                            }
+                        }
+                    }
+
+                    coef[0] = if coef[0].cmp_val(&a_b) != std::cmp::Ordering::Less { coef[0].sub(&a_b) } else { coef[0].add(n).sub(&a_b) };
+                    coef[n_mod_r] = if !coef[n_mod_r].is_zero() { coef[n_mod_r].sub(&BigU::ONE) } else { n.sub(&BigU::ONE) };
+                    let top = coef[r - 1];
+                    for j in 0..(r - 1) {
+                        if coef[j] != top {
+                            found_ref.store(true, Ordering::Relaxed);
+                            let mut g = hit_ref.lock().unwrap();
+                            let gid = lo + local_i;
+                            if g.map_or(true, |(prev_g, _)| gid < prev_g) {
+                                *g = Some((gid, j as u32));
+                            }
+                            return;
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    let res = *hit_mutex.lock().unwrap();
+    res
+}
+
+fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
+    let t_total = Instant::now();
+    println!("=== Autômato Primo · Anéis, Órbitas Ortogonais & Anel Ciclotômico Φ_r (GPU PTX + {threads}T) ===");
+    println!("Alvo N ({} bits · {} dígitos) = {}", n.bit_len(), n.to_dec().len(), n.to_dec());
+
+    if n.cmp_val(&BigU::from_u64(2)) == std::cmp::Ordering::Less {
+        println!("Veredito: FORA DO DOMÍNIO (primalidade definida para inteiros ≥ 2).");
+        return;
+    }
+    if n == BigU::from_u64(2) {
+        println!("Veredito: PRIMO (2 é o único primo par).");
+        return;
+    }
+    if n.is_even() {
+        let q = BigU::div_rem(&n, &BigU::from_u64(2)).0;
+        println!("Veredito: COMPOSTO (par): {} = 2 × {}", n.to_dec(), q.to_dec());
+        return;
+    }
+
+    // ---- CAMADA 1: Mapa de Pascal em O(1) modulo 48! ----
+    let t1 = Instant::now();
+    let map_hit = pascal_map_48(&n);
+    let dt1 = t1.elapsed().as_secs_f64() * 1000.0;
+    if let Some((cell_p, res_val)) = map_hit {
+        let cof = BigU::div_rem(&n, &BigU::from_u64(cell_p as u64)).0;
+        println!("[Camada 1 · Mapa de Pascal 48!] {dt1:.3} ms → 1ª célula ativa k = {cell_p} (resíduo = {})", res_val.to_dec());
+        println!("Veredito: COMPOSTO por Mapa de Pascal em {:.3} ms: {} = {} × {}", t_total.elapsed().as_secs_f64() * 1000.0, n.to_dec(), cell_p, cof.to_dec());
+        return;
+    } else {
+        println!("[Camada 1 · Mapa de Pascal 48!] {dt1:.3} ms → 48 primeiras células internas zeradas.");
+    }
+
+    // ---- CAMADA 2: Escada de Órbitas Ortogonais (r = 8 + R_D + MDC no defeito) ----
+    let t2 = Instant::now();
+    let target8: [(i64, i64); 8] = [(1, 0), (-1, 1), (1, -1), (-1, 0), (-1, 0), (1, -1), (-1, 1), (1, 0)];
+    let mut k = n.sub(&BigU::ONE);
+    k.shr1();
+    let k_bits = k.bit_len();
+    let (mut a, mut b) = (BigU::ONE, BigU::ZERO);
+    for sh in (0..k_bits).rev() {
+        let a2 = BigU::mul_mod(&a, &a, &n);
+        let b2 = BigU::mul_mod(&b, &b, &n);
+        let b2_2 = { let s = b2.add(&b2); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+        let na = { let s = a2.add(&b2_2); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+        let ab = BigU::mul_mod(&a, &b, &n);
+        let nb = { let s = ab.add(&ab); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+        a = na;
+        b = nb;
+        let bit = (k.0[sh >> 6] >> (sh & 63)) & 1;
+        if bit != 0 {
+            let two_a = { let s = a.add(&a); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+            let two_b = { let s = b.add(&b); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+            let ma = { let s = two_a.add(&two_b); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+            let mb = { let s = a.add(&two_b); if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s } };
+            a = ma;
+            b = mb;
+        }
+    }
+    let kmod8 = k.rem_u32(8) as usize;
+    let h0 = mod_signed_bigu(target8[kmod8].0, &n);
+    let h1 = mod_signed_bigu(target8[kmod8].1, &n);
+    let u8 = if a.cmp_val(&h0) != std::cmp::Ordering::Less { a.sub(&h0) } else { a.add(&n).sub(&h0) };
+    let v8 = if b.cmp_val(&h1) != std::cmp::Ordering::Less { b.sub(&h1) } else { b.add(&n).sub(&h1) };
+
+    if !u8.is_zero() || !v8.is_zero() {
+        let norm_a2 = BigU::mul_mod(&a, &a, &n);
+        let norm_2b2 = {
+            let b2 = BigU::mul_mod(&b, &b, &n);
+            let s = b2.add(&b2);
+            if s.cmp_val(&n) != std::cmp::Ordering::Less { s.sub(&n) } else { s }
+        };
+        let norm = if norm_a2.cmp_val(&norm_2b2) != std::cmp::Ordering::Less { norm_a2.sub(&norm_2b2) } else { norm_a2.add(&n).sub(&norm_2b2) };
+        let nm1 = if !norm.is_zero() { norm.sub(&BigU::ONE) } else { n.sub(&BigU::ONE) };
+        let np1 = { let s = norm.add(&BigU::ONE); if s == n { BigU::ZERO } else { s } };
+        let mut ext_factor = None;
+        for cand in [u8, v8, nm1, np1] {
+            if !cand.is_zero() {
+                let g = BigU::gcd(cand, n);
+                if g.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && g.cmp_val(&n) == std::cmp::Ordering::Less {
+                    ext_factor = Some(g);
+                    break;
+                }
+            }
+        }
+        let dt2 = t2.elapsed().as_secs_f64() * 1000.0;
+        println!("[Camada 2 · Órbita r = 8 em Z_N[√2]] {dt2:.3} ms → DEFEITO (u={}, v={})", u8.to_dec(), v8.to_dec());
+        if let Some(f) = ext_factor {
+            let cof = BigU::div_rem(&n, &f).0;
+            println!("Veredito: COMPOSTO + FATOR EXTRAÍDO POR MDC DO DEFEITO: {} = {} × {}", n.to_dec(), f.to_dec(), cof.to_dec());
+        } else {
+            println!("Veredito: COMPOSTO detectado na Órbita r = 8.");
+        }
+        return;
+    }
+
+    // Verifica quadrado perfeito antes de Jacobi
+    let sq = n.isqrt();
+    if BigU::mul_low(&sq, &sq) == n && BigU::mul_full(&sq, &sq).1 <= LIMBS {
+        let dt2 = t2.elapsed().as_secs_f64() * 1000.0;
+        println!("[Camada 2 · Órbitas] {dt2:.3} ms → Quadrado perfeito detectado: {} = {}²", n.to_dec(), sq.to_dec());
+        return;
+    }
+
+    // Seleciona discriminante D ortogonal pela sequência de Selfridge tal que (D/N) = -1
+    let mut m_val = 5i64;
+    let (d_sel, q_sel) = loop {
+        let rt = (m_val as f64).sqrt() as i64;
+        if rt * rt != m_val {
+            let d = if (m_val % 4) == 1 { m_val } else { -m_val };
+            let q = (1 - d) / 4;
+            let gd = BigU::gcd(BigU::from_u64(d.unsigned_abs()), n);
+            if gd.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && gd.cmp_val(&n) == std::cmp::Ordering::Less {
+                let cof = BigU::div_rem(&n, &gd).0;
+                println!("[Camada 2 · Órbita Ortogonal R_D] r=8 silenciou, mas MDC(D={}, N) revelou fator {} × {}!", d, gd.to_dec(), cof.to_dec());
+                return;
+            }
+            let gq = if q != 0 { BigU::gcd(BigU::from_u64(q.unsigned_abs()), n) } else { BigU::ONE };
+            if gq.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && gq.cmp_val(&n) == std::cmp::Ordering::Less {
+                let cof = BigU::div_rem(&n, &gq).0;
+                println!("[Camada 2 · Órbita Ortogonal R_D] r=8 silenciou, mas MDC(Q={}, N) revelou fator {} × {}!", q, gq.to_dec(), cof.to_dec());
+                return;
+            }
+            if gd == BigU::ONE && gq == BigU::ONE && jacobi_bigu(d, &n) == -1 {
+                break (d, q);
+            }
+        }
+        m_val += 2;
+    };
+
+    let q_mod = mod_signed_bigu(q_sel, &n);
+    let neg_q_mod = if q_mod.is_zero() { BigU::ZERO } else { n.sub(&q_mod) };
+    let n_bits = n.bit_len();
+    let (mut c0, mut c1) = (BigU::ZERO, BigU::ONE);
+    for sh in (0..(n_bits - 1)).rev() {
+        let c0_sq = BigU::mul_mod(&c0, &c0, &n);
+        let c1_sq = BigU::mul_mod(&c1, &c1, &n);
+        let q_c1sq = BigU::mul_mod(&q_mod, &c1_sq, &n);
+        let nc0 = if c0_sq.cmp_val(&q_c1sq) != std::cmp::Ordering::Less { c0_sq.sub(&q_c1sq) } else { c0_sq.add(&n).sub(&q_c1sq) };
+        let c0c1 = BigU::mul_mod(&c0, &c1, &n);
+        let nc1_pre = c0c1.add(&c0c1).add(&c1_sq);
+        let nc1 = BigU::div_rem(&nc1_pre, &n).1;
+        c0 = nc0;
+        c1 = nc1;
+        let bit = (n.0[sh >> 6] >> (sh & 63)) & 1;
+        if bit != 0 {
+            let mc0 = BigU::mul_mod(&neg_q_mod, &c1, &n);
+            let sum = c0.add(&c1);
+            let mc1 = if sum.cmp_val(&n) != std::cmp::Ordering::Less { sum.sub(&n) } else { sum };
+            c0 = mc0;
+            c1 = mc1;
+        }
+    }
+
+    let ud = if !c0.is_zero() { c0.sub(&BigU::ONE) } else { n.sub(&BigU::ONE) };
+    let target_c1 = n.sub(&BigU::ONE);
+    let vd = if c1.cmp_val(&target_c1) != std::cmp::Ordering::Less { c1.sub(&target_c1) } else { c1.add(&n).sub(&target_c1) };
+    let dt2 = t2.elapsed().as_secs_f64() * 1000.0;
+
+    if !ud.is_zero() || !vd.is_zero() {
+        let mut ext_factor = None;
+        for cand in [ud, vd, c0] {
+            if !cand.is_zero() {
+                let g = BigU::gcd(cand, n);
+                if g.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && g.cmp_val(&n) == std::cmp::Ordering::Less {
+                    ext_factor = Some(g);
+                    break;
+                }
+            }
+        }
+        println!("[Camada 2 · Escada de Órbitas] {dt2:.3} ms → r=8 silenciou, MAS Órbita Ortogonal R_D (D={d_sel}, Q={q_sel}) pegou DEFEITO ({}, {})!", ud.to_dec(), vd.to_dec());
+        if let Some(f) = ext_factor {
+            let cof = BigU::div_rem(&n, &f).0;
+            println!("Veredito: COMPOSTO + FATOR EXTRAÍDO POR MDC DA ÓRBITA R_D: {} = {} × {}", n.to_dec(), f.to_dec(), cof.to_dec());
+        } else {
+            println!("Veredito: COMPOSTO (pseudoprimo/Carmichael capturado na Órbita R_D!).");
+        }
+        return;
+    }
+    println!("[Camada 2 · Escada de Órbitas] {dt2:.3} ms → Dupla ressonância (0, 0) em r=8 e R_D (D={d_sel}, (D/N)=-1).");
+
+    // ---- CAMADA 3: Prova Determinística Incondicional no Anel Ciclotômico Φ_r(X) ----
+    let t3 = Instant::now();
+    if let Some((base, exp)) = is_perfect_power_bigu(&n) {
+        let dt3 = t3.elapsed().as_secs_f64() * 1000.0;
+        println!("[Camada 3 · Ciclotômico] {dt3:.3} ms → Potência perfeita detectada: {}^{}", base.to_dec(), exp);
+        return;
+    }
+
+    let nm1 = n.sub(&BigU::ONE);
+    let l_bits = nm1.bit_len() as u64;
+    let l2 = (l_bits * l_bits) as u32;
+    let mut r_ref = (l2 + 2).max(3);
+    if (r_ref & 1) == 0 && r_ref > 2 { r_ref += 1; }
+    while !(is_small_prime_u32(r_ref)
+        && BigU::gcd(BigU::from_u64(r_ref as u64), n) == BigU::ONE
+        && order_mod_r_u32(&n, r_ref) > l2)
+    {
+        r_ref += if r_ref == 2 { 1 } else { 2 };
+    }
+
+    let n_dyn = BigDyn::from_bigu(&n);
+    let n_log2 = (n_bits as f64) - 1.0 + (if n_bits >= 64 {
+        ((n.0[(n_bits - 1) >> 6] as f64).log2() - ((n_bits - 1) & 63) as f64).clamp(-1.0, 1.0)
+    } else {
+        0.0
+    });
+    let max_check = r_ref.min(256);
+
+    let mut best: Option<(u64, u32, u32, u32)> = None; // (cost, r, order, ell)
+    let mut cands = Vec::new();
+    for r in 3..=max_check {
+        if is_small_prime_u32(r) {
+            cands.push(r);
+        }
+    }
+    if r_ref > max_check {
+        cands.push(r_ref);
+    }
+
+    for r in cands {
+        if BigU::from_u64(r as u64).cmp_val(&n) != std::cmp::Ordering::Less {
+            best = Some((0, r, 1, 0));
+            break;
+        }
+        if BigU::gcd(BigU::from_u64(r as u64), n) != BigU::ONE {
+            best = Some((0, r, 1, 0));
+            break;
+        }
+        let t = order_mod_r_u32(&n, r);
+        if t < 2 {
+            continue;
+        }
+        let mut t1_list = Vec::new();
+        let mut t1 = t;
+        while t1 <= r - 1 {
+            if (r - 1) % t1 == 0 {
+                t1_list.push(t1);
+            }
+            t1 += t;
+        }
+        if t1_list.is_empty() {
+            continue;
+        }
+        let max_c = 60_000u32;
+        if !satisfies_lenstra_exact_dyn(&n_dyn, n_log2, &t1_list, max_c) {
+            continue;
+        }
+        let (mut lo, mut hi) = (2u32, max_c);
+        while lo < hi {
+            let mid = (lo + hi) >> 1;
+            if satisfies_lenstra_exact_dyn(&n_dyn, n_log2, &t1_list, mid) {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        let ell = lo - 1;
+        let bases_est = ((ell + 1) / 2) as u64;
+        let cost = (r as u64) * (r as u64) * bases_est.max(1);
+        if best.map_or(true, |(bc, _, _, _)| cost < bc) {
+            best = Some((cost, r, t, ell));
+        }
+    }
+
+    let (_, r_opt, ord_opt, ell_opt) = best.unwrap_or_else(|| {
+        let phi = r_ref - 1;
+        let ell = ((phi as f64) * (l2 as f64)).sqrt().floor() as u32;
+        (0, r_ref, order_mod_r_u32(&n, r_ref), ell)
+    });
+
+    // Divisão por tentativa até max(r_opt, ell_opt + 1)
+    let trial_lim = (r_opt.max(ell_opt + 1)) as u64;
+    for d in 2..=trial_lim {
+        let db = BigU::from_u64(d);
+        if db.cmp_val(&n) != std::cmp::Ordering::Less {
+            let dt = t_total.elapsed().as_secs_f64() * 1000.0;
+            println!("[Camada 3 · Ciclotômico Φ_{r_opt}] N ≤ {trial_lim}, divisores esgotados.");
+            println!("Veredito: PRIMO INCONDICIONAL em {dt:.3} ms.");
+            return;
+        }
+        if n.rem_u32(d as u32) == 0 {
+            let cof = BigU::div_rem(&n, &db).0;
+            println!("Veredito: COMPOSTO na verificação de divisores: {} = {} × {}", n.to_dec(), d, cof.to_dec());
+            return;
+        }
+    }
+
+    // Monta plano de Pares Recíprocos com MDC em lote e Fermat escalar
+    let mut bases_u64: Vec<u64> = Vec::new();
+    let covered: usize;
+    if n_bits <= 63 {
+        let n64 = n.0[0];
+        let mont = Mont64::new(n64);
+        let mut known = vec![false; (ell_opt as usize) + 3];
+        let mut known_big = Vec::new();
+        let mut bases_m = Vec::new();
+        let mut total_const = 1usize; // 0
+        for a in 2u64..=((ell_opt + 1) as u64) {
+            if (a as usize) < known.len() && known[a as usize] {
+                continue;
+            }
+            let a_m = mont.to_mont(a);
+            let partner_b = BigU::mod_inverse(&BigU::from_u64(a), &n);
+            let mut prod_m = mont.sub(mont.mul(a_m, a_m), mont.one);
+            for &bm in &bases_m {
+                let term_m = mont.sub(mont.mul(a_m, bm), mont.one);
+                prod_m = mont.mul(prod_m, term_m);
+            }
+            let prod_val = mont.mul(prod_m, 1);
+            let prod_gcd = BigU::gcd(BigU::from_u64(prod_val), n);
+            if prod_gcd != BigU::ONE {
+                for &prev_a in bases_u64.iter().chain(std::iter::once(&a)) {
+                    let cand = (((prev_a as u128) * (a as u128) - 1) % (n64 as u128)) as u64;
+                    let g = BigU::gcd(BigU::from_u64(cand), n);
+                    if g.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && g.cmp_val(&n) == std::cmp::Ordering::Less {
+                        let cof = BigU::div_rem(&n, &g).0;
+                        println!("[Camada 3 · Plano Recíproco] Colisão recíproca revelou fator {} × {}!", g.to_dec(), cof.to_dec());
+                        return;
+                    }
+                }
+            }
+            if mont.pow(a_m, n64 - 1) != mont.one {
+                let raw_res = mont.mul(mont.pow(a_m, n64 - 1), 1);
+                let g = BigU::gcd(BigU::from_u64(raw_res.wrapping_sub(1)), n);
+                if g.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && g.cmp_val(&n) == std::cmp::Ordering::Less {
+                    let cof = BigU::div_rem(&n, &g).0;
+                    println!("[Camada 3 · Pré-teste Fermat] Base {a} revelou fator {} × {}!", g.to_dec(), cof.to_dec());
+                } else {
+                    println!("[Camada 3 · Pré-teste Fermat] Base {a} reprovou N (composto).");
+                }
+                return;
+            }
+            bases_u64.push(a);
+            bases_m.push(a_m);
+            total_const += 1;
+            if (a as usize) < known.len() { known[a as usize] = true; }
+            if partner_b.bit_len() <= 64 && partner_b.0[0] < known.len() as u64 {
+                let p_idx = partner_b.0[0] as usize;
+                if !known[p_idx] {
+                    known[p_idx] = true;
+                    total_const += 1;
+                }
+            } else if !known_big.contains(&partner_b) {
+                known_big.push(partner_b);
+                total_const += 1;
+            }
+            if total_const >= (ell_opt as usize) + 1 {
+                break;
+            }
+        }
+        covered = total_const;
+    } else {
+        let mut known_vec = Vec::with_capacity((ell_opt as usize) + 2);
+        known_vec.push(BigU::ZERO);
+        let mut bases_big: Vec<BigU> = Vec::new();
+        for a in 2u64..=((ell_opt + 1) as u64) {
+            let base_b = BigU::from_u64(a);
+            if known_vec.iter().any(|&x| x == base_b) {
+                continue;
+            }
+            let partner = BigU::mod_inverse(&base_b, &n);
+            let mut prod = BigU::div_rem(&base_b.mul_u64(a).sub(&BigU::ONE), &n).1;
+            for &prev in &bases_big {
+                let term = BigU::div_rem(&prev.mul_u64(a).sub(&BigU::ONE), &n).1;
+                prod = BigU::mul_mod(&prod, &term, &n);
+            }
+            if BigU::gcd(prod, n) != BigU::ONE {
+                for &b in bases_big.iter().chain(std::iter::once(&base_b)) {
+                    let cand = BigU::div_rem(&b.mul_u64(a).sub(&BigU::ONE), &n).1;
+                    let g = BigU::gcd(cand, n);
+                    if g.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && g.cmp_val(&n) == std::cmp::Ordering::Less {
+                        let cof = BigU::div_rem(&n, &g).0;
+                        println!("[Camada 3 · Plano Recíproco] Colisão recíproca revelou fator {} × {}!", g.to_dec(), cof.to_dec());
+                        return;
+                    }
+                }
+            }
+            let ferm = BigU::pow_mod(base_b, nm1, &n);
+            if ferm != BigU::ONE {
+                let fm1 = if !ferm.is_zero() { ferm.sub(&BigU::ONE) } else { n.sub(&BigU::ONE) };
+                let g = BigU::gcd(fm1, n);
+                if g.cmp_val(&BigU::ONE) == std::cmp::Ordering::Greater && g.cmp_val(&n) == std::cmp::Ordering::Less {
+                    let cof = BigU::div_rem(&n, &g).0;
+                    println!("[Camada 3 · Pré-teste Fermat] Base {a} revelou fator {} × {}!", g.to_dec(), cof.to_dec());
+                } else {
+                    println!("[Camada 3 · Pré-teste Fermat] Base {a} reprovou N (composto).");
+                }
+                return;
+            }
+            bases_u64.push(a);
+            bases_big.push(base_b);
+            known_vec.push(base_b);
+            known_vec.push(partner);
+            if known_vec.len() >= (ell_opt as usize) + 1 {
+                break;
+            }
+        }
+        covered = known_vec.len();
+    }
+
+    let nb = bases_u64.len();
+    println!(
+        "[Camada 3 · Anel Ciclotômico Φ_{r_opt} (grau {})] r_AKS cláss. = {r_ref} → r_ótimo = {r_opt} (ord={ord_opt}) · {nb} bases ({covered} constantes)",
+        r_opt - 1
+    );
+
+    let t_verify = Instant::now();
+    let (defect, backend_desc) = if allow_gpu && n_bits <= 63 && r_opt <= 256 {
+        let n64 = n.0[0];
+        let mont = Mont64::new(n64);
+        let bases_mont: Vec<u64> = bases_u64.iter().map(|&a| mont.to_mont(a)).collect();
+        match CudaAutomatoEngine::try_new(nb) {
+            Ok(gpu) => {
+                let desc = format!("GPU {} ({} SMs · Kernel PTX Mont64)", gpu.device_name, gpu.sm_count);
+                match gpu.verify_cyclotomic_u64(n64, mont.nprime, mont.one, r_opt, &bases_mont) {
+                    Ok(res) => (res, desc),
+                    Err(e) => {
+                        println!("  Aviso GPU PTX ({e}), alternando para CPU {threads}T...");
+                        (run_cpu_cyclotomic_u64(n64, r_opt as usize, &bases_u64, threads), format!("CPU Mont64 ({threads} threads)"))
+                    }
+                }
+            }
+            Err(_) => (run_cpu_cyclotomic_u64(n64, r_opt as usize, &bases_u64, threads), format!("CPU Mont64 ({threads} threads)")),
+        }
+    } else if n_bits <= 63 {
+        let n64 = n.0[0];
+        (run_cpu_cyclotomic_u64(n64, r_opt as usize, &bases_u64, threads), format!("CPU Mont64 ({threads} threads)"))
+    } else {
+        (run_cpu_cyclotomic_big(&n, r_opt as usize, &bases_u64, threads), format!("CPU BigU ({threads} threads)"))
+    };
+
+    let dt_verify = t_verify.elapsed().as_secs_f64();
+    let dt_tot = t_total.elapsed().as_secs_f64();
+    if let Some((gid, cell)) = defect {
+        println!(
+            "Veredito: COMPOSTO em Φ_{r_opt} via {backend_desc} ({dt_verify:.4} s) — base {} falhou na célula {cell}.",
+            bases_u64[gid]
+        );
+    } else {
+        println!(
+            "Veredito: PRIMO DETERMINÍSTICO INCONDICIONAL via {backend_desc}!"
+        );
+        println!(
+            "  Tempo de verificação polinomial: {dt_verify:.4} s · Tempo total: {dt_tot:.4} s ({nb} bases → {covered} constantes em Φ_{r_opt})."
+        );
+    }
+}
+
 fn main() {
     let raw_args: Vec<String> = env::args().skip(1).collect();
     let mut allow_gpu = true;
+    let mut automato_mode = false;
     let mut args = Vec::new();
     for a in raw_args {
         if a == "--cpu" {
             allow_gpu = false;
         } else if a == "--gpu" {
             allow_gpu = true;
+        } else if a == "--automato" {
+            automato_mode = true;
         } else {
             args.push(a);
         }
@@ -3661,6 +4590,19 @@ fn main() {
 
     let threads = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
     let mut seed = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos() as u64 | 1;
+
+    if automato_mode {
+        let n = if args.len() >= 2 && (args[0] == "--bits" || args[0] == "--prime-bits") {
+            let bits: usize = args[1].parse().expect("Informe um número válido de bits");
+            random_prime(bits, &mut seed)
+        } else if let Some(raw) = args.first() {
+            BigU::from_dec(raw).expect("Inteiro decimal inválido")
+        } else {
+            BigU::from_u64(2_147_483_647)
+        };
+        run_automato_primo(n, threads, allow_gpu);
+        return;
+    }
 
     let n = if args.len() >= 2 && args[0] == "--bits" {
         let total_bits: usize = args[1].parse().expect("Informe um número válido de bits");

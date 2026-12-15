@@ -1,0 +1,88 @@
+# Fundamentação Matemática do Autômato Primo · Sistema de Anéis e Órbitas Modulares
+
+**Autor & Titular:** Douglas Pompermayer · **Projeto:** Autômato Primo (`engine.mjs`, `mapa.mjs`, `rust-siqs/`)
+
+---
+
+## 1. Formulação como Autômato Celular Aditivo e Teorema de Frobenius
+
+Considere o autômato celular unidimensional aditivo sobre o estado $c^{(t)} \in \mathbb{Z}_N^{\mathbb{Z}}$ com regra de transição local linear módulo $N \ge 2$:
+
+$$c_k^{(t+1)} \equiv c_k^{(t)} + c_{k-1}^{(t)} \pmod{N}, \qquad c_k^{(0)} = \delta_{k,0}.$$
+
+Identificando cada estado ao polinômio gerador $P_t(X) = \sum_k c_k^{(t)} X^k \in \mathbb{Z}_N[X]$, a evolução em $N$ passos equivale exatamente a $(1 + X)^N \bmod N$. Pelo Pequeno Teorema de Fermat e pelo Critério Binomial de Frobenius:
+
+> **Teorema 1 (Assinatura de Silêncio e Primeira Célula Ativa).**  
+> Um inteiro $N \ge 2$ é primo se e somente se $c_k^{(N)} \equiv 0 \pmod N$ para todo índice interno $1 \le k \le N - 1$. Ademais, se $N$ é composto com menor fator primo $p$, então $c_k^{(N)} = 0$ para todo $1 \le k < p$ e a **primeira célula ativa** ocorre exatamente em $k = p$ com valor $\binom{N}{p} \bmod N = N / p$.
+
+---
+
+## 2. Microscópio em $O(1)$ pelo Período Fatorial $48!$ ([`mapa.mjs`](../dist/mapa.mjs))
+
+Para inspecionar as primeiras $K = 48$ células internas de qualquer inteiro $N$ sem construir a linha completa:
+Como $k! \mid 48!$ para todo $1 \le k \le 48$, basta reduzir $r = (N - 1) \bmod 48!$. O produto decrescente preserva $\binom{N-1}{k-1} \equiv \binom{r}{k-1} \pmod k$, resultando em fórmula fechada inteira exata:
+
+$$\binom{N}{k} \bmod N = \frac{N \cdot \left(\binom{r}{k-1} \bmod k\right)}{k}.$$
+
+No motor nativo Rust (`pascal_map_48`), a recorrência usa inteiros de precisão arbitrária (`BigDyn`) para suportar integrais de até ~9.700 bits com tempo medido de `< 0,09 ms` até 61 bits.
+
+---
+
+## 3. Dobramento Cíclico e Compressão Sem Perdas $r = 8 \cong \mathbb{Z}_N[\sqrt{2}]$ ([`observeR8`](../dist/engine.mjs))
+
+Ao dobrar a fita do autômato em um anel cíclico de 8 células $\mathbb{Z}_N[X]/(X^8 - 1)$, avalia-se em $O(\log N)$ passos:
+
+$$(1 + X)^N \equiv 1 + X^{N \bmod 8} \pmod{X^8 - 1, N}.$$
+
+> **Teorema 2 (Isomorfismo $8 \to 2$ em $\mathbb{Z}_N[\sqrt{2}]$).**  
+> Para todo $N = 2k + 1 \ge 3$, $2$ é invertível módulo $N$ e vale a decomposição CRT $\mathbb{Z}_N[X]/(X^8 - 1) \cong (X-1) \times (X+1) \times (X^2+1) \times (X^4+1)$. Tomando $s = X - X^3$ ($s^2 = 2$) no fator $\mathbb{Z}_N[X]/(X^4+1)$, a identidade completa de 8 coordenadas equivale **sem perda de sensibilidade** à congruência de 2 coordenadas:
+> $$(2 + \sqrt{2})^k \equiv h_0 + h_1 \sqrt{2} \pmod N \qquad \text{(`TARGET8[k mod 8]`).}$$
+> Pela norma algébrica $N(a + b\sqrt{2}) = a^2 - 2b^2$, qualquer silêncio `(0, 0)` implica automaticamente $2^{(N-1)/2} \equiv \left(\frac{2}{N}\right) \pmod N$ e $2^{N-1} \equiv 1 \pmod N$.
+
+Entre todos os ~82.016 compostos ímpares abaixo de `200.000`, apenas **2** permanecem silenciosos em $r = 8$ (`15.841` e `162.401`, seletividade de **99,9976%**).
+
+---
+
+## 4. Evolução 1 · Escada de Órbitas Ortogonais Anti-Carmichael (`observeOrbits`)
+
+Quando o anel $r = 8$ entra em ressonância `(0, 0)`, o sistema verifica se $N$ é quadrado perfeito e escolhe na sequência alternada de Selfridge ($D = (-1)^{(m-1)/2} m$ com $m \ge 5$ não quadrado) o primeiro discriminante com símbolo de Jacobi $\left(\frac{D}{N}\right) = -1$ e $Q = (1 - D)/4$, avaliando no anel ortogonal $R_D = \mathbb{Z}_N[X]/(X^2 - X + Q)$ a ação do automorfismo de Frobenius:
+
+$$X^N \equiv 1 - X \pmod{X^2 - X + Q, N}.$$
+
+**Verificação exaustiva empírica:**
+- De `3` até `200.000` (`82.016` compostos ímpares): **`0` falsos negativos em primos e `0` compostos sobreviventes (`100%` de detecção!)** — incluindo a captura imediata dos números de Carmichael `15.841`, `162.401` e `663.805.468.801`.
+
+---
+
+## 5. Evolução 2 · Extração Direta de Fatores pelo Defeito da Órbita (`extractDefectFactor`)
+
+Sempre que um composto $N = p \cdot q$ preserva a simetria do anel módulo $p$ mas falha módulo $q$, os resíduos de defeito $(u, v)$ em $r = 8$, $(u_D, v_D)$ em $R_D$ ou as células não nulas em $\Phi_r(X)$ carregam $p$ como divisor próprio. O cálculo imediato de $\operatorname{mdc}(\text{defeito}, N)$ extrai fatores não triviais sem nenhum laço adicional:
+- Em varredura até `200.000`, **70,0% (`57.419 / 82.016`)** dos compostos tiveram fator extraído diretamente no defeito da órbita;
+- Caso emblemático: **`N = 1.022.117 = 1.009 × 1.013`** exibe todas as 48 células de Pascal em zero, mas a órbita $r = 8$ extrai o fator **`1.013`** via MDC em **`0,037 ms`**; **`N = 663.805.468.801`** tem fator **`138.264.001`** extraído na órbita $R_D$ ($D = -7$) em **`0,261 ms`**.
+
+---
+
+## 6. Evolução 3 · Anel Ciclotômico Irredutível $\Phi_r(X)$, Cota Exata de Lenstra & Pares Recíprocos
+
+Para provas determinísticas incondicionais sem dependência de GRH, o método `'ciclotomico'` substitui $X^r - 1$ pelo polinômio ciclotômico irredutível $\Phi_r(X) = 1 + X + \dots + X^{r-1}$ ($r$ primo):
+
+1. **Cota Combinatória de Lenstra–Bernstein (exata em `BigInt` / `BigDyn`):**  
+   Dado $t = \operatorname{ord}_r(N)$, para todo divisor múltiplo $t_1 \mid (r - 1)$ com $t \mid t_1$, define-se $a_{\text{box}} = \lfloor \sqrt{t_1} \rfloor$ e $b_{\text{box}} = \lfloor t_1 / (a_{\text{box}} + 1) \rfloor$, buscando o menor $c$ tal que:
+   $$\binom{t_1 + c - 1}{t_1 - 1} > N^{a_{\text{box}} + b_{\text{box}}}.$$
+   Isso elimina a exigência rígida $\operatorname{ord}_r(N) > (\log_2 N)^2$, reduzindo o tamanho do anel $r$ em até **20×–50×** (ex.: em $M_{61}$, $r$ cai de **`3.733`** para **`167`**).
+2. **Simetria de Pares Recíprocos ($\tau: X \mapsto X^{-1}$):**  
+   Preserva a invariância de $\Phi_r(X)$ pois $\Phi_r(X^{-1}) = X^{-(r-1)}\Phi_r(X)$ para $r$ primo ímpar, certificando gratuitamente $(X + a^{-1})^N \equiv X^N + a^{-1} \pmod{\Phi_r(X), N}$ quando $a^{N-1} \equiv 1 \pmod N$, cortando o número de bases à metade sem dobrar $r$.
+
+---
+
+## 7. Evolução 4 e 5 · Paralelismo Heterogêneo & Resultados Medidos
+
+- **Navegador (16 Web Workers):** `preparePolynomialJob` + `runPolynomialShard` certificam $M_{31} = 2.147.483.647$ em **`758 ms`** (vs `2.978 ms` em 1 núcleo) no anel $\Phi_{89}$.
+- **Motor Nativo Rust + GPU CUDA PTX (`--automato`):** o kernel `automato_cyclotomic_u64` executa a exponenciação cíclica com aritmética de Montgomery 64-bit e redução simétrica em shared memory na RTX 3070:
+
+| Alvo Primo | Bits | Anel AKS Clássico | Anel Ciclotômico $\Phi_r$ | Verificação Polinomial (GPU PTX) | Verificação Polinomial (CPU 16T) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`65.537`** | 17 | $r = 311$ | $r = 23$ (`291` bases) | `0,2691 s` | **`0,0025 s`** |
+| **`2.147.483.647` ($M_{31}$)** | 31 | $r = 971$ | $r = 47$ (`2.703` bases) | `0,2128 s` | **`0,1058 s`** |
+| **`1.099.511.627.791`** | 41 | $r = 1.697$ | $r = 71$ (`5.482` bases) | **`0,2756 s`** | `0,5311 s` |
+| **`2.305.843.009.213.693.951` ($M_{61}$)** | **61** | $r = 3.733$ | **$r = 167$ (`14.488` bases)** | **`1,9853 s`** (`2,870 s` total) | `9,9813 s` (`5,03×` mais lento) |

@@ -24,9 +24,15 @@ const server = http.createServer((req, res) => {
   if (urlPath === '/Apresentacao_Automato_Primo.pdf') {
     allowedRoot = __dirname;
     file = path.resolve(__dirname, 'Apresentacao_Automato_Primo.pdf');
+  } else if (urlPath === '/Apresentacao_Foco_Automato_Primo.pdf') {
+    allowedRoot = __dirname;
+    file = path.resolve(__dirname, 'Apresentacao_Foco_Automato_Primo.pdf');
   } else if (urlPath === '/apresentacao.html') {
     allowedRoot = artifactsRoot;
     file = path.resolve(artifactsRoot, 'apresentacao_automato_primo.html');
+  } else if (urlPath === '/apresentacao-automato.html') {
+    allowedRoot = artifactsRoot;
+    file = path.resolve(artifactsRoot, 'apresentacao_foco_automato_primo.html');
   } else if (urlPath.startsWith('/capturas_interface/')) {
     allowedRoot = path.resolve(artifactsRoot, 'capturas_interface');
     file = path.resolve(artifactsRoot, urlPath.slice(1));

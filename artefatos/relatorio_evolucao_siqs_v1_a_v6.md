@@ -60,8 +60,9 @@ Executado integralmente de ponta a ponta neste computador:
 
 ---
 
-## 5. Apresentação Científica & Publicação
+## 5. Apresentações Científicas, Evoluções do Autômato Primo & Publicação
 
-- **Slides Didáticos em PDF (14 páginas `16:9`):** [`Apresentacao_Automato_Primo.pdf`](../Apresentacao_Automato_Primo.pdf) ([PDF online no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Automato_Primo.pdf))
-- **Versão HTML/SVG Vetorial:** [`apresentacao_automato_primo.html`](apresentacao_automato_primo.html) ([slides online](https://dougpomp.github.io/automato-primo/apresentacao.html))
+- **Slides Foco Autômato Primo — Anéis & Órbitas (`14` páginas `16:9`):** [`Apresentacao_Foco_Automato_Primo.pdf`](../Apresentacao_Foco_Automato_Primo.pdf) ([PDF online](https://dougpomp.github.io/automato-primo/Apresentacao_Foco_Automato_Primo.pdf) · [slides Web](https://dougpomp.github.io/automato-primo/apresentacao-automato.html) · [documento teórico](teoria_aneis_orbitas_automato_primo.md))
+- **Slides Gerais do Ecossistema (`14` páginas `16:9`):** [`Apresentacao_Automato_Primo.pdf`](../Apresentacao_Automato_Primo.pdf) ([PDF online no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Automato_Primo.pdf)) · [`apresentacao_automato_primo.html`](apresentacao_automato_primo.html) ([slides online](https://dougpomp.github.io/automato-primo/apresentacao.html))
+- **Evolução `--automato` no mesmo binário `rust-siqs`:** Escada ortogonal `r = 8 × R_D`, fatoração por MDC no defeito (`70,0%` dos compostos `< 200.000`), anel ciclotômico `Φᵣ(X)` com cota combinatória exata de Lenstra e kernel CUDA PTX `automato_cyclotomic_u64` (`M₆₁` em `1,9853 s` polinomial na RTX 3070 vs `9,9813 s` em 16T CPU).
 - **Repositório Oficial:** https://github.com/DougPomp/automato-primo · **Demo Web:** https://dougpomp.github.io/automato-primo/

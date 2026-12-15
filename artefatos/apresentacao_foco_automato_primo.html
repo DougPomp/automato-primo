@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Autômato Primo — Dinâmica de Anéis, Órbitas e Primalidade Determinística</title>
+<style>
+  @page {
+    size: 1280px 720px;
+    margin: 0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0d1112;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .mono { font-family: 'Cascadia Mono', 'Consolas', monospace; }
+  .math { font-family: 'Georgia', 'Times New Roman', serif; font-style: italic; }
+
+  .slide {
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 30px 50px 24px;
+    break-after: page;
+    page-break-after: always;
+  }
+  .slide:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .theme-dark {
+    background: radial-gradient(circle at 80% 22%, #19261b 0%, #0d1112 58%, #090c0d 100%);
+    color: #eef3ee;
+  }
+  .theme-light {
+    background: #f7f9f7;
+    color: #0f172a;
+  }
+
+  .s-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #dde5df;
+    padding-bottom: 10px;
+    flex: none;
+  }
+  .theme-dark .s-head { border-bottom-color: #243028; }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: #3f6212;
+    background: #ecfccb;
+    border: 1px solid #bef264;
+    padding: 4px 11px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .theme-dark .eyebrow {
+    color: #b8f26a;
+    background: rgba(184, 242, 106, 0.12);
+    border-color: rgba(184, 242, 106, 0.35);
+  }
+  .slide-num {
+    font-family: 'Cascadia Mono', 'Consolas', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+  }
+  .theme-dark .slide-num { color: #94a3b8; }
+
+  .s-title-block { margin-top: 12px; flex: none; }
+  .s-title-block h2 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: #0f172a;
+  }
+  .theme-dark .s-title-block h2 { color: #f8fafc; }
+  .s-lead {
+    margin: 5px 0 0;
+    font-size: 14.2px;
+    color: #475569;
+    line-height: 1.4;
+  }
+  .theme-dark .s-lead { color: #b7c4ba; }
+
+  .s-body {
+    flex: 1;
+    min-height: 0;
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .s-foot {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #64748b;
+    flex: none;
+  }
+  .theme-dark .s-foot {
+    border-top-color: #1f2923;
+    color: #8b9a90;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; height: 100%; align-items: stretch; }
+  .grid-2-wide-right { display: grid; grid-template-columns: 0.92fr 1.08fr; gap: 22px; height: 100%; align-items: stretch; }
+  .grid-2-wide-left { display: grid; grid-template-columns: 1.08fr 0.92fr; gap: 22px; height: 100%; align-items: stretch; }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+  .card {
+    background: #ffffff;
+    border: 1px solid #dbe3de;
+    border-radius: 12px;
+    padding: 15px 18px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  }
+  .card-dark {
+    background: #111618;
+    border: 1px solid #27322b;
+    color: #e2e8f0;
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+  .card-accent {
+    background: #f4fbe8;
+    border: 1px solid #bef264;
+    border-radius: 12px;
+    padding: 13px 16px;
+  }
+  .card-amber {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-radius: 12px;
+    padding: 13px 16px;
+  }
+  .card-blue {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 12px;
+    padding: 13px 16px;
+  }
+  .card h3, .card-dark h3, .card-accent h3, .card-amber h3, .card-blue h3 {
+    margin: 0 0 6px;
+    font-size: 14.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .card p, .card-accent p, .card-amber p, .card-blue p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #334155;
+  }
+  .card-dark p { margin: 0; font-size: 13px; line-height: 1.45; color: #cbd5e1; }
+
+  .formula-box {
+    background: #111618;
+    color: #f1f5f9;
+    border: 1px solid #2a372f;
+    border-radius: 10px;
+    padding: 11px 15px;
+    font-family: 'Cascadia Mono', 'Consolas', monospace;
+    font-size: 12.6px;
+    line-height: 1.45;
+  }
+  .formula-box .hl { color: #b8f26a; font-weight: 700; }
+  .formula-box .amb { color: #f5b963; font-weight: 700; }
+  .formula-box .cyn { color: #7dd3fc; font-weight: 700; }
+
+  ul.clean { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+  ul.clean li { font-size: 13px; line-height: 1.42; color: #334155; }
+  ul.clean li strong { color: #0f172a; }
+  .theme-dark ul.clean li { color: #cbd5e1; }
+  .theme-dark ul.clean li strong { color: #ffffff; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .kpi { background: #ffffff; border: 1px solid #dbe3de; border-radius: 10px; padding: 10px 12px; }
+  .kpi .val { font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 19px; font-weight: 800; color: #0f172a; line-height: 1.15; }
+  .kpi .lbl { margin-top: 3px; font-size: 11.2px; color: #475569; line-height: 1.25; }
+  .kpi.lime { background: #f4fbe8; border-color: #bef264; }
+  .kpi.lime .val { color: #365314; }
+  .kpi.amber { background: #fffbeb; border-color: #fcd34d; }
+  .kpi.amber .val { color: #92400e; }
+  .kpi.blue { background: #f0f9ff; border-color: #bae6fd; }
+  .kpi.blue .val { color: #075985; }
+
+  .svg-card {
+    background: #ffffff;
+    border: 1px solid #dbe3de;
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  }
+  .svg-card.dark-bg { background: #101517; border-color: #253129; color: #e2e8f0; }
+  .svg-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .svg-card.dark-bg .svg-title { color: #f1f5f9; }
+  .svg-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .svg-wrap svg { width: 100%; height: 100%; max-height: 100%; display: block; }
+
+  .pill {
+    display: inline-block;
+    font-family: 'Cascadia Mono', 'Consolas', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    flex: none;
+  }
+  .pill-lime { background: #ecfccb; color: #3f6212; border: 1px solid #bef264; }
+  .pill-amber { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  .pill-blue { background: #e0f2fe; color: #075985; border: 1px solid #bae6fd; }
+  .pill-violet { background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
+
+  .shot-frame {
+    background: #111618;
+    border: 1px solid #2a342e;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+  }
+  .shot-frame img {
+    width: 100%;
+    height: 382px;
+    object-fit: contain;
+    background: #0d1112;
+    border-radius: 8px;
+    border: 1px solid #2f3b33;
+    display: block;
+  }
+  .shot-cap { font-size: 12px; line-height: 1.38; color: #cbd5e1; padding: 0 4px; }
+  .shot-cap strong { color: #b8f26a; }
+
+  table.clean-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.clean-tbl th { text-align: left; padding: 6.5px 8px; background: #f1f5f9; color: #334155; font-weight: 700; border-bottom: 1px solid #cbd5e1; }
+  table.clean-tbl td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
+  table.clean-tbl tr:last-child td { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<!-- ========================================================= -->
+<!-- SLIDE 01 — CAPA (ANÉIS & ÓRBITAS)                         -->
+<!-- ========================================================= -->
+<section class="slide theme-dark" style="padding: 42px 56px 32px;">
+  <div class="s-head">
+    <span class="eyebrow">SISTEMA DINÂMICO MODULAR · PRIMALIDADE DETERMINÍSTICA</span>
+    <span class="slide-num">01 / 14</span>
+  </div>
+
+  <div class="s-body" style="margin-top: 0;">
+    <div style="display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 34px; align-items: center;">
+      <div>
+        <div style="display: inline-flex; align-items: center; gap: 10px; margin-bottom: 14px;">
+          <span style="width: 14px; height: 14px; border-radius: 4px; background: #b8f26a; display: inline-block; box-shadow: 0 0 18px rgba(184,242,106,0.5);"></span>
+          <span class="mono" style="font-size: 12.5px; color: #b8f26a; font-weight: 700; letter-spacing: 0.08em;">CONCEPÇÃO ORIGINAL &amp; 5 EVOLUÇÕES CIENTÍFICAS</span>
+        </div>
+        <h1 style="margin: 0; font-size: 60px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.03; color: #ffffff;">
+          Autômato <span style="color: #b8f26a;">Primo</span>
+        </h1>
+        <p style="margin: 14px 0 0; font-size: 18px; line-height: 1.45; color: #d1ddd4; max-width: 630px;">
+          <strong>Dinâmica de Anéis, Órbitas Modulares e Certificação Determinística:</strong> da evolução binomial na Linha de Pascal ao anel ciclotômico irredutível <span class="mono" style="color:#7dd3fc;">Φᵣ(X)</span> em <strong>GPU CUDA PTX</strong> e <strong>16 Web Workers</strong>.
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 26px;">
+          <div style="background: rgba(255,255,255,0.04); border: 1px solid #29362d; border-radius: 10px; padding: 12px 14px;">
+            <div class="mono" style="font-size: 21px; font-weight: 800; color: #b8f26a;">0 / 82.016</div>
+            <div style="font-size: 11.8px; color: #a7b8ad; margin-top: 3px;">Sobreviventes até 200k na<br>Escada Ortogonal r=8 × R_D</div>
+          </div>
+          <div style="background: rgba(255,255,255,0.04); border: 1px solid #29362d; border-radius: 10px; padding: 12px 14px;">
+            <div class="mono" style="font-size: 21px; font-weight: 800; color: #f5b963;">70,0%</div>
+            <div style="font-size: 11.8px; color: #a7b8ad; margin-top: 3px;">Compostos fatorados direto<br>pelo MDC do defeito da órbita</div>
+          </div>
+          <div style="background: rgba(255,255,255,0.04); border: 1px solid #29362d; border-radius: 10px; padding: 12px 14px;">
+            <div class="mono" style="font-size: 21px; font-weight: 800; color: #7dd3fc;">1,99 s</div>
+            <div style="font-size: 11.8px; color: #a7b8ad; margin-top: 3px;">Prova incondicional de M₆₁<br>(61 bits) em Φ₁₆₇ na RTX 3070</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Diagrama Concêntrico de Anéis & Órbitas -->
+      <div style="background: #101614; border: 1px solid #27362b; border-radius: 16px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.45);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span class="mono" style="font-size: 11px; color: #94a3b8;">ARQUITETURA EM 3 ANÉIS DE ÓRBITAS</span>
+          <span class="mono" style="font-size: 11px; color: #b8f26a;">r=8 → R_D → Φᵣ(X)</span>
+        </div>
+        <svg viewBox="0 0 420 330" style="width: 100%; height: 315px; display: block;">
+          <!-- Anel Externo: Ciclotômico Phi_r -->
+          <circle cx="210" cy="165" r="138" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4"/>
+          <circle cx="210" cy="27"  r="6" fill="#7dd3fc"/>
+          <circle cx="348" cy="165" r="6" fill="#7dd3fc"/>
+          <circle cx="210" cy="303" r="6" fill="#7dd3fc"/>
+          <circle cx="72"  cy="165" r="6" fill="#7dd3fc"/>
+          <circle cx="308" cy="67"  r="5" fill="#0284c7"/>
+          <circle cx="308" cy="263" r="5" fill="#0284c7"/>
+          <circle cx="112" cy="67"  r="5" fill="#0284c7"/>
+          <circle cx="112" cy="263" r="5" fill="#0284c7"/>
+          <rect x="115" y="10" width="190" height="22" rx="6" fill="#0c1926" stroke="#0369a1"/>
+          <text x="210" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7dd3fc" font-family="Cascadia Mono, monospace">Anel 3 · Ciclotômico Φᵣ(X)</text>
+
+          <!-- Anel Médio: Órbita Ortogonal R_D -->
+          <circle cx="210" cy="165" r="96" fill="none" stroke="#f5b963" stroke-width="2.2"/>
+          <circle cx="210" cy="69"  r="6" fill="#f5b963"/>
+          <circle cx="293" cy="117" r="5" fill="#d97706"/>
+          <circle cx="293" cy="213" r="5" fill="#d97706"/>
+          <circle cx="210" cy="261" r="6" fill="#f5b963"/>
+          <circle cx="127" cy="213" r="5" fill="#d97706"/>
+          <circle cx="127" cy="117" r="5" fill="#d97706"/>
+          <rect x="128" y="54" width="164" height="20" rx="5" fill="#231c10" stroke="#b45309"/>
+          <text x="210" y="68" text-anchor="middle" font-size="10" font-weight="700" fill="#fcd34d" font-family="Cascadia Mono, monospace">Anel 2 · Ortogonal R_D</text>
+
+          <!-- Anel Interno: Observador r = 8 -->
+          <circle cx="210" cy="165" r="56" fill="none" stroke="#b8f26a" stroke-width="2.5"/>
+          <line x1="210" y1="165" x2="250" y2="125" stroke="#b8f26a" stroke-width="2.2"/>
+          <circle cx="210" cy="109" r="5" fill="#84cc16"/>
+          <circle cx="250" cy="125" r="7" fill="#b8f26a"/>
+          <circle cx="266" cy="165" r="5" fill="#84cc16"/>
+          <circle cx="250" cy="205" r="5" fill="#84cc16"/>
+          <circle cx="210" cy="221" r="5" fill="#84cc16"/>
+          <circle cx="170" cy="205" r="5" fill="#84cc16"/>
+          <circle cx="154" cy="165" r="5" fill="#84cc16"/>
+          <circle cx="170" cy="125" r="5" fill="#84cc16"/>
+
+          <!-- Núcleo -->
+          <circle cx="210" cy="165" r="24" fill="#172419" stroke="#b8f26a" stroke-width="1.8"/>
+          <text x="210" y="162" text-anchor="middle" font-size="11" font-weight="800" fill="#b8f26a" font-family="Cascadia Mono, monospace">N</text>
+          <text x="210" y="176" text-anchor="middle" font-size="9.5" fill="#d9f99d" font-family="Cascadia Mono, monospace">r = 8</text>
+
+          <text x="210" y="324" text-anchor="middle" font-size="10.5" fill="#9fb0a5">Silêncio simultâneo nos anéis certifica estrutura prima sem sorteio</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span><strong>Autor &amp; Titular:</strong> Douglas Pompermayer · <span class="mono" style="color:#b8f26a;">github.com/DougPomp/automato-primo</span></span>
+    <span>Foco Conceitual: Autômato Primo · Uso Não-Comercial · Direitos de Patente Reservados (2026)</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 02 — A FILOSOFIA CENTRAL                            -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">01 · FILOSOFIA DO AUTÔMATO PRIMO</span>
+    <span class="slide-num">02 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>De Caixa-Preta Aritmética a Sistema Dinâmico Observável</h2>
+    <p class="s-lead">Em vez de "tentar divisores" ou sortear testemunhas cegas, o Autômato Primo modela <span class="math">N</span> pela evolução física de células aditivas módulo <span class="math">N</span>.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2">
+      <div class="col">
+        <div class="card">
+          <h3>Abordagem Clássica (Caixa-Preta)</h3>
+          <ul class="clean">
+            <li><strong>Testes aleatórios (Miller–Rabin):</strong> sorteiam bases e retornam apenas "composto" ou "provavelmente primo" — não revelam a estrutura interna de <span class="math">N</span>.</li>
+            <li><strong>Provas abstratas no papel:</strong> o algoritmo AKS (2004) provou que <span class="mono">PRIMES ∈ P</span>, mas o anel <span class="mono">X^r − 1</span> com <span class="mono">r &gt; log²N</span> parecia pesado demais para uso prático no navegador.</li>
+          </ul>
+        </div>
+
+        <div class="card-accent">
+          <h3>A Virada Conceitual do Autômato Primo</h3>
+          <ul class="clean">
+            <li><strong>Regra local simples:</strong> cada célula evolui por soma com a vizinha esquerda módulo <span class="math">N</span>: <span class="mono">cₖ^(t+1) = (cₖ^(t) + cₖ₋₁^(t)) mod N</span>.</li>
+            <li><strong>Ressonância vs. Ruído:</strong> após <span class="math">N</span> gerações, apenas primos produzem <strong>silêncio interno absoluto</strong>; qualquer composto quebra a simetria e acende resíduos auditáveis!</li>
+            <li><strong>Anéis fechados &amp; órbitas:</strong> dobrar a fita em anéis (<span class="mono">r=8</span>, <span class="mono">R_D</span> e <span class="mono">Φᵣ</span>) reduz o custo de <span class="mono">O(N)</span> para <span class="mono">O(log N)</span> / polinomial paralelo.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Evolução Dinâmica em Camadas do Autômato Primo</span>
+          <span class="pill pill-lime">Zero Falso Positivo</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 560 400">
+            <!-- Camada 1 -->
+            <rect x="18" y="14" width="524" height="82" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="30" y="26" width="110" height="58" rx="8" fill="#334155"/>
+            <text x="85" y="51" text-anchor="middle" font-size="11.5" font-weight="800" fill="#b8f26a" font-family="Cascadia Mono, monospace">Camada 1</text>
+            <text x="85" y="68" text-anchor="middle" font-size="10.5" fill="#e2e8f0">Mapa 48! (O(1))</text>
+            <text x="156" y="44" font-size="12.5" font-weight="800" fill="#0f172a">Microscópio Binomial (Primeiras 48 Células)</text>
+            <text x="156" y="63" font-size="11.5" fill="#475569">Detecta qualquer fator primo p ≤ 48 na célula k = p com valor N/p.</text>
+            <text x="156" y="80" font-size="11" font-weight="700" fill="#b45309" font-family="Cascadia Mono, monospace">&lt; 0,08 ms</text>
+
+            <path d="M 280 96 L 280 116" stroke="#4d7c0f" stroke-width="2" marker-end="url(#aG)"/>
+
+            <!-- Camada 2 -->
+            <rect x="18" y="118" width="524" height="122" rx="10" fill="#f4fbe8" stroke="#84cc16" stroke-width="1.5"/>
+            <rect x="30" y="132" width="110" height="94" rx="8" fill="#365314"/>
+            <text x="85" y="162" text-anchor="middle" font-size="11.5" font-weight="800" fill="#d9f99d" font-family="Cascadia Mono, monospace">Camada 2</text>
+            <text x="85" y="180" text-anchor="middle" font-size="10.5" fill="#ffffff">Escada de</text>
+            <text x="85" y="195" text-anchor="middle" font-size="10.5" fill="#ffffff">Órbitas O(log N)</text>
+            <text x="156" y="142" font-size="12.5" font-weight="800" fill="#365314">Anéis Quadráticos Ortogonais (r = 8 e R_D)</text>
+            <text x="156" y="163" font-size="11.5" fill="#334155">1. Órbita r=8 em ℤ_N[√2] (elimina 99,9976% dos compostos).</text>
+            <text x="156" y="182" font-size="11.5" fill="#334155">2. Órbita R_D com Jacobi (D/N)=−1 (zera sobreviventes Carmichael &lt; 200k).</text>
+            <text x="156" y="201" font-size="11.5" fill="#3f6212" font-weight="700">3. MDC direto no defeito extrai fatores em 70,0% dos compostos!</text>
+            <text x="156" y="222" font-size="11" font-weight="700" fill="#0369a1" font-family="Cascadia Mono, monospace">~0,03 a 0,26 ms</text>
+
+            <path d="M 280 240 L 280 260" stroke="#0284c7" stroke-width="2" marker-end="url(#aB)"/>
+
+            <!-- Camada 3 -->
+            <rect x="18" y="262" width="524" height="122" rx="10" fill="#f0f9ff" stroke="#38bdf8" stroke-width="1.5"/>
+            <rect x="30" y="276" width="110" height="94" rx="8" fill="#075985"/>
+            <text x="85" y="306" text-anchor="middle" font-size="11.5" font-weight="800" fill="#bae6fd" font-family="Cascadia Mono, monospace">Camada 3</text>
+            <text x="85" y="324" text-anchor="middle" font-size="10.5" fill="#ffffff">Certificação</text>
+            <text x="85" y="339" text-anchor="middle" font-size="10.5" fill="#ffffff">Determinística</text>
+            <text x="156" y="286" font-size="12.5" font-weight="800" fill="#075985">Prova Exata: Ciclotômico Φᵣ(X) · Pares Recíprocos · GRH</text>
+            <text x="156" y="307" font-size="11.5" fill="#334155">Quando r=8 e R_D entram em dupla ressonância (0, 0), certifica sem</text>
+            <text x="156" y="325" font-size="11.5" fill="#334155">sorteio via Φᵣ(X) (cota exata de Lenstra) + Pares Recíprocos (τ: X ↦ X⁻¹)</text>
+            <text x="156" y="344" font-size="11.5" fill="#0c4a6e" font-weight="700">em 16 Web Workers ou GPU CUDA PTX (M₆₁ provado em 1,99 s!).</text>
+            <text x="156" y="366" font-size="11" font-weight="700" fill="#5b21b6" font-family="Cascadia Mono, monospace">Rigor 100% determinístico</text>
+
+            <defs>
+              <marker id="aG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7c0f"/></marker>
+              <marker id="aB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/></marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Visão Dinâmica em 3 Camadas · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 03 — LINHA DE PASCAL & MICROSCÓPIO 48!              -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">02 · CAMADA 1: AUTÔMATO ADITIVO &amp; PERÍODO 48!</span>
+    <span class="slide-num">03 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>A Linha de Pascal como Autômato Celular &amp; Redução em <span class="mono">O(1)</span></h2>
+    <p class="s-lead">Como a evolução binomial <span class="mono">(X + 1)^N mod N</span> acende exatamente o menor fator primo na primeira célula ativa.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-right">
+      <div class="col">
+        <div class="formula-box">
+          <div class="hl">Teorema 1 (Silêncio Binomial de Frobenius):</div>
+          <div style="margin-top: 4px;">cₖ^(N) = C(N, k) mod N = 0 &nbsp;∀ k ∈ {1, …, N−1} &nbsp;⟺&nbsp; <span class="hl">N é primo</span></div>
+        </div>
+
+        <div class="card">
+          <h3>Por que a 1ª Célula Ativa Revela o Fator?</h3>
+          <p>Seja <span class="math">p</span> o menor fator primo de um composto <span class="math">N</span>. Para todo <span class="mono">1 ≤ k &lt; p</span>, temos <span class="mono">mdc(k!, N) = 1</span>, logo <span class="math">N</span> divide <span class="mono">C(N, k)</span> e as células permanecem em <strong>0</strong>. Exatamente em <span class="mono">k = p</span>, o denominador perde um fator <span class="math">p</span>, gerando <span class="mono">C(N, p) mod N = N / p ≠ 0</span>.</p>
+        </div>
+
+        <div class="card-accent">
+          <h3>Microscópio em <span class="mono">O(1)</span> via Período <span class="mono">48!</span></h3>
+          <p>Como <span class="mono">k! | 48!</span> para todo <span class="mono">1 ≤ k ≤ 48</span>, basta reduzir <span class="mono">r = (N − 1) mod 48!</span> (~203 bits) para avaliar qualquer <span class="math">N</span> gigante em tempo constante:</p>
+          <div class="mono" style="margin-top: 6px; font-size: 12px; background: #e4f7c5; color: #1a2e05; padding: 6px 10px; border-radius: 6px;">
+            C(N, k) mod N = N · (C(r, k − 1) mod k) / k
+          </div>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Evidência Celular: N = 7 (Primo) vs. N = 35 (Composto 5 × 7)</span>
+          <span class="pill pill-amber">1ª Célula Ativa: k = p → N / p</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 600 410">
+            <rect x="16" y="14" width="568" height="140" rx="10" fill="#f4fbe8" stroke="#bef264"/>
+            <text x="32" y="40" font-size="14" font-weight="800" fill="#365314">N = 7 (PRIMO) — Silêncio absoluto nas células internas</text>
+            <text x="32" y="58" font-size="11.5" fill="#4d7c0f">C(7, k) mod 7 para k = 0 … 7:</text>
+            <g transform="translate(32, 74)" font-family="Cascadia Mono, monospace">
+              <rect x="0"   y="0" width="58" height="52" rx="7" fill="#334155"/><text x="29"  y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">1</text><text x="29"  y="41" text-anchor="middle" font-size="10" fill="#cbd5e1">k=0</text>
+              <rect x="66"  y="0" width="58" height="52" rx="7" fill="#fff" stroke="#a3e635" stroke-width="1.5"/><text x="95"  y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#4d7c0f">0</text><text x="95"  y="42" text-anchor="middle" font-size="10" fill="#64748b">k=1</text>
+              <rect x="132" y="0" width="58" height="52" rx="7" fill="#fff" stroke="#a3e635" stroke-width="1.5"/><text x="161" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#4d7c0f">0</text><text x="161" y="42" text-anchor="middle" font-size="10" fill="#64748b">k=2</text>
+              <rect x="198" y="0" width="58" height="52" rx="7" fill="#fff" stroke="#a3e635" stroke-width="1.5"/><text x="227" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#4d7c0f">0</text><text x="227" y="42" text-anchor="middle" font-size="10" fill="#64748b">k=3</text>
+              <rect x="264" y="0" width="58" height="52" rx="7" fill="#fff" stroke="#a3e635" stroke-width="1.5"/><text x="293" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#4d7c0f">0</text><text x="293" y="42" text-anchor="middle" font-size="10" fill="#64748b">k=4</text>
+              <rect x="330" y="0" width="58" height="52" rx="7" fill="#fff" stroke="#a3e635" stroke-width="1.5"/><text x="359" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#4d7c0f">0</text><text x="359" y="42" text-anchor="middle" font-size="10" fill="#64748b">k=5</text>
+              <rect x="396" y="0" width="58" height="52" rx="7" fill="#fff" stroke="#a3e635" stroke-width="1.5"/><text x="425" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#4d7c0f">0</text><text x="425" y="42" text-anchor="middle" font-size="10" fill="#64748b">k=6</text>
+              <rect x="462" y="0" width="58" height="52" rx="7" fill="#334155"/><text x="491" y="23" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">1</text><text x="491" y="41" text-anchor="middle" font-size="10" fill="#cbd5e1">k=7</text>
+            </g>
+
+            <rect x="16" y="172" width="568" height="224" rx="10" fill="#fffbeb" stroke="#fcd34d"/>
+            <text x="32" y="198" font-size="14" font-weight="800" fill="#92400e">N = 35 = 5 × 7 (COMPOSTO) — Célula k = 5 acusa 7!</text>
+            <text x="32" y="216" font-size="11.5" fill="#b45309">Primeiras 12 células internas C(35, k) mod 35:</text>
+            <g transform="translate(32, 232)" font-family="Cascadia Mono, monospace">
+              <rect x="0"   y="0" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="41"  y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="41"  y="42" text-anchor="middle" font-size="10" fill="#94a3b8">k=1</text>
+              <rect x="88"  y="0" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="129" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="129" y="42" text-anchor="middle" font-size="10" fill="#94a3b8">k=2</text>
+              <rect x="176" y="0" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="217" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="217" y="42" text-anchor="middle" font-size="10" fill="#94a3b8">k=3</text>
+              <rect x="264" y="0" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="305" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="305" y="42" text-anchor="middle" font-size="10" fill="#94a3b8">k=4</text>
+              <rect x="352" y="0" width="82" height="52" rx="7" fill="#b8f26a" stroke="#4d7c0f" stroke-width="2.5"/><text x="393" y="24" text-anchor="middle" font-size="18" font-weight="800" fill="#1a2e05">7</text><text x="393" y="42" text-anchor="middle" font-size="10" font-weight="700" fill="#365314">k=5 (p!)</text>
+              <rect x="440" y="0" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="481" y="24" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="481" y="42" text-anchor="middle" font-size="10" fill="#94a3b8">k=6</text>
+
+              <rect x="0"   y="62" width="82" height="52" rx="7" fill="#fde68a" stroke="#d97706" stroke-width="2"/><text x="41"  y="86" text-anchor="middle" font-size="17" font-weight="800" fill="#78350f">5</text><text x="41"  y="104" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">k=7 (q!)</text>
+              <rect x="88"  y="62" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="129" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="129" y="104" text-anchor="middle" font-size="10" fill="#94a3b8">k=8</text>
+              <rect x="176" y="62" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="217" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="217" y="104" text-anchor="middle" font-size="10" fill="#94a3b8">k=9</text>
+              <rect x="264" y="62" width="82" height="52" rx="7" fill="#fef3c7" stroke="#f59e0b"/><text x="305" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#92400e">21</text><text x="305" y="104" text-anchor="middle" font-size="10" fill="#92400e">k=10</text>
+              <rect x="352" y="62" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="393" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="393" y="104" text-anchor="middle" font-size="10" fill="#94a3b8">k=11</text>
+              <rect x="440" y="62" width="82" height="52" rx="7" fill="#fff" stroke="#cbd5e1"/><text x="481" y="86" text-anchor="middle" font-size="16" font-weight="700" fill="#64748b">0</text><text x="481" y="104" text-anchor="middle" font-size="10" fill="#94a3b8">k=12</text>
+            </g>
+            <text x="300" y="368" text-anchor="middle" font-size="11.5" font-weight="700" fill="#78350f">Se o menor fator p &gt; 48, as 48 células zeram → entram os Anéis &amp; Órbitas!</text>
+            <text x="300" y="384" text-anchor="middle" font-size="10.5" fill="#92400e">(Exemplo real adiante: 1.022.117 = 1.009 × 1.013)</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Camada 1 · Mapa de Células · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 04 — A GÊNESE POR ANÉIS E ÓRBITAS                   -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">03 · ANÉIS FECHADOS &amp; ÓRBITAS DE FROBENIUS</span>
+    <span class="slide-num">04 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>A Gênese por Anéis e Órbitas: Dobrando a Fita em <span class="mono">ℤ_N[X]/(Xʳ − 1)</span></h2>
+    <p class="s-lead">Enrolar a fita de <span class="math">N</span> células em um anel de raio <span class="math">r</span> transforma um problema exponencial em evolução rápida por exponenciação binária.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-right">
+      <div class="col">
+        <div class="card">
+          <h3>Por que Dobrar a Fita em um Anel?</h3>
+          <p>Avaliar <span class="mono">(X + a)^N</span> sem dobramento gera <span class="math">N + 1</span> coeficientes — memória e tempo exponenciais em <span class="mono">log N</span>. Ao impor a relação de contorno periódica <span class="mono">Xʳ ≡ 1</span>, toda célula além de <span class="mono">r − 1</span> retorna ao início módulo <span class="mono">r</span>:</p>
+          <div class="formula-box" style="margin-top: 8px; font-size: 12px;">
+            (X + a)^N ≡ X^(N mod r) + a &nbsp;<span class="hl">(mod Xʳ − 1, N)</span>
+          </div>
+        </div>
+
+        <div class="card-accent">
+          <h3>O Papel Dinâmico das Órbitas</h3>
+          <ul class="clean">
+            <li><strong>Órbita do Expoente (<span class="mono">ordᵣ(N)</span>):</strong> a sequência <span class="mono">{N⁰, N¹, N², …} mod r</span> percorre as posições de destino do autômato sobre o anel.</li>
+            <li><strong>Barreira contra Impostores:</strong> se <span class="mono">ordᵣ(N)</span> for grande (ou se o anel tiver propriedades ortogonais), nenhum composto consegue "sincronizar" seu ciclo curto com o anel sem produzir resíduo ou fatoração!</li>
+          </ul>
+        </div>
+
+        <div class="card-blue">
+          <h3>Fio Condutor até o <span class="mono">SIQS v6</span></h3>
+          <p>O mesmo princípio de <strong>órbitas modulares</strong> unifica todo o projeto: anéis de Frobenius (<span class="mono">r=8</span>, <span class="mono">R_D</span>, <span class="mono">Φᵣ</span>) na primalidade, período <span class="mono">aˣ mod N</span> no laboratório de Shor e órbitas em curvas elípticas (Suyama) no <span class="mono">SIQS v6</span>.</p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Mecânica Geométrica: Do Espaço Linear para a Órbita Circular</span>
+          <span class="pill pill-blue">Dobramento Módulo r</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 580 400">
+            <!-- Esquerda: Fita infinita -->
+            <rect x="18" y="16" width="544" height="106" rx="10" fill="#fef2f2" stroke="#fca5a5"/>
+            <text x="34" y="40" font-size="12.5" font-weight="800" fill="#991b1b">Fita Aberta Sem Dobramento: Grau N (Exponencial — Inviável para N grande)</text>
+            <g transform="translate(34, 54)" font-family="Cascadia Mono, monospace">
+              <rect x="0"   y="0" width="38" height="46" rx="6" fill="#fff" stroke="#cbd5e1"/><text x="19" y="28" text-anchor="middle" font-size="11" fill="#334155">c₀</text>
+              <rect x="44"  y="0" width="38" height="46" rx="6" fill="#fff" stroke="#cbd5e1"/><text x="63" y="28" text-anchor="middle" font-size="11" fill="#334155">c₁</text>
+              <rect x="88"  y="0" width="38" height="46" rx="6" fill="#fff" stroke="#cbd5e1"/><text x="107" y="28" text-anchor="middle" font-size="11" fill="#334155">c₂</text>
+              <text x="194" y="28" text-anchor="middle" font-size="13.5" font-weight="700" fill="#991b1b">… 10²⁰ células …</text>
+              <rect x="262" y="0" width="54" height="46" rx="6" fill="#fff" stroke="#f87171"/><text x="289" y="28" text-anchor="middle" font-size="11" fill="#991b1b">c_{N−1}</text>
+              <rect x="322" y="0" width="42" height="46" rx="6" fill="#fff" stroke="#f87171"/><text x="343" y="28" text-anchor="middle" font-size="11" fill="#991b1b">c_N</text>
+              <text x="446" y="28" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">O(2^(bits)) memória</text>
+            </g>
+
+            <path d="M 290 124 L 290 152" stroke="#4d7c0f" stroke-width="2.5" marker-end="url(#aD4)"/>
+            <text x="304" y="143" font-size="11" font-weight="700" fill="#3f6212">Dobramento Xʳ ≡ 1 (Quociente cíclico)</text>
+
+            <!-- Base: Anel Circular + Órbita -->
+            <rect x="18" y="156" width="544" height="228" rx="10" fill="#101517" stroke="#365314" stroke-width="1.5"/>
+            <text x="34" y="182" font-size="13" font-weight="800" fill="#b8f26a">Anel Fechado ℤ_N[X]/(Xʳ − 1): Apenas r Células · Saltos O(log N)</text>
+
+            <!-- Círculo do Anel -->
+            <circle cx="155" cy="285" r="76" fill="none" stroke="#334155" stroke-width="2"/>
+            <!-- Saltos de Órbita (cordas) -->
+            <path d="M 155 209 Q 222 285 155 361" fill="none" stroke="#7dd3fc" stroke-width="1.8" stroke-dasharray="4 3"/>
+            <path d="M 155 361 Q 84 266 209 231" fill="none" stroke="#b8f26a" stroke-width="2"/>
+            <path d="M 209 231 L 155 209" fill="none" stroke="#b8f26a" stroke-width="2"/>
+
+            <!-- Nós do anel r=8 ilustrativo -->
+            <circle cx="155" cy="209" r="11" fill="#b8f26a"/><text x="155" y="213" text-anchor="middle" font-size="10" font-weight="800" fill="#111">0</text>
+            <circle cx="209" cy="231" r="9"  fill="#1e293b" stroke="#64748b"/><text x="209" y="235" text-anchor="middle" font-size="9.5" fill="#cbd5e1">1</text>
+            <circle cx="231" cy="285" r="9"  fill="#1e293b" stroke="#64748b"/><text x="231" y="289" text-anchor="middle" font-size="9.5" fill="#cbd5e1">2</text>
+            <circle cx="209" cy="339" r="9"  fill="#1e293b" stroke="#64748b"/><text x="209" y="343" text-anchor="middle" font-size="9.5" fill="#cbd5e1">3</text>
+            <circle cx="155" cy="361" r="11" fill="#7dd3fc"/><text x="155" y="365" text-anchor="middle" font-size="10" font-weight="800" fill="#111">4</text>
+            <circle cx="101" cy="339" r="9"  fill="#1e293b" stroke="#64748b"/><text x="101" y="343" text-anchor="middle" font-size="9.5" fill="#cbd5e1">5</text>
+            <circle cx="79"  cy="285" r="9"  fill="#1e293b" stroke="#64748b"/><text x="79"  y="289" text-anchor="middle" font-size="9.5" fill="#cbd5e1">6</text>
+            <circle cx="101" cy="231" r="9"  fill="#1e293b" stroke="#64748b"/><text x="101" y="235" text-anchor="middle" font-size="9.5" fill="#cbd5e1">7</text>
+
+            <rect x="114" y="269" width="82" height="31" rx="6" fill="#101517" fill-opacity="0.92"/>
+            <text x="155" y="281" text-anchor="middle" font-size="10.5" font-weight="700" fill="#e2e8f0">Órbita</text>
+            <text x="155" y="295" text-anchor="middle" font-size="10" fill="#b8f26a">X^(N mod r)</text>
+
+            <!-- Caixa explicativa direita -->
+            <rect x="268" y="206" width="278" height="156" rx="8" fill="#182022" stroke="#2d3b32"/>
+            <text x="284" y="230" font-size="12" font-weight="700" fill="#7dd3fc">Leis de Conservação no Anel</text>
+            <text x="284" y="254" font-size="11.5" fill="#e2e8f0">• Para Primo N: o deslocamento</text>
+            <text x="294" y="272" font-size="11.5" fill="#b8f26a" font-family="Cascadia Mono, monospace">X^(N mod r) + a</text>
+            <text x="294" y="289" font-size="11.5" fill="#e2e8f0">cancela perfeitamente todos os termos.</text>
+            <text x="284" y="315" font-size="11.5" fill="#fde68a">• Para Composto N: os restos das</text>
+            <text x="294" y="333" font-size="11.5" fill="#fde68a">células colidem em índices j ≠ 0, N%r</text>
+            <text x="294" y="350" font-size="11.5" fill="#fde68a">deixando assinatura (cell, resíduo)!</text>
+
+            <defs>
+              <marker id="aD4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7c0f"/></marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Anéis &amp; Órbitas de Frobenius · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 05 — O OBSERVADOR r = 8 (Z_N[sqrt(2)])              -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">04 · COMPRESSÃO ALGÉBRICA SEM PERDAS</span>
+    <span class="slide-num">05 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>O Observador <span class="mono">r = 8</span>: Colapso Exato <span class="mono">8 → 2</span> em <span class="mono">ℤ_N[√2]</span></h2>
+    <p class="s-lead">Como reduzir o anel de 8 células a apenas duas coordenadas quadráticas preservando 100% do poder de rejeição.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-right">
+      <div class="col">
+        <div class="card">
+          <h3>Teorema 2 (Isomorfismo Sem Perdas)</h3>
+          <p>Para todo <span class="mono">N = 2k + 1 ≥ 3</span>, pelo Teorema Chinês dos Restos:</p>
+          <div class="formula-box" style="margin-top: 7px; font-size: 11.8px;">
+            ℤ_N[X]/(X⁸−1) ≅ (X−1) × (X+1) × (X²+1) × <span class="hl">(X⁴+1)</span>
+          </div>
+          <p style="margin-top: 7px;">Fazendo <span class="mono">s = X − X³</span> em <span class="mono">ℤ_N[X]/(X⁴+1)</span>, vale <span class="mono">s² = 2</span> e toda a congruência colapsa para:</p>
+          <div class="formula-box" style="margin-top: 7px; font-size: 12px;">
+            <span class="hl">(2 + √2)^k ≡ TARGET8[k mod 8] (mod N)</span>
+          </div>
+        </div>
+
+        <div class="card-accent">
+          <h3>Três Testes Simultâneos em Uma Só Órbita</h3>
+          <p>Pela norma algébrica <span class="mono">N(a + b√2) = a² − 2b²</span>, silêncio <span class="mono">(0, 0)</span> certifica ao mesmo tempo a componente quártica, o critério de Euler <span class="mono">(2/N)</span> e Fermat base 2 — eliminando <strong>99,9976%</strong> dos compostos ímpares <span class="mono">&lt; 200.000</span>!</p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Compressão de Estado e Seletividade Medida (&lt; 200.000)</span>
+          <span class="pill pill-lime">Validado em math.mjs</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 600 400">
+            <!-- Fluxo de compressão -->
+            <rect x="20" y="16" width="560" height="162" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+            <text x="36" y="40" font-size="12.5" font-weight="800" fill="#0f172a">Equivalência Exata (denseR8 vs. observeR8)</text>
+
+            <rect x="34" y="56" width="164" height="104" rx="8" fill="#111618" stroke="#334155"/>
+            <text x="116" y="77" text-anchor="middle" font-size="11.5" font-weight="700" fill="#b8f26a">8 Células (X⁸ − 1)</text>
+            <text x="116" y="96" text-anchor="middle" font-size="11" fill="#cbd5e1" font-family="Cascadia Mono, monospace">[c₀, c₁, …, c₇]</text>
+            <text x="116" y="117" text-anchor="middle" font-size="10.5" fill="#94a3b8">(1 + X)^N mod (X⁸ − 1)</text>
+            <text x="116" y="138" text-anchor="middle" font-size="10" fill="#7dd3fc">Convolução de grau 8</text>
+
+            <path d="M 206 108 L 256 108" stroke="#4d7c0f" stroke-width="2.5" marker-end="url(#aG5)"/>
+            <text x="231" y="96" text-anchor="middle" font-size="10" font-weight="700" fill="#3f6212">CRT +</text>
+            <text x="231" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#3f6212">s² = 2</text>
+
+            <rect x="262" y="56" width="174" height="104" rx="8" fill="#ecfccb" stroke="#84cc16" stroke-width="1.5"/>
+            <text x="349" y="77" text-anchor="middle" font-size="11.5" font-weight="800" fill="#365314">ℤ_N[√2] (2 Coords)</text>
+            <text x="349" y="98" text-anchor="middle" font-size="12" font-weight="700" fill="#1a2e05" font-family="Cascadia Mono, monospace">(a + b√2)</text>
+            <text x="349" y="117" text-anchor="middle" font-size="10.5" fill="#3f6212">= (2 + √2)^((N−1)/2) mod N</text>
+            <text x="349" y="138" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d7c0f">4x menos ops · 0 perda!</text>
+
+            <rect x="448" y="64" width="116" height="88" rx="8" fill="#fff" stroke="#94a3b8"/>
+            <text x="506" y="84" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">TARGET8[k%8]</text>
+            <text x="506" y="106" text-anchor="middle" font-size="10.5" fill="#3f6212">(0, 0) → Órbita 2</text>
+            <text x="506" y="129" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">(u, v) → COMPOSTO</text>
+
+            <!-- Fração residual -->
+            <rect x="20" y="196" width="560" height="188" rx="10" fill="#ffffff" stroke="#dbe3de"/>
+            <text x="36" y="220" font-size="12.5" font-weight="800" fill="#0f172a">Onde o r = 8 Isolado Deixa Fresta (&lt; 200.000 · 82.016 Compostos Ímpares)</text>
+            <rect x="36" y="238" width="528" height="32" rx="6" fill="#4d7c0f"/>
+            <rect x="558" y="238" width="6" height="32" rx="2" fill="#dc2626"/>
+            <text x="290" y="259" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">99,9976% barrados (82.014 de 82.016)</text>
+
+            <rect x="36" y="288" width="256" height="78" rx="8" fill="#fffbeb" stroke="#fcd34d"/>
+            <text x="50" y="310" font-size="12" font-weight="800" fill="#92400e">Sobrevivente #1: 15.841</text>
+            <text x="50" y="329" font-size="11.5" fill="#78350f" font-family="Cascadia Mono, monospace">= 7 × 31 × 73 (Carmichael)</text>
+            <text x="50" y="348" font-size="10.5" fill="#b45309">Silencia (0, 0) em r = 8!</text>
+
+            <rect x="308" y="288" width="256" height="78" rx="8" fill="#fffbeb" stroke="#fcd34d"/>
+            <text x="322" y="310" font-size="12" font-weight="800" fill="#92400e">Sobrevivente #2: 162.401</text>
+            <text x="322" y="329" font-size="11.5" fill="#78350f" font-family="Cascadia Mono, monospace">= 17 × 41 × 233 (Carmichael)</text>
+            <text x="322" y="348" font-size="10.5" fill="#b45309">Motivou a Evolução 1 (Órbita R_D)!</text>
+
+            <defs>
+              <marker id="aG5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4d7c0f"/></marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Compressão r = 8 → ℤ_N[√2] · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 06 — EVOLUÇÃO 1: ESCADA ORTOGONAL ANTI-CARMICHAEL   -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">05 · EVOLUÇÃO 1: ÓRBITAS ORTOGONAIS ANTI-CARMICHAEL</span>
+    <span class="slide-num">06 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Escada Ortogonal <span class="mono">r = 8 × R_D</span>: Zero Sobreviventes até <span class="mono">200.000</span></h2>
+    <p class="s-lead">Combinando duas órbitas de discriminantes independentes (<span class="mono">(2/N)</span> em <span class="mono">r=8</span> e <span class="mono">(D/N) = −1</span> em <span class="mono">R_D</span>), capturamos até números de Carmichael.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-right">
+      <div class="col">
+        <div class="card">
+          <h3>Por que <span class="mono">R_D</span> Complementa <span class="mono">r = 8</span>?</h3>
+          <p>Quando <span class="mono">r = 8</span> fica em silêncio, um composto pode estar imitando o caso <span class="mono">(2/p) = +1</span>. Ao acoplar uma <strong>órbita ortogonal</strong> cujo símbolo de Jacobi seja obrigatoriamente <span class="mono">(D/N) = −1</span> (estilo Selfridge/Lucas–Baillie–PSW), todo primo verdadeiro obedece à conjugação de Frobenius:</p>
+          <div class="formula-box" style="margin-top: 8px; font-size: 12px;">
+            R_D = ℤ_N[X]/(X² − X + Q), &nbsp; D = 1 − 4Q<br>
+            <span class="hl">X^N ≡ 1 − X (mod R_D, N)</span> &nbsp;⟺&nbsp; Alvo (1, N − 1)
+          </div>
+        </div>
+
+        <div class="card-accent">
+          <h3>Eliminação Completa de Adversários (<span class="mono">observeOrbits</span>)</h3>
+          <ul class="clean">
+            <li><strong><span class="mono">15.841</span>:</strong> capturado pelo discriminante <span class="mono">D = −7</span> (fator <span class="mono">7</span> extraído!).</li>
+            <li><strong><span class="mono">162.401</span>:</strong> após silêncio <span class="mono">(0, 0)</span> em <span class="mono">r=8</span>, <span class="mono">R_D (D = −11)</span> acusa desvio <span class="mono">(5.282, 98.586)</span>!</li>
+            <li><strong><span class="mono">663.805.468.801</span>:</strong> que antes chegava à etapa polinomial completa, agora é barrado em <span class="mono">0,261 ms</span> com fator <span class="mono">138.264.001</span>!</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Comparativo Exaustivo: 82.016 Compostos Ímpares (3 … 200.000)</span>
+          <span class="pill pill-lime">0 Falsos Positivos · 0 Escapes</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 580 400">
+            <!-- Comparativo antes x depois -->
+            <rect x="20" y="16" width="540" height="168" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+            <text x="36" y="40" font-size="12.5" font-weight="800" fill="#0f172a">Sobreviventes Compostos (Menos é Melhor)</text>
+
+            <text x="36" y="76" font-size="11.5" font-weight="700" fill="#475569">Fermat Base 2 Isolado</text>
+            <rect x="234" y="61" width="300" height="22" rx="5" fill="#94a3b8"/>
+            <text x="526" y="76" text-anchor="end" font-size="11" font-weight="700" fill="#fff" font-family="Cascadia Mono, monospace">128 pseudoprimos</text>
+
+            <text x="36" y="112" font-size="11.5" font-weight="700" fill="#92400e">Só Órbita r = 8 (ℤ_N[√2])</text>
+            <rect x="234" y="97" width="18" height="22" rx="4" fill="#f59e0b"/>
+            <text x="260" y="112" font-size="11.5" font-weight="700" fill="#92400e" font-family="Cascadia Mono, monospace">2 sobreviventes (15.841 e 162.401)</text>
+
+            <text x="36" y="148" font-size="11.5" font-weight="800" fill="#365314">Escada r = 8 × R_D (Evolução 1)</text>
+            <rect x="234" y="133" width="4" height="22" rx="2" fill="#4d7c0f"/>
+            <text x="246" y="148" font-size="12" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">0 sobreviventes (100,000% barrados!)</text>
+
+            <!-- Fluxo de seleção D -->
+            <rect x="20" y="202" width="540" height="182" rx="10" fill="#101517" stroke="#365314" stroke-width="1.5"/>
+            <text x="36" y="226" font-size="12.5" font-weight="800" fill="#b8f26a">Mecanismo da Escada Ortogonal (engine.mjs &amp; rust-siqs)</text>
+
+            <rect x="36" y="242" width="150" height="62" rx="8" fill="#18221b" stroke="#4d7c0f"/>
+            <text x="111" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#b8f26a">1. Anel r = 8</text>
+            <text x="111" y="282" text-anchor="middle" font-size="10" fill="#cbd5e1">Silenciou (0, 0)?</text>
+            <text x="111" y="296" text-anchor="middle" font-size="10" fill="#94a3b8">Checa √N inteiro</text>
+
+            <path d="M 188 273 L 210 273" stroke="#7dd3fc" stroke-width="2" marker-end="url(#aC6)"/>
+
+            <rect x="212" y="242" width="160" height="62" rx="8" fill="#0c1926" stroke="#0369a1"/>
+            <text x="292" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#7dd3fc">2. Escolha Selfridge</text>
+            <text x="292" y="282" text-anchor="middle" font-size="10" fill="#cbd5e1">D ∈ {5,−7,−11,13,…}</text>
+            <text x="292" y="296" text-anchor="middle" font-size="10" fill="#bae6fd">com Jacobi (D/N) = −1</text>
+
+            <path d="M 374 273 L 396 273" stroke="#f5b963" stroke-width="2" marker-end="url(#aA6)"/>
+
+            <rect x="398" y="242" width="146" height="62" rx="8" fill="#231c10" stroke="#d97706"/>
+            <text x="471" y="264" text-anchor="middle" font-size="11" font-weight="700" fill="#f5b963">3. Órbita X^N</text>
+            <text x="471" y="282" text-anchor="middle" font-size="10" fill="#fde68a">Teste X^N ≡ 1 − X</text>
+            <text x="471" y="296" text-anchor="middle" font-size="10" fill="#e2e8f0">(0, 0) ⇒ vai p/ Φᵣ</text>
+
+            <rect x="36" y="320" width="508" height="46" rx="7" fill="#182022" stroke="#2d3b32"/>
+            <text x="290" y="340" text-anchor="middle" font-size="11.5" font-weight="700" fill="#e2e8f0">Disciplina Científica Mantida: silêncio duplo NÃO prova primalidade incondicional —</text>
+            <text x="290" y="356" text-anchor="middle" font-size="11" fill="#b8f26a">apenas habilita a transição para a Camada 3 (Ciclotômico Φᵣ, GRH ou 12 bases &lt; 2⁶⁴).</text>
+
+            <defs>
+              <marker id="aC6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7dd3fc"/></marker>
+              <marker id="aA6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f5b963"/></marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Escada Ortogonal Anti-Carmichael · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 07 — EVOLUÇÃO 2: FATORAÇÃO PELO DEFEITO DA ÓRBITA   -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">06 · EVOLUÇÃO 2: FATORAÇÃO VIA MDC DO DEFEITO</span>
+    <span class="slide-num">07 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Fatoração Instantânea pelo Defeito da Órbita (<span class="mono">MDC</span> no Resíduo)</h2>
+    <p class="s-lead">Quando um fator primo <span class="math">p | N</span> obedece ao anel e o outro falha, o resíduo do autômato entrega <span class="math">p</span> de graça!</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2">
+      <div class="col">
+        <div class="card">
+          <h3>O Mecanismo Matemático (Teorema Chinês dos Restos)</h3>
+          <p>Seja <span class="mono">N = p · q</span> composto. Se na órbita escolhida o anel entra em ressonância módulo <span class="math">p</span> (isto é, <span class="mono">defeito ≡ 0 mod p</span>), mas quebra módulo <span class="math">q</span> (<span class="mono">defeito ≢ 0 mod q</span>), então o resíduo não nulo calculado módulo <span class="math">N</span> é múltiplo exato de <span class="math">p</span>:</p>
+          <div class="formula-box" style="margin-top: 8px; font-size: 12.2px;">
+            <span class="hl">1 &lt; mdc(resíduo, N) &lt; N</span> &nbsp;⇒&nbsp; Fator primo p extraído em O(1)!
+          </div>
+        </div>
+
+        <div class="card-dark">
+          <h3 style="color:#b8f26a;">Estudo de Caso: N = 1.022.117 (1.009 × 1.013)</h3>
+          <p>No Mapa de Células de Pascal (primeiras 48 células), <strong>todas as 48 células são zero</strong> porque <span class="mono">1.009 &gt; 48</span>. Antes, o sistema só dizia "Composto". Agora:</p>
+          <div class="mono" style="margin-top: 7px; font-size: 11.8px; color: #f5b963; line-height: 1.5;">
+            Camada 2 (r=8) → DEFEITO (u = 640.720, v = 767.854)<br>
+            mdc(u, 1.022.117) → <span style="color:#b8f26a;">1.013</span> (em 0,037 ms!)
+          </div>
+          <p style="margin-top: 6px; font-size: 12px; color: #94a3b8;">Resultado exibido na UI e CLI: <span class="mono">1.022.117 = 1.013 × 1.009</span> sem nenhum divisor pequeno!</p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Taxa de Fatoração Direta sem Laço de Divisão (82.016 Compostos &lt; 200k)</span>
+          <span class="pill pill-amber">57.419 / 82.016 (70,0%)</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 540 390">
+            <!-- Gráfico Donut / Pizza horizontalizado -->
+            <rect x="16" y="14" width="508" height="202" rx="10" fill="#f4fbe8" stroke="#bef264"/>
+            <text x="34" y="38" font-size="13" font-weight="800" fill="#365314">Extração Gratuita de Fator Próprio no Defeito</text>
+
+            <!-- Barra empilhada gigante -->
+            <rect x="34" y="54" width="472" height="44" rx="8" fill="#e2e8f0" stroke="#cbd5e1"/>
+            <rect x="34" y="54" width="330" height="44" rx="8" fill="#4d7c0f"/>
+            <text x="199" y="81" text-anchor="middle" font-size="13.5" font-weight="800" fill="#ffffff" font-family="Cascadia Mono, monospace">70,0% FATORADOS (57.419)</text>
+            <text x="435" y="81" text-anchor="middle" font-size="11.5" font-weight="700" fill="#475569" font-family="Cascadia Mono, monospace">30,0% Só Veredito</text>
+
+            <text x="34" y="122" font-size="11.5" fill="#334155">• Candidatos testados em r = 8: u, v e norma a² − 2b² ± 1 (nulo vs N).</text>
+            <text x="34" y="141" font-size="11.5" fill="#334155">• Candidatos testados em R_D: u_D, v_D, c₀, D e Q.</text>
+            <text x="34" y="160" font-size="11.5" fill="#334155">• Candidatos na camada polinomial: até 16 células defeituosas + Fermat a^(N−1)−1.</text>
+            <text x="34" y="182" font-size="11.5" font-weight="700" fill="#3f6212">Também validado na suíte automatizada até 50.001 (14.306 fatorados em 25k ímpares)!</text>
+
+            <!-- Cards de casos reais -->
+            <rect x="16" y="232" width="246" height="142" rx="10" fill="#ffffff" stroke="#dbe3de"/>
+            <text x="32" y="256" font-size="12" font-weight="800" fill="#0f172a">Caso 1 · Semiprimo 1.022.117</text>
+            <text x="32" y="276" font-size="11" fill="#475569">48 células Pascal: todas zero</text>
+            <text x="32" y="296" font-size="11.5" font-weight="700" fill="#b45309">Anel r = 8 (0,037 ms):</text>
+            <text x="32" y="316" font-size="12" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">mdc(u, N) = 1.013!</text>
+            <text x="32" y="338" font-size="11" fill="#64748b" font-family="Cascadia Mono, monospace">1.022.117 = 1.013 × 1.009</text>
+
+            <rect x="278" y="232" width="246" height="142" rx="10" fill="#ffffff" stroke="#dbe3de"/>
+            <text x="294" y="256" font-size="12" font-weight="800" fill="#0f172a">Caso 2 · Adversário 663.805.468.801</text>
+            <text x="294" y="276" font-size="11" fill="#475569">Órbita r = 8: silenciou (0, 0)</text>
+            <text x="294" y="296" font-size="11.5" font-weight="700" fill="#075985">Órbita R_D (D=−7, 0,261 ms):</text>
+            <text x="294" y="316" font-size="11.5" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">mdc = 138.264.001!</text>
+            <text x="294" y="338" font-size="11" fill="#64748b" font-family="Cascadia Mono, monospace">fator complementar = 4.801</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Fatoração via Defeito da Órbita · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 08 — PARES RECÍPROCOS (SIMETRIA τ: X ↦ X⁻¹)        -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">07 · SIMETRIA INTERNA DE ANEL: PARES RECÍPROCOS</span>
+    <span class="slide-num">08 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Pares Recíprocos (<span class="mono">τ: X ↦ X⁻¹</span>): Dobrando a Cobertura Sem Dobrar o Anel</h2>
+    <p class="s-lead">Como a inversão polinomial no próprio anel <span class="mono">r</span> corta as bases à metade sem pagar o pedágio par (<span class="mono">r = 2q</span>) de Sinais Opostos.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-right">
+      <div class="col">
+        <div class="card">
+          <h3>A Ideia da Simetria Recíproca</h3>
+          <p>Para qualquer primo ímpar <span class="math">r</span>, o automorfismo <span class="mono">τ: X ↦ X⁻¹ = X^(r−1)</span> preserva tanto <span class="mono">(Xʳ − 1)</span> quanto <span class="mono">Φᵣ(X)</span>. Aplicando-o à congruência já testada em <span class="math">a</span>:</p>
+          <div class="formula-box" style="margin-top: 7px; font-size: 11.8px;">
+            (X⁻¹ + a)^N = a^N·X⁻^N·(X + a⁻¹)^N ≡ X⁻^N + a<br>
+            Com <span class="hl">a^(N−1) ≡ 1 (mod N)</span> ⇒ <span class="hl">(X + a⁻¹)^N ≡ X^N + a⁻¹</span> grátis!
+          </div>
+        </div>
+
+        <div class="card-amber">
+          <h3>Prova de Não-Colisão Módulo <span class="math">p</span></h3>
+          <p>E se <span class="mono">aᵢ ≡ aⱼ⁻¹ (mod p)</span> para algum fator primo <span class="math">p | N</span>? Como toda constante escolhida é menor que <span class="math">r</span> e a divisão prévia garantiu <span class="mono">p &gt; r</span>, temos <span class="mono">0 &lt; aᵢaⱼ − 1 &lt; r² &lt; N</span>! Logo, o MDC em lote <span class="mono">colisao_reciproca</span> obrigatoriamente extrai <span class="math">p</span> antes mesmo da prova polinomial!</p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Comparação Estrutural &amp; Tempos Reais (Anel Xʳ − 1 · Node v24)</span>
+          <span class="pill pill-lime">Ganho Real Consistente: 1,99×</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 580 400">
+            <!-- Comparativo estrutural top -->
+            <rect x="18" y="14" width="544" height="122" rx="10" fill="#f8fafc" stroke="#cbd5e1"/>
+            <text x="34" y="38" font-size="12.5" font-weight="800" fill="#0f172a">Por que <tspan font-family="Cascadia Mono, monospace">sinais</tspan> desperdiça e <tspan font-family="Cascadia Mono, monospace">reciprocos</tspan> ganha 2×:</text>
+            <g transform="translate(34, 52)" font-size="11.5">
+              <rect x="0" y="0" width="166" height="68" rx="7" fill="#fff" stroke="#94a3b8"/>
+              <text x="83" y="21" text-anchor="middle" font-weight="800" fill="#334155">AKS Clássico</text>
+              <text x="83" y="40" text-anchor="middle" font-family="Cascadia Mono, monospace" fill="#475569">Anel r = q (mín.)</text>
+              <text x="83" y="57" text-anchor="middle" font-family="Cascadia Mono, monospace" fill="#475569">Bases: ℓ (100%)</text>
+
+              <rect x="174" y="0" width="166" height="68" rx="7" fill="#fffbeb" stroke="#fcd34d"/>
+              <text x="257" y="21" text-anchor="middle" font-weight="800" fill="#92400e">Sinais Opostos</text>
+              <text x="257" y="40" text-anchor="middle" font-family="Cascadia Mono, monospace" fill="#b45309">Anel r = 2q (2×!)</text>
+              <text x="257" y="57" text-anchor="middle" font-family="Cascadia Mono, monospace" fill="#b45309">Bases: ℓ/2 → Empate</text>
+
+              <rect x="348" y="0" width="166" height="68" rx="7" fill="#ecfccb" stroke="#65a30d" stroke-width="1.5"/>
+              <text x="431" y="21" text-anchor="middle" font-weight="800" fill="#365314">Pares Recíprocos</text>
+              <text x="431" y="40" text-anchor="middle" font-family="Cascadia Mono, monospace" fill="#3f6212">Anel r = q (mín.)</text>
+              <text x="431" y="57" text-anchor="middle" font-family="Cascadia Mono, monospace" font-weight="700" fill="#365314">Bases: ℓ/2 → 2× Real!</text>
+            </g>
+
+            <!-- Barras N = 10.007 e N = 65.537 -->
+            <rect x="18" y="152" width="544" height="232" rx="10" fill="#ffffff" stroke="#dbe3de"/>
+            <text x="34" y="176" font-size="12.5" font-weight="800" fill="#0f172a">Medições em Primos Reais (Xʳ − 1, antes da Evolução Ciclotômica):</text>
+
+            <line x1="72" y1="346" x2="538" y2="346" stroke="#64748b" stroke-width="1.5"/>
+            <line x1="72" y1="202" x2="72"  y2="346" stroke="#64748b" stroke-width="1.5"/>
+            <g font-size="10" fill="#64748b" text-anchor="end" font-family="Cascadia Mono, monospace">
+              <text x="64" y="349">0</text>
+              <text x="64" y="278">750</text>
+              <text x="64" y="207">1500 ms</text>
+            </g>
+
+            <!-- N = 10.007: 310.6, 302.9, 157.4 (scale 144px / 1500ms = 0.096 px/ms) -->
+            <rect x="115" y="316" width="38" height="30" rx="3" fill="#94a3b8"/>
+            <rect x="160" y="317" width="38" height="29" rx="3" fill="#f59e0b"/>
+            <rect x="205" y="331" width="38" height="15" rx="3" fill="#4d7c0f"/>
+            <text x="134" y="309" text-anchor="middle" font-size="10" fill="#475569" font-family="Cascadia Mono, monospace">310,6</text>
+            <text x="179" y="309" text-anchor="middle" font-size="10" fill="#b45309" font-family="Cascadia Mono, monospace">302,9</text>
+            <text x="224" y="323" text-anchor="middle" font-size="10" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">157,4</text>
+            <text x="179" y="366" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">N = 10.007 (r=229)</text>
+
+            <!-- N = 65.537: 1451.3, 1456.9, 729.2 -->
+            <rect x="335" y="207" width="42" height="139" rx="3" fill="#94a3b8"/>
+            <rect x="385" y="206" width="42" height="140" rx="3" fill="#f59e0b"/>
+            <rect x="435" y="276" width="42" height="70"  rx="3" fill="#4d7c0f"/>
+            <text x="356" y="199" text-anchor="middle" font-size="10" fill="#475569" font-family="Cascadia Mono, monospace">1451</text>
+            <text x="406" y="199" text-anchor="middle" font-size="10" fill="#b45309" font-family="Cascadia Mono, monospace">1457</text>
+            <text x="456" y="268" text-anchor="middle" font-size="11" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">729 ms</text>
+            <text x="406" y="366" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">N = 65.537 (r=311)</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Simetria τ: X ↦ X⁻¹ · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 09 — EVOLUÇÃO 3: ANEL CICLOTÔMICO Φ_r(X) + LENSTRA  -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">08 · EVOLUÇÃO 3: ANEL CICLOTÔMICO Φᵣ(X) + COTA DE LENSTRA</span>
+    <span class="slide-num">09 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Salto para o Anel Ciclotômico <span class="mono">Φᵣ(X)</span>: Encolhendo o Anel em até <span class="mono">22×</span></h2>
+    <p class="s-lead">Ao substituir <span class="mono">ordᵣ(N) &gt; (log₂ N)²</span> pela cota combinatória exata de Lenstra–Bernstein, <span class="math">r</span> despenca mantendo 100% de rigor incondicional.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-right">
+      <div class="col">
+        <div class="card">
+          <h3>Por que <span class="mono">Φᵣ(X)</span> Encolhe Tanto o Anel?</h3>
+          <p>Para <span class="math">r</span> primo, <span class="mono">Xʳ − 1 = (X − 1)·Φᵣ(X)</span>, onde <span class="mono">Φᵣ(X) = 1 + X + … + X^(r−1)</span> é o anel irredutível. Usando a cota de casa dos pombos de Lenstra em <span class="mono">BigInt</span> / <span class="mono">BigDyn</span> exatos, exigimos apenas:</p>
+          <div class="formula-box" style="margin-top: 7px; font-size: 11.5px;">
+            ∀ t₁ múltiplos de t = ordᵣ(N) com t₁ | (r − 1):<br>
+            <span class="hl">C(t₁ + c − 1, t₁ − 1) &gt; N^(a_box + b_box)</span>
+          </div>
+          <p style="margin-top: 6px;">E como <span class="mono">Φᵣ(X⁻¹) = X^(-(r−1))Φᵣ(X)</span>, a simetria dos <strong>Pares Recíprocos</strong> se aplica integralmente!</p>
+        </div>
+
+        <div class="card-accent">
+          <h3>Ganho Empírico Medido em JavaScript (1 núcleo)</h3>
+          <ul class="clean">
+            <li><strong><span class="mono">N = 1.009</span>:</strong> anel cai <span class="mono">r = 107 → 11</span> (<span class="mono">20,5 ms → 7,9 ms</span>, <strong>2,59×</strong>).</li>
+            <li><strong><span class="mono">N = 10.007</span>:</strong> anel cai <span class="mono">r = 229 → 11</span> (<span class="mono">76,7 ms → 29,3 ms</span>, <strong>2,62×</strong>).</li>
+            <li><strong><span class="mono">N = 65.537</span>:</strong> anel cai <span class="mono">r = 311 → 23</span> (<span class="mono">196,8 ms → 33,5 ms</span>, <strong>5,87× vs recíprocos e &gt;11× vs AKS!</strong>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Tamanho do Anel Necessário: AKS Clássico vs. Ciclotômico Φᵣ + Lenstra</span>
+          <span class="pill pill-blue">Redução Estrutural Real</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 580 400">
+            <line x1="120" y1="340" x2="545" y2="340" stroke="#64748b" stroke-width="1.5"/>
+            <line x1="120" y1="32"  x2="120" y2="340" stroke="#64748b" stroke-width="1.5"/>
+            <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3">
+              <line x1="226" y1="32" x2="226" y2="340"/>
+              <line x1="332" y1="32" x2="332" y2="340"/>
+              <line x1="438" y1="32" x2="438" y2="340"/>
+            </g>
+
+            <!-- Scale: 400 px = 4000 => 0.1 px por unidade de r -->
+            <!-- Caso 1: N = 65.537 (r=311 vs r=23) -->
+            <text x="112" y="72"  text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">65.537 (17b)</text>
+            <rect x="120" y="50"  width="31"  height="18" rx="3" fill="#94a3b8"/>
+            <text x="158" y="64"  font-size="10.5" fill="#475569" font-family="Cascadia Mono, monospace">r = 311 (AKS)</text>
+            <rect x="120" y="72"  width="4"   height="18" rx="2" fill="#4d7c0f"/>
+            <text x="131" y="86"  font-size="11" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">r = 23 (Φ₂₃ · grau 22 · 13,5× menor)</text>
+
+            <!-- Caso 2: M31 (r=971 vs r=47) -->
+            <text x="112" y="148" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">M₃₁ (31b)</text>
+            <rect x="120" y="126" width="97"  height="18" rx="3" fill="#94a3b8"/>
+            <text x="225" y="140" font-size="10.5" fill="#475569" font-family="Cascadia Mono, monospace">r = 971 (AKS)</text>
+            <rect x="120" y="148" width="5"   height="18" rx="2" fill="#4d7c0f"/>
+            <text x="133" y="162" font-size="11" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">r = 47 (Φ₄₇ · grau 46 · 20,7× menor)</text>
+
+            <!-- Caso 3: 41 bits (r=1697 vs r=71) -->
+            <text x="112" y="224" text-anchor="end" font-size="11.5" font-weight="700" fill="#0f172a">1099511627791</text>
+            <text x="112" y="238" text-anchor="end" font-size="10"   fill="#64748b">(41 bits)</text>
+            <rect x="120" y="202" width="170" height="18" rx="3" fill="#94a3b8"/>
+            <text x="298" y="216" font-size="10.5" fill="#475569" font-family="Cascadia Mono, monospace">r = 1.697 (AKS)</text>
+            <rect x="120" y="224" width="7"   height="18" rx="2" fill="#4d7c0f"/>
+            <text x="135" y="238" font-size="11" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">r = 71 (Φ₇₁ · grau 70 · 23,9× menor)</text>
+
+            <!-- Caso 4: M61 (r=3733 vs r=167) -->
+            <text x="112" y="300" text-anchor="end" font-size="11.5" font-weight="800" fill="#075985">M₆₁ (61 bits)</text>
+            <rect x="120" y="278" width="373" height="18" rx="4" fill="#94a3b8"/>
+            <text x="500" y="292" font-size="10.5" font-weight="700" fill="#334155" font-family="Cascadia Mono, monospace">r = 3.733</text>
+            <rect x="120" y="300" width="17"  height="18" rx="3" fill="#0284c7"/>
+            <text x="145" y="314" font-size="11.5" font-weight="800" fill="#075985" font-family="Cascadia Mono, monospace">r = 167 (Φ₁₆₇ · 22,4× menor!)</text>
+
+            <g font-size="10" fill="#64748b" text-anchor="middle" font-family="Cascadia Mono, monospace">
+              <text x="120" y="358">0</text>
+              <text x="226" y="358">1.060</text>
+              <text x="332" y="358">2.120</text>
+              <text x="438" y="358">3.180</text>
+            </g>
+            <text x="332" y="382" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">Dimensão r do Anel Polinomial</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Anel Ciclotômico &amp; Cota de Lenstra · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 10 — ARITMÉTICA SUBQUADRÁTICA (KRONECKER & MONT64)  -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">09 · ENGENHARIA NUMÉRICA ZERO-DEPENDÊNCIA</span>
+    <span class="slide-num">10 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Convolução de Kronecker (<span class="mono">60,3×</span>), Via IEEE-754 &amp; <span class="mono">Mont64</span></h2>
+    <p class="s-lead">Três motores internos de multiplicação cíclica adaptam o Autômato Primo ao tamanho do módulo sem bibliotecas externas.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2">
+      <div class="col">
+        <div class="card">
+          <h3>1. Via Rápida Exata IEEE-754 (<span class="mono">squareCyclicSafe</span>)</h3>
+          <p>Quando <span class="mono">r(N − 1)² ≤ 2⁵³ − 1</span> (toda soma parcial cabe com exatidão inteira na mantissa de 53 bits), <span class="mono">Float64Array</span> executa o quadrado simétrico do anel sem nenhuma alocação de <span class="mono">BigInt</span> no laço interno.</p>
+        </div>
+
+        <div class="card-accent">
+          <h3>2. Empacotamento de Kronecker Hex (<span class="mono">squareCyclic</span>)</h3>
+          <p>Acima de <span class="mono">2⁵³</span>, todos os <span class="math">r</span> coeficientes são empacotados em um único <span class="mono">BigInt</span> hexadecimal de passo <span class="mono">16^w &gt; r(N − 1)²</span>. Um único quadrado escala para Karatsuba/Toom-Cook/FFT nativo — vencendo o laço <span class="mono">O(r²)</span> por <strong>60,3×</strong>!</p>
+        </div>
+
+        <div class="card-dark">
+          <h3 style="color:#b8f26a;">3. Aritmética PTX <span class="mono">Mont64</span> Sem Divisão (GPU/Rust)</h3>
+          <p>Em 64 bits (<span class="mono">N &lt; 2⁶³</span>), a GPU RTX 3070 realiza multiplicações modulares de células inteiramente em registradores via <span class="mono">mul.lo.u64</span> + <span class="mono">mul.hi.u64</span> (<span class="mono">REDC</span>) — zero instruções de divisão!</p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Substituição de Kronecker Hexadecimal &amp; Ganho Medido (Node v24)</span>
+          <span class="pill pill-lime">60,3× Mais Rápido</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 540 390">
+            <!-- Fluxo Kronecker -->
+            <rect x="16" y="14" width="508" height="174" rx="10" fill="#101517" stroke="#2d3b32"/>
+            <text x="32" y="38" font-size="12.5" font-weight="800" fill="#b8f26a">Empacotamento Sem Transporte (width = len₁₆(r·(N−1)²))</text>
+
+            <rect x="32" y="54" width="476" height="34" rx="6" fill="#18221b" stroke="#4d7c0f"/>
+            <text x="270" y="75" text-anchor="middle" font-size="11.5" fill="#e2e8f0" font-family="Cascadia Mono, monospace">[ c_{r−1} | … | c₂ | c₁ | c₀ ]  →  1 BigInt P ("0x...")</text>
+
+            <path d="M 270 90 L 270 112" stroke="#7dd3fc" stroke-width="2" marker-end="url(#aC10)"/>
+            <text x="348" y="105" font-size="10.5" font-weight="700" fill="#7dd3fc">P × P em Karatsuba / FFT</text>
+
+            <rect x="32" y="116" width="476" height="54" rx="6" fill="#0c1926" stroke="#0369a1"/>
+            <text x="270" y="137" text-anchor="middle" font-size="11.5" font-weight="700" fill="#bae6fd" font-family="Cascadia Mono, monospace">Dobra Cíclica: coef[j] = (low[j] + high[j]) mod N</text>
+            <text x="270" y="156" text-anchor="middle" font-size="10.5" fill="#94a3b8">Como 16^w &gt; r(N − 1)², nenhum termo vaza para o bloco vizinho!</text>
+
+            <!-- Barras Kronecker 3850.3 vs 63.8 -->
+            <rect x="16" y="204" width="508" height="172" rx="10" fill="#ffffff" stroke="#dbe3de"/>
+            <text x="32" y="228" font-size="12.5" font-weight="800" fill="#0f172a">20 Quadrados Cíclicos em r = 1.609 (N de 40 bits)</text>
+
+            <text x="32" y="264" font-size="11.5" font-weight="700" fill="#991b1b">Laço Direto BigInt O(r²)</text>
+            <rect x="32" y="274" width="410" height="26" rx="5" fill="#f87171"/>
+            <text x="448" y="292" font-size="11.5" font-weight="700" fill="#991b1b" font-family="Cascadia Mono, monospace">3.850,3 ms</text>
+
+            <text x="32" y="324" font-size="11.5" font-weight="800" fill="#365314">Kronecker Hex (squareCyclic)</text>
+            <rect x="32" y="334" width="10" height="26" rx="3" fill="#4d7c0f"/>
+            <text x="50" y="352" font-size="13" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">63,8 ms (60,3× mais rápido!)</text>
+
+            <defs>
+              <marker id="aC10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 1 L 10 5 L 0 9 z" fill="#7dd3fc"/></marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Kronecker &amp; Montgomery · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 11 — EVOLUÇÃO 4: PARALELISMO (16 WORKERS + GPU PTX) -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">10 · EVOLUÇÃO 4: PARALELISMO WEB &amp; GPU CUDA PTX</span>
+    <span class="slide-num">11 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Autômato Paralelo: <span class="mono">16 Web Workers</span> + Kernel GPU <span class="mono">--automato</span></h2>
+    <p class="s-lead">Como as bases recíprocas são independentes, distribuímos <span class="mono">Φᵣ(X)</span> pelas 16 threads do navegador e pelos 5.120 núcleos da RTX 3070.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2-wide-left">
+      <div class="col">
+        <div class="card">
+          <h3>Certificação Nativa <span class="mono">--automato</span> (Rust + CUDA PTX)</h3>
+          <table class="clean-tbl">
+            <thead>
+              <tr><th>Alvo Primo (Bits)</th><th>Anel <span class="mono">Φᵣ</span> (vs AKS)</th><th>GPU RTX 3070 PTX</th><th>CPU 16T Mont64</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong><span class="mono">65.537</span></strong> (17b)</td><td><span class="mono">Φ₂₃</span> (vs 311)</td><td><span class="mono">0,2691 s</span></td><td><strong><span class="mono">0,0025 s</span></strong></td></tr>
+              <tr><td><strong><span class="mono">M₃₁</span></strong> (31b)</td><td><span class="mono">Φ₄₇</span> (vs 971)</td><td><span class="mono">0,2128 s</span></td><td><strong><span class="mono">0,1058 s</span></strong></td></tr>
+              <tr><td><strong><span class="mono">1099511627791</span></strong> (41b)</td><td><span class="mono">Φ₇₁</span> (vs 1.697)</td><td><strong><span class="mono">0,2756 s</span></strong></td><td><span class="mono">0,5311 s</span></td></tr>
+              <tr style="background:#f4fbe8;"><td><strong><span class="mono">M₆₁</span></strong> (61b · 19 díg.)</td><td><strong><span class="mono">Φ₁₆₇</span></strong> (vs 3.733)</td><td><strong><span class="mono">1,9853 s</span></strong> <span class="mono">(2,87s tot.)</span></td><td><span class="mono">9,9813 s</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card-blue">
+          <h3>No Navegador (<span class="mono">poly_prepare / poly_shard</span>)</h3>
+          <p><strong>Prova ao vivo em <span class="mono">M₃₁ = 2.147.483.647</span>:</strong> em 1 núcleo JavaScript levava <span class="mono">2,98 s</span>; distribuído em <strong>16 Web Workers</strong> (<span class="mono">Φ₈₉ · 1.083 bases</span>), caiu para <strong><span class="mono">758 ms</span></strong> (zero dependência!).</p>
+        </div>
+
+        <div class="card-dark">
+          <h3 style="color:#7dd3fc;">Por que a GPU Vence em 41–61 Bits?</h3>
+          <p>Em <span class="mono">M₆₁</span> são <strong>14.488 bases</strong> em anel de grau 166. O kernel PTX <span class="mono">automato_cyclotomic_u64</span> avalia centenas de bases em paralelo com <em>early-exit</em> atômico — <strong>5,03× mais rápido que 16 threads CPU!</strong></p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Verificação Polinomial em Φᵣ(X): GPU RTX 3070 vs. CPU 16T (segundos)</span>
+          <span class="pill pill-lime">M₆₁ em 1,99 s (GPU) · 5,03×</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 530 400">
+            <line x1="68" y1="336" x2="508" y2="336" stroke="#64748b" stroke-width="1.5"/>
+            <line x1="68" y1="44"  x2="68"  y2="336" stroke="#64748b" stroke-width="1.5"/>
+            <g stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3">
+              <line x1="68" y1="263" x2="508" y2="263"/>
+              <line x1="68" y1="190" x2="508" y2="190"/>
+              <line x1="68" y1="117" x2="508" y2="117"/>
+              <line x1="68" y1="44"  x2="508" y2="44"/>
+            </g>
+            <!-- Scale: 292px = 10s => 29.2 px/s -->
+            <g font-size="10.5" fill="#475569" text-anchor="end" font-family="Cascadia Mono, monospace">
+              <text x="60" y="340">0 s</text>
+              <text x="60" y="267">2,5</text>
+              <text x="60" y="194">5,0</text>
+              <text x="60" y="121">7,5</text>
+              <text x="60" y="48">10 s</text>
+            </g>
+
+            <!-- Legenda -->
+            <g transform="translate(115, 14)" font-size="11.5" font-weight="700">
+              <rect x="0"   y="0" width="12" height="12" rx="2" fill="#94a3b8"/><text x="18"  y="10" fill="#334155">CPU Mont64 (16 Threads)</text>
+              <rect x="195" y="0" width="12" height="12" rx="2" fill="#0284c7"/><text x="213" y="10" fill="#075985">GPU RTX 3070 (PTX 7.0)</text>
+            </g>
+
+            <!-- M31 (CPU 0.106, GPU 0.213) -->
+            <rect x="115" y="332" width="34" height="4" rx="1" fill="#94a3b8"/>
+            <rect x="155" y="329" width="34" height="7" rx="2" fill="#0284c7"/>
+            <text x="152" y="319" text-anchor="middle" font-size="10" font-family="Cascadia Mono, monospace" fill="#334155">0,11 / 0,21 s</text>
+            <text x="152" y="355" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">M₃₁ (31b)</text>
+            <text x="152" y="370" text-anchor="middle" font-size="10" fill="#64748b">Φ₄₇ · 2.703 bases</text>
+
+            <!-- 41b (CPU 0.531, GPU 0.276) -->
+            <rect x="242" y="320" width="34" height="16" rx="2" fill="#94a3b8"/>
+            <rect x="282" y="328" width="34" height="8"  rx="2" fill="#0284c7"/>
+            <text x="279" y="310" text-anchor="middle" font-size="10" font-family="Cascadia Mono, monospace" fill="#075985">0,53 → 0,28 s</text>
+            <text x="279" y="355" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">41 bits</text>
+            <text x="279" y="370" text-anchor="middle" font-size="10" fill="#0369a1">Φ₇₁ · GPU 1,93× faster</text>
+
+            <!-- M61 (CPU 9.981s = 291px -> y=45; GPU 1.985s = 58px -> y=278) -->
+            <rect x="372" y="45"  width="40" height="291" rx="4" fill="#94a3b8"/>
+            <rect x="420" y="278" width="40" height="58"  rx="4" fill="#0284c7"/>
+            <text x="392" y="37"  text-anchor="middle" font-size="11" font-weight="700" fill="#334155" font-family="Cascadia Mono, monospace">9,98 s</text>
+            <text x="440" y="270" text-anchor="middle" font-size="11.5" font-weight="800" fill="#075985" font-family="Cascadia Mono, monospace">1,99 s</text>
+            <text x="416" y="355" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0f172a">M₆₁ (61 bits!)</text>
+            <text x="416" y="370" text-anchor="middle" font-size="10.5" font-weight="800" fill="#365314">GPU 5,03× mais rápida!</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Web Workers &amp; CUDA PTX Mont64 · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 12 — EVOLUÇÃO 5: VISUALIZADOR GEOMÉTRICO AO VIVO    -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">11 · EVOLUÇÃO 5: VISUALIZADOR GEOMÉTRICO DE ANÉIS &amp; ÓRBITAS</span>
+    <span class="slide-num">12 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Visualizador Geométrico Ao Vivo na Interface Web (<span class="mono">mapa.mjs</span>)</h2>
+    <p class="s-lead">Cada execução mostra em tempo real a posição da órbita em <span class="mono">r = 8</span>, o comportamento da órbita ortogonal <span class="mono">R_D</span> e o anel <span class="mono">Φᵣ</span>.</p>
+  </div>
+
+  <div class="s-body">
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; height: 100%;">
+      <div class="shot-frame">
+        <img src="capturas_interface/automato_orbitas_composto.png" alt="Visualizador Geométrico capturando Carmichael 162.401 na Órbita R_D">
+        <div class="shot-cap">
+          <strong>Caso Composto / Carmichael (<span class="mono">162.401 = 17 × 9.553</span>):</strong> o Anel 1 (<span class="mono">r = 8</span>) entra em <strong>SILÊNCIO (0, 0)</strong>, mas o Anel 2 (<span class="mono">R_D, D = −11</span>) acusa <strong>CARMICHAEL CAPTURADO</strong> com desvio <span class="mono">(5282, 98586)</span>!
+        </div>
+      </div>
+
+      <div class="shot-frame">
+        <img src="capturas_interface/automato_orbitas_primo.png" alt="Visualizador Geométrico certificando M31 em 758 ms em Φ_89 com 16 Workers">
+        <div class="shot-cap">
+          <strong>Primo Certificado (<span class="mono">2.147.483.647 = M₃₁</span>):</strong> dupla ressonância em <span class="mono">r=8</span> (<span class="mono">k mod 8 = 7</span>) e <span class="mono">R_D (D=5)</span> seguida da prova incondicional em <strong><span class="mono">Φ₈₉</span> (1.083 bases · 16 núcleos · 758 ms)</strong>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Evidência Visual Online (dougpomp.github.io/automato-primo) · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 13 — UNIFICAÇÃO & PROTEÇÃO DE PATENTE               -->
+<!-- ========================================================= -->
+<section class="slide theme-light">
+  <div class="s-head">
+    <span class="eyebrow">12 · UNIFICAÇÃO SISTÊMICA &amp; PROPRIEDADE INDUSTRIAL</span>
+    <span class="slide-num">13 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Efeitos Técnicos Patenteáveis, Ecossistema &amp; Reserva de Direitos</h2>
+    <p class="s-lead">Por que a arquitetura do Autômato Primo possui efeito técnico concreto além da matemática abstrata — protegida por <span class="mono">LICENSE</span> e <span class="mono">PATENTS.md</span>.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2">
+      <div class="col">
+        <div class="card">
+          <h3>4 Efeitos Técnicos Concretos da Arquitetura</h3>
+          <ul class="clean">
+            <li><strong>1 · Compressão de Estado Sem Perdas (<span class="mono">8 → 2</span>):</strong> redução de memória e ciclos em 4× na verificação da congruência modular <span class="mono">X⁸ − 1</span> via norma quadrática.</li>
+            <li><strong>2 · Fatoração Sem Custo Adicional (<span class="mono">MDC</span> de Defeito):</strong> reaproveita os registradores de resíduo para extrair fatores próprios em 70% dos compostos sem rotinas de divisão extra.</li>
+            <li><strong>3 · Empacotamento Livre de Transporte (Kronecker Hex):</strong> alinha coeficientes em memória para explorar multiplicação subquadrática nativa da CPU com aceleração medida de <strong>60,3×</strong>.</li>
+            <li><strong>4 · Sharding Paralelo em <span class="mono">Φᵣ(X)</span> (GPU PTX &amp; Workers):</strong> reduz a dimensão do anel em 20×+ e executa cada base em <span class="mono">Mont64</span> sem divisão com parada atômica cooperativa.</li>
+          </ul>
+        </div>
+
+        <div class="card-amber">
+          <h3>Integração no Repositório Público</h3>
+          <p>Mesmo binário CLI unifica os dois módulos: <span class="mono">automato-primo-siqs.exe --automato &lt;N&gt;</span> (certificação em anéis) e <span class="mono">--bits 300</span> (fatoração SIQS <span class="mono">v6</span>), com suíte de testes ampliada para <strong>25.812 verificações</strong> em <span class="mono">checks/</span>.</p>
+        </div>
+      </div>
+
+      <div class="svg-card">
+        <div class="svg-title">
+          <span>Escudo de Publicação (<span class="mono">DougPomp/automato-primo</span>)</span>
+          <span class="pill pill-amber">NO PATENT LICENSE GRANTED</span>
+        </div>
+        <div class="svg-wrap">
+          <svg viewBox="0 0 540 390">
+            <rect x="16" y="14" width="508" height="110" rx="10" fill="#f0f9ff" stroke="#38bdf8" stroke-width="1.5"/>
+            <text x="32" y="38" font-size="13" font-weight="800" fill="#075985">1. Prova Pública de Anterioridade &amp; Demonstração</text>
+            <text x="32" y="60" font-size="11.5" fill="#0f172a">• Código-fonte completo, demo WebAssembly SIMD e slides em PDF públicos.</text>
+            <text x="32" y="80" font-size="11.5" fill="#0f172a">• Histórico datado no GitHub e Release v6.1.0 assinada no repositório.</text>
+            <text x="32" y="100" font-size="11.5" font-weight="700" fill="#0369a1">Qualquer investigador pode auditar e reproduzir todos os resultados.</text>
+
+            <rect x="16" y="138" width="508" height="110" rx="10" fill="#f4fbe8" stroke="#84cc16" stroke-width="1.5"/>
+            <text x="32" y="162" font-size="13" font-weight="800" fill="#365314">2. Licença Source-Available Não-Comercial (<tspan font-family="Cascadia Mono, monospace">LICENSE</tspan>)</text>
+            <text x="32" y="184" font-size="11.5" fill="#0f172a">• Uso pessoal, ensino, pesquisa acadêmica sem fins lucrativos e avaliação livre.</text>
+            <text x="32" y="204" font-size="11.5" fill="#0f172a">• Proíbe exploração comercial, API/SaaS pago ou uso corporativo produtivo</text>
+            <text x="32" y="224" font-size="11.5" font-weight="700" fill="#3f6212">sem contrato escrito prévio firmado com Douglas Pompermayer.</text>
+
+            <rect x="16" y="262" width="508" height="114" rx="10" fill="#fef2f2" stroke="#f87171" stroke-width="1.8"/>
+            <text x="32" y="286" font-size="13" font-weight="800" fill="#991b1b">3. Reserva Integral de Patente (<tspan font-family="Cascadia Mono, monospace">PATENTS.md &amp; NOTICE</tspan>)</text>
+            <text x="32" y="308" font-size="11.5" fill="#0f172a">• Cláusula explícita: NENHUMA licença expressa ou implícita é concedida.</text>
+            <text x="32" y="328" font-size="11.5" fill="#0f172a">• Proteção prevista sob Lei nº 9.279/1996 (INPI) e tratados internacionais.</text>
+            <text x="32" y="348" font-size="11.5" font-weight="700" fill="#b91c1c">Recomendado protocolo formal no INPI dentro do prazo legal do art. 12.</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Efeitos Técnicos &amp; Propriedade Industrial · Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+<!-- ========================================================= -->
+<!-- SLIDE 14 — CONCLUSÃO & REFERÊNCIAS CIENTÍFICAS            -->
+<!-- ========================================================= -->
+<section class="slide theme-dark" style="padding: 36px 52px 26px;">
+  <div class="s-head">
+    <span class="eyebrow">13 · SÍNTESE FINAL &amp; BIBLIOGRAFIA</span>
+    <span class="slide-num">14 / 14</span>
+  </div>
+  <div class="s-title-block">
+    <h2>Um Autômato Didático na Superfície, Rigor Algébrico &amp; GPU no Núcleo</h2>
+    <p class="s-lead">Todas as 5 evoluções implementadas, testadas e publicadas ao vivo em uma arquitetura unificada de anéis e órbitas.</p>
+  </div>
+
+  <div class="s-body">
+    <div class="grid-2">
+      <div class="col" style="justify-content: space-between;">
+        <div class="card-dark" style="border-color: #365314;">
+          <h3 style="color: #b8f26a;">As 5 Evoluções Entregues</h3>
+          <ul class="clean" style="margin-top: 6px;">
+            <li><strong>1 · Órbita Ortogonal <span class="mono">R_D</span>:</strong> zerou os sobreviventes até <span class="mono">200.000</span> (capturando Carmichael).</li>
+            <li><strong>2 · <span class="mono">MDC</span> no Defeito:</strong> extrai fatores direto em <strong>70,0%</strong> dos compostos sem laços extras.</li>
+            <li><strong>3 · Anel Ciclotômico <span class="mono">Φᵣ(X)</span> + Lenstra:</strong> anéis até 24× menores mantendo <strong>Pares Recíprocos</strong>.</li>
+            <li><strong>4 · Paralelismo <span class="mono">16 Workers</span> + GPU PTX:</strong> <span class="mono">M₃₁</span> em <span class="mono">758 ms</span> no browser e <span class="mono">M₆₁</span> em <span class="mono">1,99 s</span> polinomial na RTX 3070.</li>
+            <li><strong>5 · Visualizador Geométrico:</strong> mostradores em tempo real de anéis e defeitos na UI web.</li>
+          </ul>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr; gap: 10px;">
+          <div style="background: rgba(184,242,106,0.1); border: 1px solid rgba(184,242,106,0.35); border-radius: 10px; padding: 11px 16px;">
+            <div style="font-size: 11px; font-weight: 700; color: #b8f26a; letter-spacing: 0.08em;">DEMONSTRAÇÃO AO VIVO &amp; SLIDES</div>
+            <div class="mono" style="font-size: 14.5px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://dougpomp.github.io/automato-primo/</div>
+          </div>
+          <div style="background: rgba(125,211,252,0.08); border: 1px solid rgba(125,211,252,0.3); border-radius: 10px; padding: 11px 16px;">
+            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; CLI --automato (Release v6.1.0)</div>
+            <div class="mono" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://github.com/DougPomp/automato-primo</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-dark" style="display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <h3 style="color: #f5b963; font-size: 15px; margin-bottom: 10px;">Referências Científicas</h3>
+          <ul class="clean" style="gap: 8px;">
+            <li><strong>Agrawal, Kayal &amp; Saxena (2004):</strong> <em>"PRIMES is in P"</em> — Annals of Mathematics, 160(2), 781–793.</li>
+            <li><strong>Bernstein (2004/2007):</strong> <em>"Proving Primality in Essentially Quartic Random Time"</em> — Math. Comp. 76 (cota de Lenstra no anel ciclotômico).</li>
+            <li><strong>Granville (2005):</strong> <em>"It is easy to determine whether a given integer is prime"</em> — Bull. AMS 42(1), prova combinatória em produtos monomiais.</li>
+            <li><strong>Baillie &amp; Wagstaff (1980) / Selfridge:</strong> Seleção de discriminantes ortogonais <span class="mono">(D/N) = −1</span> em extensões quadráticas.</li>
+            <li><strong>Miller (1976) &amp; Bach (1990):</strong> Limite explícito <span class="mono">2(ln N)²</span> sob a Hipótese de Riemann Generalizada (GRH).</li>
+            <li><strong>Sorenson &amp; Webster (2017):</strong> Determinismo completo até <span class="mono">2⁶⁴</span> com 12 bases primas.</li>
+            <li><strong>Montgomery (1987):</strong> Redução modular sem divisão (<span class="mono">REDC</span>) aplicada no kernel GPU <span class="mono">Mont64</span>.</li>
+          </ul>
+        </div>
+        <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #26322b; font-size: 11.5px; color: #94a3b8;">
+          Autor &amp; Inventor: <strong style="color:#ffffff;">Douglas Pompermayer</strong> · Licença Não-Comercial · Direitos de Patente Reservados.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="s-foot">
+    <span>Autômato Primo · Douglas Pompermayer</span>
+    <span>Apresentação Focada: Anéis &amp; Órbitas · © 2026 Direitos de Patente Reservados</span>
+  </div>
+</section>
+
+</body>
+</html>

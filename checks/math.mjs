@@ -1,8 +1,15 @@
 // Execute a partir de qualquer diretório: node checks/math.mjs (Node 18+).
 import assert from 'node:assert/strict';
-import { decide, observeR8 } from '../dist/engine.mjs';
+import {
+  decide,
+  observeR8,
+  observeOrbits,
+  preparePolynomialJob,
+  runPolynomialShard,
+  formatPolynomialPrimeResult,
+} from '../dist/engine.mjs';
 
-const methods = ['aks', 'sinais', 'reciprocos'];
+const methods = ['ciclotomico', 'aks', 'sinais', 'reciprocos'];
 let decisions = 0;
 let observerChecks = 0;
 
@@ -58,9 +65,34 @@ function denseR8(n) {
   return y.map(v => (v + n) % n);
 }
 
-for (let n = -3n; n <= 130n; n++) {
+for (let n = -3n; n <= 150n; n++) {
   const expected = byTrialDivision(n);
   for (const method of methods) checkDecision(n, method, expected);
+}
+
+// Equivalência em 4 shards paralelos e primos maiores no anel ciclotômico Φᵣ
+for (const p of [10007n, 65537n, 1000003n]) {
+  const res = checkDecision(p, 'ciclotomico', 'prime');
+  assert.equal(res.reason, 'congruencias_ciclotomicas');
+  assert.ok(res.r < 100, `Anel ciclotômico compacto esperado para ${p}, veio r=${res.r}`);
+}
+{
+  const prep = preparePolynomialJob(65537n, 'ciclotomico');
+  assert.ok(prep.spec && prep.spec.total > 8);
+  const { spec } = prep;
+  const step = Math.ceil(spec.total / 4);
+  let totalTested = 0;
+  for (let w = 0; w < 4; w++) {
+    const start = w * step;
+    const end = Math.min(spec.total, start + step);
+    const out = runPolynomialShard(spec, start, end);
+    assert.ok(!out.defect, 'Nenhum defeito em primo no sharding paralelo');
+    totalTested += out.completed;
+  }
+  assert.equal(totalTested, spec.total);
+  const primeObj = formatPolynomialPrimeResult(spec, 4);
+  assert.equal(primeObj.status, 'prime');
+  assert.equal(primeObj.workers, 4);
 }
 
 // Controles dos ciclos anteriores mais o semiprimo que alcança a etapa polinomial.
@@ -79,6 +111,9 @@ for (const n of adversaries) {
       if (method === 'reciprocos') {
         assert.equal(result.reason, 'fermat');
         assert.equal(result.bases, 0);
+      } else if (method === 'ciclotomico') {
+        assert.equal(result.reason, 'divisor');
+        assert.equal(BigInt(result.factor), 1009n);
       } else {
         assert.equal(result.reason, 'defeito_polinomial');
         assert.equal(result.bases, 1);
@@ -135,11 +170,17 @@ for (const method of methods) {
   const progress = [];
   const result = checkDecision(n, method, byTrialDivision(n), event => progress.push(event));
   const r = result.r;
-  assert.ok(order(n, r) > 100);
-  for (let s = 2; s < r; s += method === 'sinais' ? 2 : 1) assert.ok(order(n, s) <= 100);
-  const phi = Array.from({length: r - 1}, (_, i) => order(BigInt(i+1), r)).filter(v => v > 0).length;
-  const ell = Math.floor(Math.sqrt(100 * phi));
-  assert.equal(result.bases, method === 'aks' ? ell : Math.ceil(ell / 2));
+  if (method === 'ciclotomico') {
+    assert.ok(r >= 3 && r < 20, `Ciclotômico deve escolher anel pequeno em N=1009, veio r=${r}`);
+    assert.equal(result.ringDegree, r - 1);
+    assert.ok(result.order >= 2 && result.bases > 0);
+  } else {
+    assert.ok(order(n, r) > 100);
+    for (let s = 2; s < r; s += method === 'sinais' ? 2 : 1) assert.ok(order(n, s) <= 100);
+    const phi = Array.from({length: r - 1}, (_, i) => order(BigInt(i+1), r)).filter(v => v > 0).length;
+    const ell = Math.floor(Math.sqrt(100 * phi));
+    assert.equal(result.bases, method === 'aks' ? ell : Math.ceil(ell / 2));
+  }
   assert.ok(progress.length > 0, `${method} não emitiu progresso para N=1009`);
   let previous;
   for (const event of progress) {
@@ -176,4 +217,43 @@ for (const n of oddNumbers) {
   for (const v of result.residual) assert.ok(BigInt(v) >= 0n && BigInt(v) < n);
   observerChecks++;
 }
-console.log(`OK — ${decisions} decisões exatas e ${observerChecks} classificações da sonda r=8.`);
+
+// Verificação exaustiva da Escada de Órbitas Ortogonais (r=8 + R_D) até 50.000 + extração MDC
+const orbitLimit = 50001;
+const sieveComp = new Uint8Array(orbitLimit + 1);
+for (let i = 2; i * i <= orbitLimit; i++) {
+  if (!sieveComp[i]) {
+    for (let j = i * i; j <= orbitLimit; j += i) sieveComp[j] = 1;
+  }
+}
+let orbitPrimes = 0;
+let orbitComposites = 0;
+let orbitFactored = 0;
+for (let x = 3; x <= orbitLimit; x += 2) {
+  const nb = BigInt(x);
+  const res = observeOrbits(nb);
+  if (sieveComp[x] === 0) {
+    assert.equal(res.status, 'inconclusive', `Falso composto em primo ${x}`);
+    orbitPrimes++;
+  } else {
+    assert.equal(res.status, 'composite', `Composto sobreviveu à escada ortogonal até 50k: ${x}`);
+    orbitComposites++;
+    if (res.factor) {
+      const f = BigInt(res.factor);
+      assert.ok(f > 1n && f < nb && nb % f === 0n);
+      orbitFactored++;
+    }
+  }
+}
+for (const adv of [15841n, 162401n, 663805468801n, 1022117n]) {
+  const res = observeOrbits(adv);
+  assert.equal(res.status, 'composite', `Adversário ${adv} deve ser capturado pela escada ortogonal`);
+  if (adv === 1022117n || adv === 663805468801n) {
+    assert.ok(res.factor, `Esperava extração de fator por MDC em ${adv}`);
+    const f = BigInt(res.factor);
+    assert.ok(f > 1n && f < adv && adv % f === 0n);
+  }
+}
+assert.equal(observeOrbits(mersenne61).status, 'inconclusive', 'Mersenne 61 deve silenciar em ambas as órbitas');
+
+console.log(`OK — ${decisions} decisões exatas, ${observerChecks} sonda r=8, ${orbitPrimes + orbitComposites + 5} escada ortogonal (${orbitFactored} fatorados direto via MDC!).`);

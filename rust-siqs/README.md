@@ -46,10 +46,21 @@ Implementação nativa *zero-crate* (100% `std` do Rust, sem dependências exter
 # 3. Fatorar os desafios históricos RSA-100 (100 dígitos) ou RSA-110 (110 dígitos / 364 bits):
 & "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" 1522605027922533360535618378132637429718068114961380688657908494580122963258952897654000350692006139
 & "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" 35794234179725868774991807832568455403003778024228226193532908190484670252364677411513516111204504060317568667
+# 4. Modo Autômato Primo determinístico / Escada Ortogonal / Anel Ciclotômico Φᵣ(X) na GPU CUDA PTX & CPU 16T:
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato 162401
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato 1022117
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato 2305843009213693951
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato --cpu 2147483647
 ```
+
+## Módulo `--automato`: Certificação em Anéis (`automato_cyclotomic_u64`)
+
+Além do motor `SIQS v6`, o mesmo binário implementa as evoluções de **Anéis e Órbitas do Autômato Primo**:
+- **Escada Ortogonal `r = 8 × R_D` + MDC no Defeito**: captura instantaneamente pseudoprimos de Carmichael (ex.: `162.401`) e extrai fatores diretamente do resíduo (ex.: `1.022.117 = 1.013 × 1.009` em `0,037 ms`, `663.805.468.801 = 138.264.001 × 4.801` em `0,261 ms`).
+- **Kernel CUDA PTX `automato_cyclotomic_u64` (`Mont64`)**: distribui todas as bases recíprocas de $\Phi_r(X)$ com cota exata de Lenstra pelos SMs da GPU. Em **$M_{61} = 2.305.843.009.213.693.951$ (61 bits · 19 dígitos)** no anel $\Phi_{167}$ (`14.488` bases), a RTX 3070 certifica em **`1,9853 s`** polinomiais (`2,8704 s` totais) vs **`9,9813 s`** polinomial em 16 threads CPU (**`5,03×`** mais rápido).
 
 ---
 
-> **Documentação & Slides:** Veja a [apresentação científica em PDF (`../Apresentacao_Automato_Primo.pdf`)](../Apresentacao_Automato_Primo.pdf), o [guia geral (`../README.md`)](../README.md) e a [demonstração online](https://dougpomp.github.io/automato-primo/).
+> **Documentação & Slides:** Veja a [apresentação focada em Anéis & Órbitas (`../Apresentacao_Foco_Automato_Primo.pdf`)](../Apresentacao_Foco_Automato_Primo.pdf), a [teoria formal (`../artefatos/teoria_aneis_orbitas_automato_primo.md`)](../artefatos/teoria_aneis_orbitas_automato_primo.md), a [apresentação geral (`../Apresentacao_Automato_Primo.pdf`)](../Apresentacao_Automato_Primo.pdf), o [guia geral (`../README.md`)](../README.md) e a [demonstração online](https://dougpomp.github.io/automato-primo/).
 >
 > **Licença e Proteção de Patente:** Distribuído sob a [Licença Não-Comercial com Reserva Explícita de Patente (`../LICENSE`)](../LICENSE). Nenhuma licença de patente é concedida — veja [`../PATENTS.md`](../PATENTS.md).
