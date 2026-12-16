@@ -52,8 +52,9 @@ Leia os termos completos em [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md) e [
   - Teste rápido determinístico em 64 bits + **Miller–Bach · GRH (2026)** + provas polinomiais determinísticas **Ciclotômico $\Phi_r$ + Recíprocos (Lenstra)** multi-worker em até 16 núcleos, pares recíprocos clássicos, AKS clássico e sinais opostos.
 - **Laboratório RSA & Algoritmo de Shor (`#rsa-shor`)**:
   - Pré-golpe paralelo de **Órbitas $R_D$ (Williams $p+1$ Estágios `1+2` + Pollard $p-1$ + MDC no Defeito)** capaz de quebrar chaves **RSA 256 / 512 / 1024 bits** vulneráveis ($p \pm 1$ suave) e decifrar a mensagem em **milissegundos** direto no browser (`~127 ms` medido em 1024b com `7` Workers);
+  - **Empacotamento RSA multi-byte com *salt* aleatório** (`≥ 17` bits) eliminando vazamento 1:1 ECB, **estimativa de custo ao vivo** nos métodos polinomiais e API unificada aceitando objeto `key` + `key.big` (`BigInt`);
   - Geração de cadeado RSA e cifra de mensagem + visualização de QFT quântica (entradas pequenas) e crivo **SIQS em WebAssembly SIMD (`dist/wasm_sieve.mjs`)** paralelizado em múltiplos *Web Workers* para chaves fortes;
-  - Suíte matemática automatizada com **28.356 asserções verificadas** (`checks/math.mjs`: `25.812`, `checks/fast.mjs`: `2.519`, `checks/shor.mjs`: `25`).
+  - Suíte matemática automatizada com **28.369 asserções verificadas** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `33`).
 
 ### 2. Motor Nativo Rust + CUDA PTX (`rust-siqs/` · `SIQS v6`)
 Implementação *zero-crate* (`100% std` do Rust, carregando `nvcuda.dll` dinamicamente sem precisar instalar o CUDA Toolkit):
@@ -111,7 +112,7 @@ Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2, uni
 git clone https://github.com/DougPomp/automato-primo.git
 cd automato-primo
 
-# Rodar a suíte de 28.356 asserções matemáticas (requer Node.js):
+# Rodar a suíte de 28.369 asserções matemáticas (requer Node.js):
 node checks/math.mjs
 node checks/fast.mjs
 node checks/shor.mjs
@@ -131,7 +132,7 @@ cargo build --release
 - [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) — Apresentação científica focada no **Autômato Primo: Anéis & Órbitas** (`14` páginas `16:9` com capturas reais e gráficos de GPU/Workers).
 - [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica geral do ecossistema (`14` páginas `16:9`, Pascal + Kronecker + SIQS `v6` + RSA-100).
 - [`dist/`](dist/) — Aplicação Web estática servida no GitHub Pages (HTML/CSS/ES Modules + WebAssembly SIMD + 16 Web Workers em `Φᵣ(X)`).
-- [`checks/`](checks/) — Suíte automatizada de verificação matemática (`math.mjs`, `fast.mjs`, `shor.mjs` — `28.351` asserções).
+- [`checks/`](checks/) — Suíte automatizada de verificação matemática (`math.mjs`, `fast.mjs`, `shor.mjs` — `28.369` asserções).
 - [`rust-siqs/`](rust-siqs/) — Motor nativo *zero-crate* com módulo `--automato` (`automato_cyclotomic_u64` PTX) + SIQS `v6` em Rust + PTX (`src/main.rs`, `src/cuda_sieve.rs`).
 - [`artefatos/`](artefatos/) — Teoria formal ([`teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)), slides editáveis ([`apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html) e [`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, capturas de tela e scripts comparativos de benchmark.
 - [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — Pipeline automático de publicação da demo web e dos slides no GitHub Pages.

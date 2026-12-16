@@ -444,8 +444,8 @@
             <div style="font-size: 12px; color: #a7b8ad; margin-top: 3px;">100 dígitos decimais quebrados<br>+ fronteira 365b (RSA-110)</div>
           </div>
           <div style="background: rgba(255,255,255,0.04); border: 1px solid #29362d; border-radius: 10px; padding: 12px 14px;">
-            <div class="mono" style="font-size: 22px; font-weight: 800; color: #7dd3fc;">28.351</div>
-            <div style="font-size: 12px; color: #a7b8ad; margin-top: 3px;">Asserções matemáticas exatas<br>+ Anéis Φᵣ &amp; Wasm SIMD</div>
+            <div class="mono" style="font-size: 22px; font-weight: 800; color: #7dd3fc;">28.369</div>
+            <div style="font-size: 12px; color: #a7b8ad; margin-top: 3px;">Asserções matemáticas exatas<br>+ Φᵣ &amp; Órbita R_D (6–53 ms RSA)</div>
           </div>
         </div>
       </div>
@@ -842,9 +842,9 @@
         </div>
 
         <div class="card-dark">
-          <h3 style="color: #b8f26a;">Kronecker Hex + Salto Ciclotômico <span class="mono">Φᵣ</span> (v6.1.0)</h3>
+          <h3 style="color: #b8f26a;">Kronecker Hex + Salto Ciclotômico <span class="mono">Φᵣ</span> (v6.2.0)</h3>
           <p>Em <span class="mono">squareCyclic</span>, os <span class="math">r</span> coeficientes são empacotados em <span class="mono">16^w &gt; r(N−1)²</span> (<strong style="color:#b8f26a;">60,3× mais rápido</strong> em <span class="mono">r = 1.609</span>: <span class="mono">3.850 ms → 63,8 ms</span>).</p>
-          <p style="margin-top: 5px;">Na <strong>v6.1.0</strong>, o anel ciclotômico <span class="mono">Φᵣ(X)</span> + cota de Lenstra reduz <span class="mono">r</span> em até <strong style="color:#7dd3fc;">24×</strong>, provando <span class="mono">M₃₁</span> em <strong style="color:#b8f26a;">758 ms</strong> (16 Workers) e <span class="mono">M₆₁</span> em <strong style="color:#b8f26a;">1,99 s</strong> (GPU PTX).</p>
+          <p style="margin-top: 5px;">Na <strong>v6.2.0</strong>, <span class="mono">Φᵣ(X)</span> + Lenstra reduz <span class="mono">r</span> em até <strong style="color:#7dd3fc;">24×</strong> (<span class="mono">M₃₁</span> em <strong style="color:#b8f26a;">758 ms</strong> Web, <span class="mono">M₆₁</span> em <strong style="color:#b8f26a;">1,54–1,99 s</strong> GPU) e a órbita <span class="mono">R_D</span> quebra RSA 256–1024b (<span class="mono">p+1</span> suave) em <strong style="color:#f5b963;">6–53 ms</strong>.</p>
         </div>
       </div>
 
@@ -943,7 +943,7 @@
   </div>
   <div class="s-title-block">
     <h2>Laboratório Web Zero-Dependency &amp; Motor WebAssembly SIMD 16-Core</h2>
-    <p class="s-lead">Publicado ao vivo em <span class="mono" style="color:#0369a1;">dougpomp.github.io/automato-primo</span> · validado por <strong>28.351 asserções matemáticas</strong> (<span class="mono">checks/</span>).</p>
+    <p class="s-lead">Publicado ao vivo em <span class="mono" style="color:#0369a1;">dougpomp.github.io/automato-primo</span> · validado por <strong>28.369 asserções matemáticas</strong> (<span class="mono">checks/</span>).</p>
   </div>
 
   <div class="s-body">
@@ -1671,7 +1671,7 @@
             <text x="72" y="48" font-size="13.5" font-weight="800" fill="#075985">Transparência Científica &amp; Demo Funcional</text>
             <text x="32" y="76" font-size="12" fill="#0f172a">• Código-fonte 100% auditável no GitHub + página viva no GitHub Pages.</text>
             <text x="32" y="96" font-size="12" fill="#0f172a">• Execução zero-dependency: WebAssembly puro no browser e Rust std + nvcuda.dll.</text>
-            <text x="32" y="116" font-size="11.5" font-weight="700" fill="#0369a1">Qualquer estudante ou pesquisador pode testar e verificar os 28.351 asserts.</text>
+            <text x="32" y="116" font-size="11.5" font-weight="700" fill="#0369a1">Qualquer estudante ou pesquisador pode testar e verificar os 28.369 asserts.</text>
 
             <!-- Pilar 2 -->
             <rect x="16" y="142" width="528" height="114" rx="10" fill="#f4fbe8" stroke="#84cc16" stroke-width="1.5"/>
@@ -1696,11 +1696,11 @@
         <div class="card">
           <h3>Estrutura Publicada em <span class="mono">DougPomp/automato-primo</span></h3>
           <div class="formula-box" style="margin-top: 6px; font-size: 11.8px; line-height: 1.55;">
-            <div><span class="hl">dist/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Web App + Wasm SIMD (GitHub Pages)</div>
-            <div><span class="hl">checks/</span> &nbsp;&nbsp;&nbsp;→ 28.351 asserções (<span class="cyn">math · fast · shor</span>)</div>
-            <div><span class="hl">rust-siqs/</span> → SIQS v6 + <span class="cyn">--automato PTX</span></div>
+            <div><span class="hl">dist/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Web App + Wasm SIMD + RSA multi-byte salt</div>
+            <div><span class="hl">checks/</span> &nbsp;&nbsp;&nbsp;→ 28.369 asserções (<span class="cyn">math · fast · shor</span>)</div>
+            <div><span class="hl">rust-siqs/</span> → SIQS v6 + <span class="cyn">--automato PTX + MontWide R_D</span></div>
             <div><span class="hl">artefatos/</span> → Teoria Φᵣ, relatórios &amp; capturas</div>
-            <div><span class="amb">Release v6.1.0</span> → Binário <span class="mono">.exe</span> + 2 PDFs + fonte <span class="mono">.zip</span></div>
+            <div><span class="amb">Release v6.2.0</span> → Binário <span class="mono">.exe</span> + 2 PDFs + fonte <span class="mono">.zip</span></div>
             <div><span class="amb">LICENSE / PATENTS.md / NOTICE</span> → Proteção legal</div>
           </div>
         </div>
@@ -1745,8 +1745,8 @@
           <h3 style="color: #b8f26a;">Principais Contribuições do Projeto</h3>
           <ul class="clean" style="margin-top: 6px;">
             <li><strong>Clareza visual:</strong> Mapa de Células e <strong>Visualizador de Anéis &amp; Órbitas</strong> transformam congruências em evidência geométrica imediata.</li>
-            <li><strong>Rigor algébrico (<span class="mono">v6.1.0</span>):</strong> Escada <span class="mono">r=8 × R_D</span> (0 escapes, 70% MDC), Ciclotômico <span class="mono">Φᵣ</span> (<span class="mono">M₆₁</span> em 1,99s GPU), Pares Recíprocos e Kronecker (<strong>60,3×</strong>).</li>
-            <li><strong>Desempenho extremo (<span class="mono">SIQS v6</span>):</strong> <strong>4,717 s</strong> em 256b (440k pol./s), <strong>160,1 s</strong> em 300b, <strong>RSA-100</strong> resolvido e teto elevado a <strong>365+ bits</strong>.</li>
+            <li><strong>Rigor algébrico (<span class="mono">v6.2.0</span>):</strong> Escada <span class="mono">r=8 × R_D</span> (<span class="mono">0</span> escapes, <span class="mono">70%</span> MDC + <span class="mono">p+1</span> RSA 256–1024b em <span class="mono">6–53 ms</span>), Ciclotômico <span class="mono">Φᵣ</span> (<span class="mono">M₆₁</span> GPU) e Kronecker (<span class="mono">60,3×</span>).</li>
+            <li><strong>Desempenho extremo (<span class="mono">SIQS v6</span>):</strong> <strong>4,0–4,7 s</strong> em 256b forte (460k pol./s), <strong>160,1 s</strong> em 300b, <strong>RSA-100</strong> resolvido e teto elevado a <strong>365+ bits</strong>.</li>
           </ul>
         </div>
 
@@ -1756,7 +1756,7 @@
             <div class="mono" style="font-size: 15px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://dougpomp.github.io/automato-primo/</div>
           </div>
           <div style="background: rgba(125,211,252,0.08); border: 1px solid rgba(125,211,252,0.3); border-radius: 10px; padding: 12px 16px;">
-            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v6.1.0</div>
+            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v6.2.0</div>
             <div class="mono" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://github.com/DougPomp/automato-primo</div>
           </div>
         </div>
