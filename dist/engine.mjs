@@ -10,8 +10,11 @@ const TARGET8 = [
   [-1n, 0n], [1n, -1n], [-1n, 1n], [1n, 0n],
 ];
 
-function requireInteger(n) {
-  if (typeof n !== "bigint") throw new TypeError("Informe N como um inteiro BigInt.");
+function coerceInteger(n) {
+  if (typeof n === "bigint") return n;
+  if (typeof n === "number" && Number.isSafeInteger(n)) return BigInt(n);
+  if (typeof n === "string" && /^[+-]?\d+$/.test(n.trim())) return BigInt(n.trim());
+  throw new TypeError("Informe N como BigInt, inteiro seguro ou string decimal inteira.");
 }
 
 function mod(x, n) {
@@ -58,8 +61,8 @@ function jacobiSymbol(aSigned, nOdd) {
   return n === 1n ? result : 0;
 }
 
-export function observeR8(n) {
-  requireInteger(n);
+export function observeR8(nInput) {
+  const n = coerceInteger(nInput);
   if (n < 3n || n % 2n === 0n) {
     return {
       status: "outside",
@@ -116,8 +119,8 @@ export function observeR8(n) {
  * verificando a simetria conjugada de Frobenius X^N ≡ 1 - X (mod R_D, N) e extraindo
  * fatores não triviais diretamente do defeito via MDC.
  */
-export function observeOrbits(n) {
-  requireInteger(n);
+export function observeOrbits(nInput) {
+  const n = coerceInteger(nInput);
   const r8 = observeR8(n);
   if (r8.status === "outside") return { ...r8, r8, rd: null };
   if (r8.status === "composite") return { ...r8, r8, rd: null };
@@ -625,10 +628,17 @@ function reciprocalPlan(n, r, ell, progress) {
  * Prepara especificação determinística completa de prova polinomial para execução direta
  * ou distribuída entre múltiplos Web Workers (preparePolynomialJob + runPolynomialShard).
  */
-export function preparePolynomialJob(n, method, progress = () => {}) {
-  requireInteger(n);
+export function preparePolynomialJob(nInput, method, progress = () => {}) {
+  const n = coerceInteger(nInput);
+  if (method === "rapido" || method === "grh") {
+    throw new Error(
+      `O método '${method}' não é uma prova polinomial em engine.mjs: use fastDecide(n) ou grhDecide(n) de './fast.mjs'. Métodos válidos aqui: 'ciclotomico', 'reciprocos', 'aks', 'sinais'.`
+    );
+  }
   if (!["ciclotomico", "reciprocos", "aks", "sinais"].includes(method)) {
-    throw new Error("Método desconhecido.");
+    throw new Error(
+      `Método '${method}' desconhecido. Use 'ciclotomico', 'reciprocos', 'aks' ou 'sinais' (ou fastDecide/grhDecide em './fast.mjs').`
+    );
   }
   if (n < 2n) {
     return {

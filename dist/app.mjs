@@ -364,7 +364,7 @@ function handleWorkerMessage(worker, { data }) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=16', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=17', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -391,14 +391,47 @@ function syncPresets(currentN = null) {
   }
 }
 
+function currentInputBits() {
+  try {
+    const val = BigInt(parseInteger(input.value.replace(/^\s*−/, '-')));
+    return val > 0n ? val.toString(2).length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 function updateHint() {
-  $('method-hint').textContent = methodSelect.value === 'rapido'
-    ? 'Escada de órbitas (r = 8 e R_D) + resultado exato até 64 bits. Acima disso, 32 rodadas aleatórias ou Lucas–Lehmer.'
-    : methodSelect.value === 'grh'
-      ? 'Prova determinística polinomial sem sorteio (teorema de Miller–Bach até 2·ln²N sob a Hipótese de Riemann Generalizada).'
-      : methodSelect.value === 'ciclotomico'
-        ? 'Anel ciclotômico irredutível Φᵣ(X) + cota de Lenstra + Pares Recíprocos em múltiplos núcleos do navegador.'
-        : 'Prova exata incondicional distribuída em paralelo pelos núcleos do navegador.';
+  const m = methodSelect.value;
+  if (m === 'rapido') {
+    $('method-hint').textContent = 'Escada de órbitas (r = 8 e R_D) + resultado exato até 64 bits. Acima disso, 32 rodadas aleatórias ou Lucas–Lehmer.';
+    return;
+  }
+  if (m === 'grh') {
+    $('method-hint').textContent = 'Prova determinística polinomial sem sorteio (teorema de Miller–Bach até 2·ln²N sob a Hipótese de Riemann Generalizada).';
+    return;
+  }
+  const bits = currentInputBits();
+  if (m === 'ciclotomico') {
+    const est = bits > 48
+      ? ` ⚠ Alto custo (${bits} bits): prova incondicional em JS pode levar minutos ou horas; prefira "Teste rápido" (exato ≤ 64b), "Miller–Bach · GRH" ou --automato na GPU.`
+      : bits >= 35
+        ? ` Aviso (${bits} bits): prova incondicional pode levar dezenas de segundos; use "Teste rápido" ou "Miller–Bach · GRH" para resposta imediata.`
+        : bits >= 25
+          ? ` Estimativa (${bits} bits): ~0,5–3 s em paralelo no navegador.`
+          : bits > 0
+            ? ` Estimativa (${bits} bits): instantâneo (< 0,2 s).`
+            : '';
+    $('method-hint').textContent = 'Anel ciclotômico irredutível Φᵣ(X) + cota de Lenstra + Pares Recíprocos em múltiplos núcleos do navegador.' + est;
+    return;
+  }
+  const est = bits > 28
+    ? ` ⚠ Alto custo (${bits} bits): o anel Xʳ − 1 cresce rápido e pode levar minutos ou horas; prefira "Ciclotômico Φᵣ", "Teste rápido" ou "Miller–Bach · GRH".`
+    : bits >= 19
+      ? ` Aviso (${bits} bits): o anel Xʳ − 1 pode levar vários segundos a minutos; "Ciclotômico Φᵣ" é até 24× mais compacto.`
+      : bits > 0
+        ? ` Estimativa (${bits} bits): rápido (< 1 s).`
+        : '';
+  $('method-hint').textContent = 'Prova exata incondicional distribuída em paralelo pelos núcleos do navegador.' + est;
 }
 
 function clearError() {
@@ -602,6 +635,7 @@ input.addEventListener('input', () => {
   } catch {
     syncPresets(null);
   }
+  updateHint();
 });
 methodSelect.addEventListener('change', updateHint);
 $('switch-fast').addEventListener('click', () => {
@@ -613,6 +647,7 @@ $('switch-fast').addEventListener('click', () => {
 });
 presetButtons.forEach(button => button.addEventListener('click', () => {
   input.value = formatN(button.dataset.example);
+  updateHint();
   startPrimality();
 }));
 $('clear-history').addEventListener('click', () => {
@@ -688,7 +723,9 @@ function refreshRsaLock(resetAttackView = true) {
     $('rsa-cipher-out').textContent = enc.cipherBlocks.length > 0
       ? `[${preview}${enc.cipherBlocks.length > 12 ? ', …' : ''}]`
       : '—';
-    $('rsa-cipher-meta').textContent = `${enc.cipherBlocks.length} ${enc.cipherBlocks.length === 1 ? 'bloco' : 'blocos'}`;
+    $('rsa-cipher-meta').textContent = enc.mode === 'packed'
+      ? `${enc.cipherBlocks.length} ${enc.cipherBlocks.length === 1 ? 'bloco' : 'blocos'} · até ${enc.blockBytes} B/bloco + salt ${enc.saltBytes}B`
+      : `${enc.cipherBlocks.length} ${enc.cipherBlocks.length === 1 ? 'bloco' : 'blocos'} · didático (1 B/bloco, sem padding)`;
     renderSecretState();
     $('shor-n').value = formatN(key.n);
     if (resetAttackView) resetShorPendingState(key.n);

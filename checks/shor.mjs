@@ -205,4 +205,47 @@ tests += 4;
   }
 }
 
+// 10. Empacotamento RSA multi-byte com salt aleatório (anti-ECB 1:1) e ergonomia de API
+{
+  const repeated = 'AAAA BBBB AAAA'; // 14 bytes idênticos repetidos
+  for (const [tier, maxExpectedBlocks] of [
+    ['32', 14],
+    ['64', 7],
+    ['128', 2],
+    ['256', 1],
+  ]) {
+    const key = tier === '32'
+      ? buildRsaKey(65521n, 65519n)
+      : generateRsaPair(tier);
+    const enc1 = encryptTextRsa(repeated, key); // atalho com objeto key
+    const enc2 = encryptTextRsa(repeated, key.n, key.e);
+    assert.equal(enc1.mode, 'packed');
+    assert.ok(enc1.cipherBlocks.length <= maxExpectedBlocks, `${tier}b: blocos=${enc1.cipherBlocks.length}`);
+    // Sem vazamento 1:1 nem entre repetições na mesma mensagem nem entre execuções
+    assert.notDeepEqual(enc1.cipherBlocks, enc2.cipherBlocks, `${tier}b deve aleatorizar blocos via salt`);
+    if (enc1.cipherBlocks.length > 2) {
+      const uniqueBlocks = new Set(enc1.cipherBlocks);
+      assert.ok(uniqueBlocks.size >= enc1.cipherBlocks.length - 1, `${tier}b sem codebook ECB (${uniqueBlocks.size}/${enc1.cipherBlocks.length})`);
+    }
+    const dec = decryptBlocksRsa(enc1.cipherBlocks, key, enc1.width);
+    assert.equal(dec.text, repeated);
+    // big non-enumerable mantido sem quebrar JSON.stringify
+    assert.equal((key.big.e * key.big.d) % key.big.phi, 1n);
+    assert.equal(JSON.parse(JSON.stringify(key)).big, undefined);
+    tests++;
+  }
+
+  // Validações explícitas de erro (nunca silêncio em width/ordem invertida)
+  const smallKey = buildRsaKey(5n, 7n); // width = 2
+  const smallEnc = encryptTextRsa('OK', smallKey);
+  assert.throws(() => decryptBlocksRsa(smallEnc.cipherBlocks, smallKey.n, smallKey.d, 1), /width/i);
+  assert.throws(() => decryptBlocksRsa(smallEnc.cipherBlocks, smallKey.n, smallKey.d, 99), /width/i);
+
+  const k128 = generateRsaPair('128');
+  assert.throws(() => encryptTextRsa('OI', k128.e, k128.n), /invertida|Inválido/i);
+  const enc128 = encryptTextRsa('AAAA BBBB AAAA', k128);
+  assert.throws(() => decryptBlocksRsa(enc128.cipherBlocks, k128.n, k128.d, 1), /Falha|width/i);
+  tests += 4;
+}
+
 console.log(`OK — ${tests} verificações completas de RSA, QFT quântica, Órbitas R_D e Algoritmo de Shor.`);

@@ -56,8 +56,15 @@ function lucasLehmer(n, progress) {
     details: `N = 2^${p} − 1. O resíduo final de Lucas–Lehmer é ${prime ? 'zero e prova a primalidade' : 'diferente de zero e prova que N é composto'}.` };
 }
 
-export function fastDecide(n, progress = () => {}) {
-  if (typeof n !== 'bigint') throw new TypeError('Informe um inteiro BigInt.');
+function coerceInteger(n) {
+  if (typeof n === 'bigint') return n;
+  if (typeof n === 'number' && Number.isSafeInteger(n)) return BigInt(n);
+  if (typeof n === 'string' && /^[+-]?\d+$/.test(n.trim())) return BigInt(n.trim());
+  throw new TypeError('Informe N como BigInt, inteiro seguro ou string decimal inteira.');
+}
+
+export function fastDecide(nInput, progress = () => {}) {
+  const n = coerceInteger(nInput);
   if (n < 2n) return { status: 'outside', reason: 'menor_que_dois', bases: 0,
     details: 'A primalidade está definida para inteiros a partir de 2.' };
   for (const p of BASES_64) {
@@ -117,8 +124,8 @@ function sievePrimesUpTo(limit) {
  * Pelo teorema de Miller (1976) e limite explícito de Bach (1990), sob GRH para funções L de
  * Dirichlet, o menor testemunho forte fora do subgrupo de Monier–Rabin é primo e <= 2(ln N)².
  */
-export function grhDecide(n, progress = () => {}) {
-  if (typeof n !== 'bigint') throw new TypeError('Informe um inteiro BigInt.');
+export function grhDecide(nInput, progress = () => {}) {
+  const n = coerceInteger(nInput);
   if (n < 2n) return { status: 'outside', reason: 'menor_que_dois', bases: 0,
     details: 'A primalidade está definida para inteiros a partir de 2.' };
   for (const p of BASES_64) {

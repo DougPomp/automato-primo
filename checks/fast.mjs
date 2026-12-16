@@ -71,6 +71,8 @@ for (const event of updates) {
   assert.doesNotThrow(() => JSON.stringify(grhPrime));
   const grhComp = grhDecide(two64 + 15n);
   assert.equal(grhComp.status, 'composite');
-  checks += 2;
+  assert.equal(fastDecide('1022117').status, 'composite');
+  assert.equal(grhDecide('1009').status, 'prime');
+  checks += 4;
 }
 console.log(`OK — ${checks} verificações do modo rápido e Miller–Bach (GRH).`);

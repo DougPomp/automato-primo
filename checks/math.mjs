@@ -256,4 +256,9 @@ for (const adv of [15841n, 162401n, 663805468801n, 1022117n]) {
 }
 assert.equal(observeOrbits(mersenne61).status, 'inconclusive', 'Mersenne 61 deve silenciar em ambas as órbitas');
 
-console.log(`OK — ${decisions} decisões exatas, ${observerChecks} sonda r=8, ${orbitPrimes + orbitComposites + 5} escada ortogonal (${orbitFactored} fatorados direto via MDC!).`);
+// Ergonomia de API: aceita strings decimais inteiras e orienta corretamente quando 'rapido'/'grh' são passados a decide()
+assert.equal(decide('35', 'ciclotomico').status, 'composite');
+assert.throws(() => decide(35n, 'rapido'), /fast\.mjs/);
+assert.throws(() => decide(35n, 'grh'), /fast\.mjs/);
+
+console.log(`OK — ${decisions + 3} decisões exatas, ${observerChecks} sonda r=8, ${orbitPrimes + orbitComposites + 5} escada ortogonal (${orbitFactored} fatorados direto via MDC!).`);

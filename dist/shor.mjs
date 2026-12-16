@@ -228,7 +228,7 @@ export function buildRsaKey(pInput, qInput) {
   const e = chosenE ?? fallbackE;
   if (!e) throw new Error('Não foi possível selecionar um expoente público válido.');
   const d = modInverse(e, phi);
-  return {
+  const key = {
     p: String(p < q ? p : q),
     q: String(p < q ? q : p),
     n: String(n),
@@ -238,6 +238,11 @@ export function buildRsaKey(pInput, qInput) {
     bits: n.toString(2).length,
     quantumReady: n <= QUANTUM_MAX_N,
   };
+  Object.defineProperty(key, 'big', {
+    value: Object.freeze({ p: p < q ? p : q, q: p < q ? q : p, n, phi, e, d }),
+    enumerable: false,
+  });
+  return key;
 }
 
 function digitsPerByte(n) {
@@ -246,47 +251,203 @@ function digitsPerByte(n) {
   return 3;
 }
 
-export function encryptTextRsa(text, nInput, eInput) {
-  const n = BigInt(nInput);
-  const e = BigInt(eInput);
-  if (n < 15n) throw new Error('O módulo RSA deve ser pelo menos 15 para codificar mensagens.');
-  const bytes = new TextEncoder().encode(text);
-  const width = digitsPerByte(n);
-  const plainBlocks = [];
-  for (const byte of bytes) {
-    let rem = BigInt(byte);
-    const chunk = new Array(width);
-    for (let k = width - 1; k >= 0; k--) {
-      chunk[k] = rem % n;
-      rem /= n;
+function randomNonZeroSaltBytes(count) {
+  const buf = new Uint8Array(count);
+  while (true) {
+    crypto.getRandomValues(buf);
+    let ok = true;
+    for (let i = 0; i < count; i++) {
+      if (buf[i] === 0) buf[i] = 1 + (buf[(i + 1) % count] || i) % 254;
+      if (buf[i] === 0) ok = false;
     }
-    plainBlocks.push(...chunk);
+    if (ok) return buf;
   }
+}
+
+export function rsaBlockSpec(nInput) {
+  const n = BigInt(nInput);
+  if (n < 15n) throw new RangeError('O módulo RSA deve ser pelo menos 15 para codificar mensagens.');
+  const bits = n.toString(2).length;
+  if (bits < 17) {
+    return { mode: 'digits', width: digitsPerByte(n), maxBytes: 1, saltBytes: 0, dataCap: 1, hasLen: false };
+  }
+  const maxBytes = Math.floor((bits - 1) / 8);
+  if (maxBytes === 2) {
+    return { mode: 'packed', maxBytes: 2, saltBytes: 1, dataCap: 1, hasLen: false };
+  }
+  const saltBytes = Math.min(4, maxBytes - 2);
+  const dataCap = maxBytes - saltBytes - 1;
+  return { mode: 'packed', maxBytes, saltBytes, dataCap, hasLen: true };
+}
+
+function resolveKeyArg(nOrKey, secondArg, field) {
+  if (nOrKey && typeof nOrKey === 'object' && !Array.isArray(nOrKey) && 'n' in nOrKey) {
+    return { n: BigInt(nOrKey.n), exp: BigInt(nOrKey[field]), byObject: true };
+  }
+  return { n: BigInt(nOrKey), exp: BigInt(secondArg), byObject: false };
+}
+
+export function encryptTextRsa(text, nOrKey, eInput) {
+  const { n, exp: e } = resolveKeyArg(nOrKey, eInput, 'e');
+  if (n < 15n) throw new RangeError('O módulo RSA deve ser pelo menos 15 para codificar mensagens.');
+  if (e < 2n || e >= n) {
+    throw new RangeError('Expoente público inválido ou ordem invertida: use encryptTextRsa(text, n, e) com 1 < e < n, ou encryptTextRsa(text, key).');
+  }
+  const spec = rsaBlockSpec(n);
+  const width = spec.mode === 'digits' ? spec.width : { ...spec };
+  const bytes = new TextEncoder().encode(String(text));
+  if (bytes.length === 0) {
+    return {
+      width,
+      mode: spec.mode,
+      blockBytes: spec.dataCap,
+      saltBytes: spec.saltBytes,
+      byteLength: 0,
+      plainBlocks: [],
+      cipherBlocks: [],
+    };
+  }
+
+  const plainBlocks = [];
+  if (spec.mode === 'digits') {
+    for (const byte of bytes) {
+      let rem = BigInt(byte);
+      const chunk = new Array(spec.width);
+      for (let k = spec.width - 1; k >= 0; k--) {
+        chunk[k] = rem % n;
+        rem /= n;
+      }
+      plainBlocks.push(...chunk);
+    }
+  } else {
+    for (let offset = 0; offset < bytes.length; offset += spec.dataCap) {
+      const slice = bytes.subarray(offset, offset + spec.dataCap);
+      const salt = randomNonZeroSaltBytes(spec.saltBytes);
+      let m = 0n;
+      for (let i = 0; i < spec.saltBytes; i++) {
+        m = (m << 8n) | BigInt(salt[i]);
+      }
+      if (spec.hasLen) {
+        m = (m << 8n) | BigInt(slice.length);
+      }
+      for (let i = 0; i < spec.dataCap; i++) {
+        m = (m << 8n) | BigInt(i < slice.length ? slice[i] : 0);
+      }
+      plainBlocks.push(m);
+    }
+  }
+
   const cipherBlocks = plainBlocks.map(m => String(modPow(m, e, n)));
   return {
     width,
+    mode: spec.mode,
+    blockBytes: spec.dataCap,
+    saltBytes: spec.saltBytes,
     byteLength: bytes.length,
     plainBlocks: plainBlocks.map(String),
     cipherBlocks,
   };
 }
 
-export function decryptBlocksRsa(cipherBlocks, nInput, dInput, width) {
-  const n = BigInt(nInput);
-  const d = BigInt(dInput);
-  const w = width ?? digitsPerByte(n);
-  const plainBlocks = cipherBlocks.map(c => modPow(BigInt(c), d, n));
-  if (plainBlocks.length % w !== 0) throw new Error('Quantidade inválida de blocos cifrados.');
-  const bytes = new Uint8Array(plainBlocks.length / w);
-  for (let i = 0; i < bytes.length; i++) {
-    let acc = 0n;
-    for (let k = 0; k < w; k++) {
-      acc = acc * n + plainBlocks[i * w + k];
-    }
-    if (acc < 0n || acc > 255n) return { ok: false, text: '', plainBlocks: plainBlocks.map(String) };
-    bytes[i] = Number(acc);
+export function decryptBlocksRsa(cipherBlocks, nOrKey, dOrWidth, maybeWidth) {
+  if (!Array.isArray(cipherBlocks)) {
+    throw new TypeError('cipherBlocks deve ser um array de blocos cifrados.');
   }
-  const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+  const byObj = nOrKey && typeof nOrKey === 'object' && !Array.isArray(nOrKey) && 'n' in nOrKey;
+  const n = BigInt(byObj ? nOrKey.n : nOrKey);
+  const d = BigInt(byObj ? nOrKey.d : dOrWidth);
+  const rawWidth = byObj ? dOrWidth : maybeWidth;
+
+  if (n < 15n) throw new RangeError('O módulo RSA deve ser pelo menos 15.');
+  if (d < 1n || d >= n) {
+    throw new RangeError('Expoente privado d inválido ou ordem invertida: use decryptBlocksRsa(blocks, n, d, width) ou decryptBlocksRsa(blocks, key, width).');
+  }
+
+  const expected = rsaBlockSpec(n);
+  let spec;
+  if (rawWidth === undefined || rawWidth === null) {
+    spec = expected;
+  } else if (typeof rawWidth === 'number') {
+    if (!Number.isInteger(rawWidth) || rawWidth < 1 || rawWidth > 3) {
+      throw new RangeError(`width inválido (${rawWidth}): esperado inteiro entre 1 e 3 ou objeto { mode: 'packed', ... }.`);
+    }
+    if (expected.mode === 'digits' && rawWidth !== expected.width) {
+      throw new Error(`width incompatível (${rawWidth}): para N = ${n}, o módulo usa width = ${expected.width}.`);
+    }
+    spec = { mode: 'digits', width: rawWidth };
+  } else if (typeof rawWidth === 'object' && rawWidth.mode === 'packed') {
+    const { maxBytes, saltBytes, dataCap, hasLen } = rawWidth;
+    const okNums = [maxBytes, saltBytes, dataCap].every(v => Number.isInteger(v) && v >= 1);
+    if (!okNums || maxBytes !== saltBytes + dataCap + (hasLen ? 1 : 0) || (1n << BigInt(8 * maxBytes)) > n) {
+      throw new Error('Objeto width de empacotamento inválido ou incompatível com N.');
+    }
+    spec = rawWidth;
+  } else {
+    throw new TypeError('width inválido: informe undefined, 1..3 ou o objeto width retornado por encryptTextRsa.');
+  }
+
+  if (cipherBlocks.length === 0) {
+    return { ok: true, text: '', plainBlocks: [] };
+  }
+
+  const plainBlocks = cipherBlocks.map(c => modPow(BigInt(c), d, n));
+
+  if (spec.mode === 'digits') {
+    const w = spec.width;
+    if (plainBlocks.length % w !== 0) {
+      throw new Error(`Quantidade de blocos (${plainBlocks.length}) incompatível com width = ${w}.`);
+    }
+    const bytes = new Uint8Array(plainBlocks.length / w);
+    for (let i = 0; i < bytes.length; i++) {
+      let acc = 0n;
+      for (let k = 0; k < w; k++) {
+        acc = acc * n + plainBlocks[i * w + k];
+      }
+      if (acc < 0n || acc > 255n) {
+        throw new Error(`Falha na decifragem: bloco ${i} resultou em valor ${acc} > 255 (width errado ou chave d incompatível).`);
+      }
+      bytes[i] = Number(acc);
+    }
+    const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    return { ok: true, text, plainBlocks: plainBlocks.map(String) };
+  }
+
+  const limit = 1n << BigInt(8 * spec.maxBytes);
+  const outBytes = [];
+  for (let idx = 0; idx < plainBlocks.length; idx++) {
+    const m = plainBlocks[idx];
+    if (m <= 0n || m >= limit) {
+      throw new Error(`Falha ao desempacotar bloco ${idx}: valor fora dos limites de ${spec.maxBytes} bytes (width ou chave d incorretos).`);
+    }
+    const buf = new Uint8Array(spec.maxBytes);
+    let tmp = m;
+    for (let k = spec.maxBytes - 1; k >= 0; k--) {
+      buf[k] = Number(tmp & 0xffn);
+      tmp >>= 8n;
+    }
+    for (let i = 0; i < spec.saltBytes; i++) {
+      if (buf[i] === 0) {
+        throw new Error(`Falha ao validar salt do bloco ${idx}: width ou chave privada d incorretos.`);
+      }
+    }
+    if (!spec.hasLen) {
+      outBytes.push(buf[spec.saltBytes]);
+    } else {
+      const chunkLen = buf[spec.saltBytes];
+      if (chunkLen < 1 || chunkLen > spec.dataCap) {
+        throw new Error(`Comprimento de bloco inválido (${chunkLen}) ao decifrar com width packed.`);
+      }
+      for (let i = chunkLen; i < spec.dataCap; i++) {
+        if (buf[spec.saltBytes + 1 + i] !== 0) {
+          throw new Error('Padding de bloco inválido ao decifrar com width packed.');
+        }
+      }
+      for (let i = 0; i < chunkLen; i++) {
+        outBytes.push(buf[spec.saltBytes + 1 + i]);
+      }
+    }
+  }
+  const text = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(outBytes));
   return { ok: true, text, plainBlocks: plainBlocks.map(String) };
 }
 
