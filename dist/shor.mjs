@@ -1,5 +1,5 @@
 import { fastDecide } from './fast.mjs';
-import { observeR8 } from './engine.mjs';
+import { observeOrbits } from './engine.mjs';
 import { createWasmSieveKernel } from './wasm_sieve.mjs';
 
 const QUANTUM_MAX_N = 1023n; // Q = 2^20 = 1.048.576 amplitudes (20 qubits de fase)
@@ -116,6 +116,39 @@ export function generateRandomPrime(bits) {
   }
 }
 
+export function generateSmoothPp1Prime(bits, b1Gen = 5000) {
+  const primes = getSiqsPrimesUpTo(b1Gen).filter(p => p <= b1Gen);
+  const midPrimes = primes.filter(p => p >= 5);
+  const tinyPrimes = primes.filter(p => p >= 3 && p <= 61);
+  const tailPrimes = primes.filter(p => p >= Math.max(251, Math.floor(b1Gen / 3)));
+  const tBits = Math.max(8, Math.floor(Math.log2(b1Gen)));
+  while (true) {
+    let m = 2n;
+    const used = new Set();
+    let stall = 0;
+    while (m.toString(2).length < bits - tBits - 2 && stall < 64) {
+      const pool = (bits - tBits - m.toString(2).length) <= 7 ? tinyPrimes : midPrimes;
+      const p = pool[Math.floor(randomUniformFloat() * pool.length)];
+      if (used.has(p)) { stall++; continue; }
+      const next = m * BigInt(p);
+      if (next.toString(2).length > bits - tBits + 1) { stall++; continue; }
+      used.add(p);
+      m = next;
+      stall = 0;
+    }
+    const start = Math.floor(randomUniformFloat() * tailPrimes.length);
+    const tries = Math.min(tailPrimes.length, 400);
+    for (let s = 0; s < tries; s++) {
+      const tp = tailPrimes[(start + s) % tailPrimes.length];
+      if (used.has(tp)) continue;
+      const prod = m * BigInt(tp);
+      if (prod.toString(2).length !== bits) continue;
+      const cand = prod - 1n;
+      if (cand.toString(2).length === bits && isPrimeOrProbable(cand)) return cand;
+    }
+  }
+}
+
 export function generateRsaPair(tier = 'quantum') {
   if (tier === 'quantum') {
     while (true) {
@@ -124,6 +157,16 @@ export function generateRsaPair(tier = 'quantum') {
       if (p === q) continue;
       const n = p * q;
       if (n >= 15n && n <= 900n) return buildRsaKey(p, q);
+    }
+  }
+  if (tier === 'weak_pp1_256' || tier === 'weak_pp1_512' || tier === 'weak_pp1_1024') {
+    const totalBits = tier === 'weak_pp1_1024' ? 1024 : tier === 'weak_pp1_512' ? 512 : 256;
+    const b1Gen = totalBits >= 900 ? 9000 : totalBits >= 480 ? 5000 : 2500;
+    const half = Math.floor(totalBits / 2);
+    while (true) {
+      const p = generateSmoothPp1Prime(half, b1Gen);
+      const q = generateRandomPrime(totalBits - half);
+      if (p !== q) return buildRsaKey(p, q);
     }
   }
   const primeBits = tier === '512' ? 256
@@ -638,14 +681,418 @@ function splitCofactorBounded(m) {
   return null;
 }
 
+function lucasVChain(pVal, exp, n) {
+  if (exp === 0n) return 2n % n;
+  if (exp === 1n) return mod(pVal, n);
+  const p = mod(pVal, n);
+  let u = 2n % n;
+  let v = p;
+  const bits = exp.toString(2);
+  for (let i = 0; i < bits.length; i++) {
+    if (bits[i] === '1') {
+      u = mod(u * v - p, n);
+      v = mod(v * v - 2n, n);
+    } else {
+      v = mod(u * v - p, n);
+      u = mod(u * u - 2n, n);
+    }
+  }
+  return u;
+}
+
+const WHEEL_210_OFFSETS = [1, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103];
+const WHEEL_210_IDX = (() => {
+  const map = new Int16Array(210).fill(-1);
+  WHEEL_210_OFFSETS.forEach((j, idx) => {
+    map[j] = idx;
+    map[210 - j] = idx;
+  });
+  return map;
+})();
+
+function williamsPp1Seed(n, seedP, b1, b2) {
+  const primes = getSiqsPrimesUpTo(Math.max(b1, b2));
+  let b1End = primes.length;
+  for (let i = 0; i < primes.length; i++) {
+    if (primes[i] > b1) { b1End = i; break; }
+  }
+  let cur = BigInt(seedP) % n;
+  let acc = 1n;
+  let checkpoint = cur;
+  const trail = [];
+
+  for (let i = 0; i < b1End; i++) {
+    const p = primes[i];
+    let pk = p;
+    while (pk * p <= b1) pk *= p;
+    cur = lucasVChain(cur, BigInt(pk), n);
+    const diff = cur >= 2n ? cur - 2n : cur + n - 2n;
+    if (diff !== 0n) acc = (acc * diff) % n;
+    if ((i & 63) === 63 || i === b1End - 1) {
+      trail.push({ step: String(p), ratio: (i + 1) / b1End });
+      const g = gcd(acc, n);
+      if (g > 1n && g < n) {
+        return {
+          factor: g,
+          reason: 'orbita_rd_williams',
+          seed: seedP,
+          stage: 1,
+          hitPrime: p,
+          b1,
+          b2,
+          label: `Órbita R_D · Williams p+1 (semente P=${seedP}, Estágio 1)`,
+          trail,
+        };
+      }
+      if (g === n) {
+        const start = i & ~63;
+        let back = checkpoint;
+        for (let k = start; k <= i; k++) {
+          let bpk = primes[k];
+          while (bpk * primes[k] <= b1) bpk *= primes[k];
+          back = lucasVChain(back, BigInt(bpk), n);
+          const bd = back >= 2n ? back - 2n : back + n - 2n;
+          const bg = gcd(bd, n);
+          if (bg > 1n && bg < n) {
+            return {
+              factor: bg,
+              reason: 'orbita_rd_williams',
+              seed: seedP,
+              stage: 1,
+              hitPrime: primes[k],
+              b1,
+              b2,
+              label: `Órbita R_D · Williams p+1 (semente P=${seedP}, Estágio 1)`,
+              trail,
+            };
+          }
+        }
+        return null;
+      }
+      acc = 1n;
+      checkpoint = cur;
+    }
+  }
+
+  if (b2 <= b1) return null;
+
+  const D = 210n;
+  const vj = WHEEL_210_OFFSETS.map(j => lucasVChain(cur, BigInt(j), n));
+  const vd = lucasVChain(cur, D, n);
+  const mStart = BigInt(Math.floor((Math.max(b1, 210) + 105) / 210));
+  let vPrev = lucasVChain(cur, (mStart > 0n ? mStart - 1n : 0n) * D, n);
+  let vCurr = lucasVChain(cur, mStart * D, n);
+  let mCurr = mStart;
+  acc = 1n;
+  let batchCnt = 0;
+
+  for (let i = b1End; i < primes.length; i++) {
+    const q = primes[i];
+    if (q > b2) break;
+    const targetM = BigInt(Math.floor((q + 105) / 210));
+    while (mCurr < targetM) {
+      const vNext = mod(vd * vCurr - vPrev, n);
+      vPrev = vCurr;
+      vCurr = vNext;
+      mCurr += 1n;
+    }
+    const idxJ = WHEEL_210_IDX[q % 210];
+    if (idxJ >= 0) {
+      const target = vj[idxJ];
+      const diff = vCurr >= target ? vCurr - target : vCurr + n - target;
+      if (diff !== 0n) {
+        acc = (acc * diff) % n;
+        batchCnt++;
+      }
+      if (batchCnt >= 64) {
+        const g = gcd(acc, n);
+        if (g > 1n && g < n) {
+          trail.push({ step: String(q), ratio: 1 });
+          return {
+            factor: g,
+            reason: 'orbita_rd_williams_s2',
+            seed: seedP,
+            stage: 2,
+            hitPrime: q,
+            b1,
+            b2,
+            label: `Órbita R_D · Williams p+1 (semente P=${seedP}, Estágio 2 · B₂=${b2})`,
+            trail,
+          };
+        }
+        if (g === n) return null;
+        acc = 1n;
+        batchCnt = 0;
+      }
+    }
+  }
+  if (batchCnt > 0) {
+    const g = gcd(acc, n);
+    if (g > 1n && g < n) {
+      trail.push({ step: String(b2), ratio: 1 });
+      return {
+        factor: g,
+        reason: 'orbita_rd_williams_s2',
+        seed: seedP,
+        stage: 2,
+        hitPrime: b2,
+        b1,
+        b2,
+        label: `Órbita R_D · Williams p+1 (semente P=${seedP}, Estágio 2 · B₂=${b2})`,
+        trail,
+      };
+    }
+  }
+  return null;
+}
+
+function pollardPm1Stage12(n, b1 = 12000, b2 = 80000) {
+  const primes = getSiqsPrimesUpTo(Math.max(b1, b2));
+  let b1End = primes.length;
+  for (let i = 0; i < primes.length; i++) {
+    if (primes[i] > b1) { b1End = i; break; }
+  }
+  let a = 2n;
+  let acc = 1n;
+  let checkpoint = a;
+  for (let i = 0; i < b1End; i++) {
+    const p = primes[i];
+    let pk = p;
+    while (pk * p <= b1) pk *= p;
+    a = modPow(a, BigInt(pk), n);
+    if (a > 1n) acc = (acc * (a - 1n)) % n;
+    if ((i & 63) === 63 || i === b1End - 1) {
+      const g = gcd(acc, n);
+      if (g > 1n && g < n) {
+        return {
+          factor: g,
+          reason: 'pollard_pm1',
+          stage: 1,
+          hitPrime: p,
+          b1,
+          b2,
+          label: `Pollard p−1 (Estágio 1 · B₁=${b1})`,
+          trail: [{ step: String(p), ratio: (i + 1) / b1End }],
+        };
+      }
+      if (g === n) {
+        const start = i & ~63;
+        let back = checkpoint;
+        for (let k = start; k <= i; k++) {
+          let bpk = primes[k];
+          while (bpk * primes[k] <= b1) bpk *= primes[k];
+          back = modPow(back, BigInt(bpk), n);
+          const bg = gcd(back > 1n ? back - 1n : back + n - 1n, n);
+          if (bg > 1n && bg < n) {
+            return {
+              factor: bg,
+              reason: 'pollard_pm1',
+              stage: 1,
+              hitPrime: primes[k],
+              b1,
+              b2,
+              label: `Pollard p−1 (Estágio 1 · B₁=${b1})`,
+              trail: [{ step: String(primes[k]), ratio: (k + 1) / b1End }],
+            };
+          }
+        }
+        return null;
+      }
+      acc = 1n;
+      checkpoint = a;
+    }
+  }
+  if (b2 <= b1) return null;
+  const D = 210n;
+  const stepTable = new Array(210).fill(null);
+  for (let j = 1; j < 210; j++) {
+    if (j % 2 !== 0 && j % 3 !== 0 && j % 5 !== 0 && j % 7 !== 0) {
+      stepTable[j] = modPow(a, BigInt(j), n);
+    }
+  }
+  const gd = modPow(a, D, n);
+  let mCurr = BigInt(Math.floor(b1 / 210));
+  let gm = modPow(a, mCurr * D, n);
+  acc = 1n;
+  let batchCnt = 0;
+  for (let i = b1End; i < primes.length; i++) {
+    const q = primes[i];
+    if (q > b2) break;
+    const targetM = BigInt(Math.floor(q / 210));
+    while (mCurr < targetM) {
+      gm = (gm * gd) % n;
+      mCurr += 1n;
+    }
+    const aj = stepTable[q % 210];
+    if (aj !== null) {
+      const aq = (gm * aj) % n;
+      if (aq > 1n) {
+        acc = (acc * (aq - 1n)) % n;
+        batchCnt++;
+      }
+      if (batchCnt >= 64) {
+        const g = gcd(acc, n);
+        if (g > 1n && g < n) {
+          return {
+            factor: g,
+            reason: 'pollard_pm1_s2',
+            stage: 2,
+            hitPrime: q,
+            b1,
+            b2,
+            label: `Pollard p−1 (Estágio 2 · B₂=${b2})`,
+            trail: [{ step: String(q), ratio: 1 }],
+          };
+        }
+        if (g === n) return null;
+        acc = 1n;
+        batchCnt = 0;
+      }
+    }
+  }
+  if (batchCnt > 0) {
+    const g = gcd(acc, n);
+    if (g > 1n && g < n) {
+      return {
+        factor: g,
+        reason: 'pollard_pm1_s2',
+        stage: 2,
+        hitPrime: b2,
+        b1,
+        b2,
+        label: `Pollard p−1 (Estágio 2 · B₂=${b2})`,
+        trail: [{ step: String(b2), ratio: 1 }],
+      };
+    }
+  }
+  return null;
+}
+
+function fastOrbitStageZero(n) {
+  // Fermat perto de sqrt(N) (< 0,2 ms)
+  let x = isqrt(n);
+  if (x * x < n) x += 1n;
+  for (let i = 0; i < 128; i++, x += 1n) {
+    const w2 = x * x - n;
+    const w = isqrt(w2);
+    if (w * w === w2) {
+      const g = gcd(x - w, n);
+      if (g > 1n && g < n) {
+        return {
+          factor: g,
+          reason: 'fermat_pregolpe',
+          stage: 0,
+          label: 'Pré-golpe Fermat (fatores próximos)',
+          trail: [{ step: 'Fermat', ratio: 1 }],
+        };
+      }
+    }
+  }
+  // Escada Ortogonal r = 8 × R_D: MDC no Defeito da Órbita
+  const orb = observeOrbits(n);
+  if (orb.status === 'composite' && orb.factor) {
+    const f = BigInt(orb.factor);
+    if (f > 1n && f < n) {
+      return {
+        factor: f,
+        reason: orb.reason === 'residuo_r8' ? 'defeito_orbita_r8' : 'defeito_orbita_rd',
+        stage: 0,
+        orb,
+        label: orb.reason === 'residuo_r8'
+          ? 'Defeito de Órbita (r = 8 · ℤ_N[√2])'
+          : `Defeito de Órbita Ortogonal R_D (D = ${orb.rd?.d ?? '—'})`,
+        trail: [{ step: orb.reason === 'residuo_r8' ? 'r=8' : `D=${orb.rd?.d ?? '?'}`, ratio: 1 }],
+      };
+    }
+  }
+  return null;
+}
+
+export function runOrbitStrikeJob(nInput, spec) {
+  const n = BigInt(nInput);
+  const bits = n.toString(2).length;
+  const b1 = spec.b1 ?? (bits >= 400 ? 16000 : 10000);
+  const b2 = spec.b2 ?? (bits >= 400 ? 90000 : 60000);
+
+  if (spec.kind === 'stage0_and_pm1') {
+    const z = fastOrbitStageZero(n);
+    if (z) return z;
+    return pollardPm1Stage12(n, b1, b2);
+  }
+  if (spec.kind === 'williams_seed') {
+    return williamsPp1Seed(n, spec.seed, b1, b2);
+  }
+  return null;
+}
+
+export function automatoOrbitPreStrike(nInput, progress = () => {}) {
+  const n = BigInt(nInput);
+  const bits = n.toString(2).length;
+  progress({ stage: 'Escada de Órbitas (r = 8 × R_D) · checando defeito de resíduo e Fermat' });
+  const z = fastOrbitStageZero(n);
+  if (z) return z;
+
+  const b1 = bits >= 400 ? 16000 : 10000;
+  const b2 = bits >= 400 ? 90000 : 60000;
+  for (const seedP of [5, 7, 11, 13, 17, 19, 23, 29]) {
+    progress({ stage: `Órbita R_D · Williams p+1 (semente P=${seedP}, B₁=${b1})` });
+    const wHit = williamsPp1Seed(n, seedP, b1, b2);
+    if (wHit) return wHit;
+  }
+  progress({ stage: `Pollard p−1 (Estágios 1+2 · B₁=${b1}, B₂=${b2})` });
+  return pollardPm1Stage12(n, b1, b2);
+}
+
+export function formatOrbitShorResult(nInput, hit, extraSteps = [], coresUsed = 1) {
+  const n = BigInt(nInput);
+  const g = BigInt(hit.factor);
+  const co = n / g;
+  const f1 = g < co ? g : co;
+  const f2 = g < co ? co : g;
+  const bits = n.toString(2).length;
+  const steps = [
+    ...extraSteps,
+    `Ataque por Órbita (${hit.label}) extraiu o fator de ${bits} bits sem precisar abrir matriz esparsa do SIQS.`,
+    `Fatores primos recuperados e conferidos (p × q = N): ${f1} × ${f2}.`,
+  ];
+  const bars = (hit.trail?.length ? hit.trail : [{ step: hit.label, ratio: 1 }]).slice(-32);
+  return {
+    status: 'factored',
+    reason: hit.reason,
+    modeUsed: 'orbita_automato',
+    coresUsed,
+    orbitMeta: {
+      label: hit.label,
+      stage: hit.stage,
+      seed: hit.seed ?? null,
+      hitPrime: hit.hitPrime ?? null,
+      b1: hit.b1 ?? null,
+      b2: hit.b2 ?? null,
+    },
+    n: String(n),
+    factors: [String(f1), String(f2)],
+    shots: bars.length,
+    steps,
+    visual: {
+      kind: 'orbit_strike',
+      label: hit.label,
+      hitPrime: hit.hitPrime ?? null,
+      b1: hit.b1 ?? null,
+      b2: hit.b2 ?? null,
+      halfIdx: bars.length - 1,
+      bars,
+    },
+    details: `${hit.label} quebrou chave de ${bits} bits antes do SIQS: ${f1} × ${f2}.`,
+  };
+}
+
 function pollardPm1PreStrike(n) {
-  // Estágio 1 rápido de Pollard p − 1 (B1 = 12.000, MDC em lote) — captura em milissegundos
-  // chaves grandes (inclusive 512+ bits) quando p − 1 ou q − 1 é suave.
   const primes = getSiqsPrimesUpTo(12000);
   let a = 2n;
   let acc = 1n;
   for (let i = 0; i < primes.length; i++) {
     const p = primes[i];
+    if (p > 12000) break;
     let pk = p;
     while (pk * p <= 12000) pk *= p;
     a = modPow(a, BigInt(pk), n);
@@ -662,19 +1109,9 @@ function pollardPm1PreStrike(n) {
 
 export function initSiqsContext(nInput) {
   const n = BigInt(nInput);
-  // 1. Pré-golpe Fermat (< 0,2 ms) para primos próximos |p − q| pequeno
-  {
-    let x = isqrt(n);
-    if (x * x < n) x += 1n;
-    for (let i = 0; i < 128; i++, x += 1n) {
-      const w2 = x * x - n;
-      const w = isqrt(w2);
-      if (w * w === w2) {
-        const g = gcd(x - w, n);
-        if (g > 1n && g < n) return { n, earlyFactor: g, kMult: 1, fbSize: 1, sieveKB: 0 };
-      }
-    }
-  }
+  // 1. Pré-golpe Fermat + Defeito de Órbita (r = 8 × R_D) (< 0,3 ms)
+  const stage0 = fastOrbitStageZero(n);
+  if (stage0) return { n, earlyFactor: stage0.factor, kMult: 1, fbSize: 1, sieveKB: 0 };
   // 2. Pré-golpe Pollard p − 1 em chaves >= 220 bits (~8 ms)
   if (n.toString(2).length >= 220) {
     const pm1 = pollardPm1PreStrike(n);
@@ -1457,9 +1894,9 @@ export function runShor(nInput, options = {}, progress = () => {}) {
     };
   }
 
-  progress({ stage: 'Etapa clássica · verificando primalidade no Autômato' });
-  const r8 = observeR8(n);
-  const primality = r8.status === 'composite' ? r8 : fastDecide(n, progress);
+  progress({ stage: 'Etapa clássica · verificando primalidade no Autômato (r = 8 × R_D)' });
+  const orb = observeOrbits(n);
+  const primality = orb.status === 'composite' ? orb : fastDecide(n, progress);
   if (primality.status === 'prime' || primality.status === 'probable') {
     steps.push(`Triagem clássica (Autômato Primo): N foi classificado como ${primality.status === 'prime' ? 'primo' : 'provavelmente primo'}.`);
     return {
@@ -1471,6 +1908,23 @@ export function runShor(nInput, options = {}, progress = () => {}) {
     };
   }
   steps.push('Triagem clássica (Autômato Primo): confirmado que N é ímpar e composto.');
+
+  if (
+    orb.status === 'composite'
+    && orb.factor
+    && (requestedMode === 'orbita' || requestedMode === 'mpqs' || (requestedMode === 'auto' && n > BSGS_LIMIT_N))
+  ) {
+    const hit = {
+      factor: BigInt(orb.factor),
+      reason: orb.reason === 'residuo_r8' ? 'defeito_orbita_r8' : 'defeito_orbita_rd',
+      stage: 0,
+      label: orb.reason === 'residuo_r8'
+        ? 'Defeito de Órbita (r = 8 · ℤ_N[√2])'
+        : `Defeito de Órbita Ortogonal R_D (D = ${orb.rd?.d ?? '—'})`,
+      trail: [{ step: orb.reason === 'residuo_r8' ? 'r=8' : `D=${orb.rd?.d ?? '?'}`, ratio: 1 }],
+    };
+    return formatOrbitShorResult(n, hit, steps, 1);
+  }
 
   progress({ stage: 'Etapa clássica · verificando potências perfeitas' });
   const power = perfectPower(n);
@@ -1509,7 +1963,24 @@ export function runShor(nInput, options = {}, progress = () => {}) {
     throw new RangeError('A tabela do emulador BSGS é limitada a 40 bits. Use "Automático" ou "Crivo Subexponencial (MPQS)" para 128+ bits.');
   }
 
+  if (effectiveMode === 'orbita') {
+    const hit = automatoOrbitPreStrike(n, progress);
+    if (hit) return formatOrbitShorResult(n, hit, steps, 1);
+    const bits = n.toString(2).length;
+    steps.push(`Pré-golpe em Órbita R_D (Williams p+1 · Pollard p−1 até B₂) concluído em ${bits} bits sem vulnerabilidade p±1.`);
+    return {
+      status: 'not_vulnerable',
+      reason: 'orbita_sem_vulnerabilidade',
+      modeUsed: 'orbita_automato',
+      n: String(n),
+      steps,
+      details: `Chave forte (${bits} bits): nenhuma vulnerabilidade de defeito de órbita, Fermat ou fatoração suave p ± 1 até B₂. Use "Automático" para acionar o crivo SIQS.`,
+    };
+  }
+
   if (effectiveMode === 'mpqs') {
+    const orbitHit = automatoOrbitPreStrike(n, progress);
+    if (orbitHit) return formatOrbitShorResult(n, orbitHit, steps, 1);
     const bits = n.toString(2).length;
     progress({ stage: `SIQS (Gray + SWAR) · montando crivo para ${bits} bits` });
     const res = mpqsFactor(n, progress);

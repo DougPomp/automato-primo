@@ -86,3 +86,18 @@ Para provas determinísticas incondicionais sem dependência de GRH, o método `
 | **`2.147.483.647` ($M_{31}$)** | 31 | $r = 971$ | $r = 47$ (`2.703` bases) | `0,2128 s` | **`0,1058 s`** |
 | **`1.099.511.627.791`** | 41 | $r = 1.697$ | $r = 71$ (`5.482` bases) | **`0,2756 s`** | `0,5311 s` |
 | **`2.305.843.009.213.693.951` ($M_{61}$)** | **61** | $r = 3.733$ | **$r = 167$ (`14.488` bases)** | **`1,9853 s`** (`2,870 s` total) | `9,9813 s` (`5,03×` mais lento) |
+
+---
+
+## 8. Ponte para Criptoanálise RSA · Órbita Quadrática $R_D$ e Método $p + 1$ de Williams (`v6.2.0`)
+
+A mesma estrutura de extensão quadrática $R_D = \mathbb{Z}_N[X]/(X^2 - P X + 1)$ (discriminante $\Delta = P^2 - 4$) generaliza a órbita para o **Estágio 1 + Estágio 2 (roda $D = 210$) de Williams ($p + 1$)** e é executada em paralelo antes do crivo `SIQS` no motor nativo (`MontWide` até 2048 bits) e no laboratório web multi-*worker*:
+
+- **Cadeia de Lucas sem divisão (`V_k(P, 1)`):** para todo fator primo $p \mid N$ com $\left(\frac{P^2 - 4}{p}\right) = -1$ e $p + 1$ suave até $B_1$ (ou com um último primo em $(B_1, B_2]$), tem-se $V_E(P, 1) \equiv 2 \pmod p$, revelando $\operatorname{mdc}(V_E - 2, N) = p$ em fração de segundo.
+- **Escopo algébrico honesto:** em chaves RSA fortes geradas com primos aleatórios de $p \pm 1$ não-suaves, o pré-golpe verifica $P \in \{5, 7, 11, 13, 17, 19\}$ e Pollard $p - 1$ em poucos milissegundos (`~20 ms` em 256 bits) e transfere o restante ao `SIQS v6`; em chaves estruturadas ou fracas com $p + 1$ suave, a própria órbita $R_D$ fatora em milissegundos:
+
+| Alvo RSA ($p+1$ suave, teste cego sobre $N$) | Rust `MontWide` (16T Paralelo) | Navegador / Node (`shor.mjs`) |
+| :--- | :---: | :---: |
+| **RSA 256 bits** (`77` dígitos) | **`6,32 ms`** (`P = 11`) | **`7,2 ms`** (`P = 5`) |
+| **RSA 512 bits** (`154` dígitos) | **`15,33 ms`** (`P = 13`) | **`67,7 ms`** (`P = 7`) |
+| **RSA 1024 bits** (`308–309` dígitos) | **`53,14 ms`** (`P = 13`) | **`127 ms`** (`7` Workers UI) / `265,9 ms` (`1T` Node) |

@@ -38,6 +38,7 @@ jobs:
           cp artefatos/capturas_interface/final_step_118.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_orbitas_composto.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_orbitas_primo.png _site/capturas_interface/
+          cp artefatos/capturas_interface/automato_rsa1024_orbita.png _site/capturas_interface/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

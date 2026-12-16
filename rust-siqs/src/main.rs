@@ -4571,21 +4571,1150 @@ fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
     }
 }
 
+// ==================== ÓRBITA QUADRÁTICA R_D · WILLIAMS p+1 / POLLARD p-1 (ATÉ 2048+ BITS) ====================
+const WIDE_LIMBS: usize = 36; // 2304 bits na stack
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct BigWide([u64; WIDE_LIMBS]);
+
+impl Ord for BigWide {
+    #[inline(always)]
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.cmp_val(other)
+    }
+}
+
+impl PartialOrd for BigWide {
+    #[inline(always)]
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl BigWide {
+    const ZERO: Self = Self([0; WIDE_LIMBS]);
+    const ONE: Self = {
+        let mut a = [0u64; WIDE_LIMBS];
+        a[0] = 1;
+        Self(a)
+    };
+
+    #[inline(always)]
+    fn from_u64(v: u64) -> Self {
+        let mut a = [0u64; WIDE_LIMBS];
+        a[0] = v;
+        Self(a)
+    }
+
+    fn from_dec(s: &str) -> Result<Self, String> {
+        let mut acc = Self::ZERO;
+        for ch in s.trim().chars() {
+            if ch == '.' || ch == '_' || ch.is_whitespace() {
+                continue;
+            }
+            let d = ch.to_digit(10).ok_or_else(|| format!("Caractere inválido: {ch}"))? as u64;
+            acc = acc.mul_u64(10).add_u64(d);
+        }
+        Ok(acc)
+    }
+
+    fn to_dec(mut self) -> String {
+        if self.is_zero() {
+            return "0".to_string();
+        }
+        let mut digits = Vec::new();
+        while !self.is_zero() {
+            let (q, r) = self.div_rem_u32(10);
+            digits.push((b'0' + r as u8) as char);
+            self = q;
+        }
+        digits.iter().rev().collect()
+    }
+
+    fn to_bigu(&self) -> Option<BigU> {
+        if self.active_limbs() > LIMBS {
+            return None;
+        }
+        let mut a = [0u64; LIMBS];
+        a[..LIMBS].copy_from_slice(&self.0[..LIMBS]);
+        Some(BigU(a))
+    }
+
+    #[inline(always)]
+    fn is_zero(&self) -> bool {
+        self.0.iter().all(|&x| x == 0)
+    }
+
+    #[inline(always)]
+    fn is_even(&self) -> bool {
+        (self.0[0] & 1) == 0
+    }
+
+    #[inline]
+    fn active_limbs(&self) -> usize {
+        for i in (0..WIDE_LIMBS).rev() {
+            if self.0[i] != 0 {
+                return i + 1;
+            }
+        }
+        0
+    }
+
+    #[inline]
+    fn bit_len(&self) -> usize {
+        for i in (0..WIDE_LIMBS).rev() {
+            if self.0[i] != 0 {
+                return i * 64 + (64 - self.0[i].leading_zeros() as usize);
+            }
+        }
+        0
+    }
+
+    #[inline]
+    fn get_bit(&self, b: usize) -> bool {
+        let limb = b >> 6;
+        limb < WIDE_LIMBS && ((self.0[limb] >> (b & 63)) & 1) != 0
+    }
+
+    #[inline]
+    fn set_bit(&mut self, b: usize) {
+        let limb = b >> 6;
+        if limb < WIDE_LIMBS {
+            self.0[limb] |= 1u64 << (b & 63);
+        }
+    }
+
+    #[inline]
+    fn cmp_val(&self, other: &Self) -> std::cmp::Ordering {
+        for i in (0..WIDE_LIMBS).rev() {
+            if self.0[i] != other.0[i] {
+                return self.0[i].cmp(&other.0[i]);
+            }
+        }
+        std::cmp::Ordering::Equal
+    }
+
+    #[inline]
+    fn add(&self, other: &Self) -> Self {
+        let mut out = [0u64; WIDE_LIMBS];
+        let mut carry = 0u128;
+        let top = self.active_limbs().max(other.active_limbs());
+        for i in 0..top {
+            let sum = self.0[i] as u128 + other.0[i] as u128 + carry;
+            out[i] = sum as u64;
+            carry = sum >> 64;
+        }
+        if top < WIDE_LIMBS && carry != 0 {
+            out[top] = carry as u64;
+        }
+        Self(out)
+    }
+
+    #[inline]
+    fn add_u64(&self, v: u64) -> Self {
+        let mut out = self.0;
+        let mut carry = v as u128;
+        for i in 0..WIDE_LIMBS {
+            if carry == 0 {
+                break;
+            }
+            let sum = out[i] as u128 + carry;
+            out[i] = sum as u64;
+            carry = sum >> 64;
+        }
+        Self(out)
+    }
+
+    #[inline]
+    fn sub(&self, other: &Self) -> Self {
+        let mut out = [0u64; WIDE_LIMBS];
+        let mut borrow = 0i128;
+        let top = self.active_limbs().max(other.active_limbs());
+        for i in 0..top {
+            let diff = self.0[i] as i128 - other.0[i] as i128 - borrow;
+            if diff < 0 {
+                out[i] = (diff + (1i128 << 64)) as u64;
+                borrow = 1;
+            } else {
+                out[i] = diff as u64;
+                borrow = 0;
+            }
+        }
+        Self(out)
+    }
+
+    #[inline]
+    fn sub_u64(&self, v: u64) -> Self {
+        self.sub(&Self::from_u64(v))
+    }
+
+    #[inline]
+    fn shr1(&mut self) {
+        let top = self.active_limbs();
+        let mut carry = 0u64;
+        for i in (0..top).rev() {
+            let next = self.0[i] & 1;
+            self.0[i] = (self.0[i] >> 1) | (carry << 63);
+            carry = next;
+        }
+    }
+
+    #[inline]
+    fn shl1_in_place(&mut self) {
+        let mut carry = 0u64;
+        for i in 0..WIDE_LIMBS {
+            let next = self.0[i] >> 63;
+            self.0[i] = (self.0[i] << 1) | carry;
+            carry = next;
+        }
+    }
+
+    #[inline]
+    fn mul_u64(&self, m: u64) -> Self {
+        if m == 0 {
+            return Self::ZERO;
+        }
+        let mut out = [0u64; WIDE_LIMBS];
+        let mut carry = 0u128;
+        let top = self.active_limbs();
+        for i in 0..top {
+            let prod = self.0[i] as u128 * m as u128 + carry;
+            out[i] = prod as u64;
+            carry = prod >> 64;
+        }
+        if top < WIDE_LIMBS && carry != 0 {
+            out[top] = carry as u64;
+        }
+        Self(out)
+    }
+
+    #[inline]
+    fn mul_low(&self, other: &Self) -> Self {
+        let mut out = [0u64; WIDE_LIMBS];
+        let ta = self.active_limbs();
+        let tb = other.active_limbs();
+        for i in 0..ta {
+            let mut carry = 0u128;
+            let ai = self.0[i] as u128;
+            for j in 0..tb {
+                if i + j >= WIDE_LIMBS {
+                    break;
+                }
+                let p = out[i + j] as u128 + ai * other.0[j] as u128 + carry;
+                out[i + j] = p as u64;
+                carry = p >> 64;
+            }
+            if i + tb < WIDE_LIMBS && carry != 0 {
+                out[i + tb] = (out[i + tb] as u128 + carry) as u64;
+            }
+        }
+        Self(out)
+    }
+
+    #[inline]
+    fn rem_u32(&self, d: u32) -> u32 {
+        let dv = d as u64;
+        let mut rem = 0u64;
+        let top = self.active_limbs();
+        for i in (0..top).rev() {
+            let w = self.0[i];
+            rem = ((rem << 32) | (w >> 32)) % dv;
+            rem = ((rem << 32) | (w & 0xffff_ffff)) % dv;
+        }
+        rem as u32
+    }
+
+    #[inline]
+    fn div_rem_u32(&self, d: u32) -> (Self, u32) {
+        let dv = d as u64;
+        let mut q = [0u64; WIDE_LIMBS];
+        let mut rem = 0u64;
+        let top = self.active_limbs();
+        for i in (0..top).rev() {
+            let w = self.0[i];
+            let c1 = (rem << 32) | (w >> 32);
+            let q1 = c1 / dv;
+            rem = c1 % dv;
+            let c2 = (rem << 32) | (w & 0xffff_ffff);
+            let q2 = c2 / dv;
+            rem = c2 % dv;
+            q[i] = (q1 << 32) | q2;
+        }
+        (Self(q), rem as u32)
+    }
+
+    fn div_rem(a: &Self, b: &Self) -> (Self, Self) {
+        if a.cmp_val(b) == std::cmp::Ordering::Less {
+            return (Self::ZERO, *a);
+        }
+        let mut q = Self::ZERO;
+        let mut r = Self::ZERO;
+        let bits = a.bit_len();
+        for bit in (0..bits).rev() {
+            r.shl1_in_place();
+            if a.get_bit(bit) {
+                r.0[0] |= 1;
+            }
+            if r.cmp_val(b) != std::cmp::Ordering::Less {
+                r = r.sub(b);
+                q.set_bit(bit);
+            }
+        }
+        (q, r)
+    }
+
+    fn gcd(mut a: Self, mut b: Self) -> Self {
+        if a.is_zero() {
+            return b;
+        }
+        if b.is_zero() {
+            return a;
+        }
+        let mut shift = 0u32;
+        while a.is_even() && b.is_even() {
+            a.shr1();
+            b.shr1();
+            shift += 1;
+        }
+        while a.is_even() {
+            a.shr1();
+        }
+        loop {
+            while b.is_even() {
+                b.shr1();
+            }
+            if a.cmp_val(&b) == std::cmp::Ordering::Greater {
+                std::mem::swap(&mut a, &mut b);
+            }
+            b = b.sub(&a);
+            if b.is_zero() {
+                break;
+            }
+        }
+        for _ in 0..shift {
+            a.shl1_in_place();
+        }
+        a
+    }
+
+    fn isqrt(&self) -> Self {
+        let bits = self.bit_len();
+        if bits == 0 {
+            return Self::ZERO;
+        }
+        let mut x = Self::ZERO;
+        x.set_bit(bits.div_ceil(2));
+        loop {
+            let q = Self::div_rem(self, &x).0;
+            let mut y = x.add(&q);
+            y.shr1();
+            if y.cmp_val(&x) != std::cmp::Ordering::Less {
+                return x;
+            }
+            x = y;
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct MontWide {
+    n: BigWide,
+    k: usize,
+    n0_inv: u64,
+    one: BigWide,
+    two: BigWide,
+    r2: BigWide,
+}
+
+impl MontWide {
+    fn new(n: BigWide) -> Self {
+        let k = n.active_limbs();
+        debug_assert!(k > 0 && k <= WIDE_LIMBS - 2 && !n.is_even());
+        let mut inv = 1u64;
+        for _ in 0..6 {
+            inv = inv.wrapping_mul(2u64.wrapping_sub(n.0[0].wrapping_mul(inv)));
+        }
+        let n0_inv = inv.wrapping_neg();
+
+        // r1 = 2^(64*k) mod n via k*64 dobramentos modulares
+        let mut cur = BigWide::ONE;
+        for _ in 0..(k * 64) {
+            cur.shl1_in_place();
+            if cur.cmp_val(&n) != std::cmp::Ordering::Less {
+                cur = cur.sub(&n);
+            }
+        }
+        let one = cur;
+        let mut two = one.add(&one);
+        if two.cmp_val(&n) != std::cmp::Ordering::Less {
+            two = two.sub(&n);
+        }
+        let mut r2 = one;
+        for _ in 0..(k * 64) {
+            r2.shl1_in_place();
+            if r2.cmp_val(&n) != std::cmp::Ordering::Less {
+                r2 = r2.sub(&n);
+            }
+        }
+        Self { n, k, n0_inv, one, two, r2 }
+    }
+
+    #[inline(always)]
+    fn add(&self, a: &BigWide, b: &BigWide) -> BigWide {
+        let s = a.add(b);
+        if s.cmp_val(&self.n) != std::cmp::Ordering::Less {
+            s.sub(&self.n)
+        } else {
+            s
+        }
+    }
+
+    #[inline(always)]
+    fn sub(&self, a: &BigWide, b: &BigWide) -> BigWide {
+        if a.cmp_val(b) != std::cmp::Ordering::Less {
+            a.sub(b)
+        } else {
+            a.add(&self.n).sub(b)
+        }
+    }
+
+    #[inline]
+    fn mul(&self, a: &BigWide, b: &BigWide) -> BigWide {
+        let k = self.k;
+        let mut t = [0u64; WIDE_LIMBS + 2];
+        for i in 0..k {
+            let ai = a.0[i] as u128;
+            let mut carry = 0u128;
+            for j in 0..k {
+                let prod = (t[j] as u128) + ai * (b.0[j] as u128) + carry;
+                t[j] = prod as u64;
+                carry = prod >> 64;
+            }
+            let s = (t[k] as u128) + carry;
+            t[k] = s as u64;
+            let carry_top = (s >> 64) as u64;
+
+            let m = t[0].wrapping_mul(self.n0_inv) as u128;
+            let p0 = (t[0] as u128) + m * (self.n.0[0] as u128);
+            let mut c = p0 >> 64;
+            for j in 1..k {
+                let prod = (t[j] as u128) + m * (self.n.0[j] as u128) + c;
+                t[j - 1] = prod as u64;
+                c = prod >> 64;
+            }
+            let s2 = (t[k] as u128) + c;
+            t[k - 1] = s2 as u64;
+            let s3 = (t[k + 1] as u128) + (carry_top as u128) + (s2 >> 64);
+            t[k] = s3 as u64;
+            t[k + 1] = (s3 >> 64) as u64;
+        }
+        let mut out = BigWide::ZERO;
+        let copy_len = (k + 1).min(WIDE_LIMBS);
+        out.0[..copy_len].copy_from_slice(&t[..copy_len]);
+        while out.cmp_val(&self.n) != std::cmp::Ordering::Less {
+            out = out.sub(&self.n);
+        }
+        out
+    }
+
+    #[inline(always)]
+    fn sqr(&self, a: &BigWide) -> BigWide {
+        self.mul(a, a)
+    }
+
+    #[inline]
+    fn to_mont(&self, x: &BigWide) -> BigWide {
+        let xr = if x.cmp_val(&self.n) != std::cmp::Ordering::Less {
+            BigWide::div_rem(x, &self.n).1
+        } else {
+            *x
+        };
+        self.mul(&xr, &self.r2)
+    }
+
+    #[inline]
+    fn to_mont_u64(&self, v: u64) -> BigWide {
+        self.to_mont(&BigWide::from_u64(v))
+    }
+
+    #[inline]
+    fn to_mont_i64(&self, v: i64) -> BigWide {
+        let r = BigWide::div_rem(&BigWide::from_u64(v.unsigned_abs()), &self.n).1;
+        let pos = if v >= 0 || r.is_zero() { r } else { self.n.sub(&r) };
+        self.to_mont(&pos)
+    }
+
+    #[inline]
+    fn from_mont(&self, x: &BigWide) -> BigWide {
+        self.mul(x, &BigWide::ONE)
+    }
+
+    #[inline]
+    fn pow_u64(&self, base_m: &BigWide, mut exp: u64) -> BigWide {
+        let mut res = self.one;
+        let mut base = *base_m;
+        while exp > 0 {
+            if (exp & 1) != 0 {
+                res = self.mul(&res, &base);
+            }
+            exp >>= 1;
+            if exp > 0 {
+                base = self.sqr(&base);
+            }
+        }
+        res
+    }
+
+    fn pow_wide(&self, base_m: &BigWide, exp: &BigWide) -> BigWide {
+        let mut res = self.one;
+        let bits = exp.bit_len();
+        for b in (0..bits).rev() {
+            res = self.sqr(&res);
+            if exp.get_bit(b) {
+                res = self.mul(&res, base_m);
+            }
+        }
+        res
+    }
+
+    #[inline]
+    fn lucas_v_u64(&self, p_m: &BigWide, exp: u64) -> BigWide {
+        if exp == 0 {
+            return self.two;
+        }
+        if exp == 1 {
+            return *p_m;
+        }
+        let mut u = self.two;
+        let mut v = *p_m;
+        let bits = 64 - exp.leading_zeros() as usize;
+        for b in (0..bits).rev() {
+            if ((exp >> b) & 1) != 0 {
+                let uv = self.mul(&u, &v);
+                u = self.sub(&uv, p_m);
+                let vv = self.sqr(&v);
+                v = self.sub(&vv, &self.two);
+            } else {
+                let uv = self.mul(&u, &v);
+                v = self.sub(&uv, p_m);
+                let uu = self.sqr(&u);
+                u = self.sub(&uu, &self.two);
+            }
+        }
+        u
+    }
+}
+
+fn jacobi_wide(a_signed: i64, n_odd: &BigWide) -> i32 {
+    let v = BigWide::from_u64(a_signed.unsigned_abs());
+    let rem = BigWide::div_rem(&v, n_odd).1;
+    let mut a = if a_signed >= 0 || rem.is_zero() { rem } else { n_odd.sub(&rem) };
+    let mut n = *n_odd;
+    let mut result = 1i32;
+    while !a.is_zero() {
+        while a.is_even() {
+            a.shr1();
+            let nm8 = n.0[0] & 7;
+            if nm8 == 3 || nm8 == 5 {
+                result = -result;
+            }
+        }
+        std::mem::swap(&mut a, &mut n);
+        if (a.0[0] & 3) == 3 && (n.0[0] & 3) == 3 {
+            result = -result;
+        }
+        a = BigWide::div_rem(&a, &n).1;
+    }
+    if n == BigWide::ONE { result } else { 0 }
+}
+
+fn is_probable_prime_wide(n: &BigWide) -> bool {
+    if n.cmp_val(&BigWide::from_u64(2)) == std::cmp::Ordering::Less {
+        return false;
+    }
+    for &p in &[2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53] {
+        if *n == BigWide::from_u64(p) {
+            return true;
+        }
+        if n.rem_u32(p as u32) == 0 {
+            return false;
+        }
+    }
+    let mw = MontWide::new(*n);
+    let nm1 = n.sub_u64(1);
+    let nm1_m = mw.sub(&mw.n, &mw.one);
+    let mut d = nm1;
+    let mut s = 0u32;
+    while d.is_even() {
+        d.shr1();
+        s += 1;
+    }
+    'bases: for &a in &[2u64, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53] {
+        let a_m = mw.to_mont_u64(a);
+        let mut x = mw.pow_wide(&a_m, &d);
+        if x == mw.one || x == nm1_m {
+            continue;
+        }
+        for _ in 1..s {
+            x = mw.sqr(&x);
+            if x == nm1_m {
+                continue 'bases;
+            }
+            if x == mw.one {
+                return false;
+            }
+        }
+        return false;
+    }
+    true
+}
+
+fn next_rand_u64(rng: &mut u64) -> u64 {
+    *rng ^= *rng << 13;
+    *rng ^= *rng >> 7;
+    *rng ^= *rng << 17;
+    *rng
+}
+
+fn random_wide_prime(bits: usize, rng: &mut u64) -> BigWide {
+    loop {
+        let mut v = BigWide::ZERO;
+        for b in 0..bits {
+            if b == 0 || b == bits - 1 || (next_rand_u64(rng) & 1) != 0 {
+                v.set_bit(b);
+            }
+        }
+        if is_probable_prime_wide(&v) {
+            return v;
+        }
+    }
+}
+
+/// Gera primo genuíno de `bits` bits com `p + 1` totalmente suave até `b1_gen` (vulnerável à órbita R_D / Williams p+1, resistente a Pollard p-1).
+fn random_smooth_pp1_prime_wide(bits: usize, b1_gen: usize, rng: &mut u64) -> BigWide {
+    use std::collections::HashSet;
+    let primes = sieve_primes(b1_gen);
+    let tail_primes: Vec<u32> = primes.iter().copied().filter(|&p| p >= (b1_gen as u32 / 3).max(251)).collect();
+    let mid_primes: Vec<u32> = primes.iter().copied().filter(|&p| p >= 5 && p <= b1_gen as u32).collect();
+    loop {
+        let mut m = BigWide::from_u64(2);
+        let mut used: HashSet<u32> = HashSet::new();
+        let mut stall = 0usize;
+        while m.bit_len() + 18 < bits && stall < 64 {
+            let idx = (next_rand_u64(rng) as usize) % mid_primes.len();
+            let p_u32 = mid_primes[idx];
+            if !used.insert(p_u32) {
+                stall += 1;
+                continue;
+            }
+            let cand = m.mul_u64(p_u32 as u64);
+            if cand.bit_len() + 10 >= bits {
+                used.remove(&p_u32);
+                stall += 1;
+                continue;
+            }
+            m = cand;
+            stall = 0;
+        }
+        let base_pos = (next_rand_u64(rng) as usize) % tail_primes.len();
+        for step in 0..tail_primes.len().min(320) {
+            let t_u32 = tail_primes[(base_pos + step) % tail_primes.len()];
+            if used.contains(&t_u32) {
+                continue;
+            }
+            let prod = m.mul_u64(t_u32 as u64);
+            if prod.bit_len() != bits {
+                continue;
+            }
+            let cand = prod.sub_u64(1);
+            if cand.bit_len() == bits && is_probable_prime_wide(&cand) {
+                return cand;
+            }
+        }
+    }
+}
+
+fn observe_orbits_defect_wide(mw: &MontWide) -> Option<(BigWide, &'static str)> {
+    let n = &mw.n;
+    // 1. Camada r = 8 em Z_N[sqrt(2)]: (2 + sqrt(2))^((N-1)/2) mod N
+    let mut k = n.sub_u64(1);
+    k.shr1();
+    let km8 = (k.0[0] & 7) as usize;
+    let two_n = BigWide::from_u64(2);
+    let (h0, h1) = {
+        let mut r0 = mw.one;
+        let mut r1 = BigWide::ZERO;
+        let mut b0 = mw.two;
+        let mut b1 = mw.one;
+        let kb = k.bit_len();
+        for b in 0..kb {
+            if k.get_bit(b) {
+                let s0 = mw.add(&mw.mul(&r0, &b0), &mw.mul(&mw.mul(&r1, &b1), &mw.two));
+                let s1 = mw.add(&mw.mul(&r0, &b1), &mw.mul(&r1, &b0));
+                r0 = s0;
+                r1 = s1;
+            }
+            if b + 1 < kb {
+                let b0s = mw.sqr(&b0);
+                let b1s = mw.sqr(&b1);
+                let b1_new = mw.add(&mw.mul(&b0, &b1), &mw.mul(&b0, &b1));
+                b0 = mw.add(&b0s, &mw.add(&b1s, &b1s));
+                b1 = b1_new;
+            }
+        }
+        (mw.from_mont(&r0), mw.from_mont(&r1))
+    };
+
+    let (t0, t1) = match km8 {
+        0 => (BigWide::ONE, BigWide::ZERO),
+        1 => (two_n, BigWide::ONE),
+        2 => (BigWide::from_u64(6), BigWide::from_u64(4)),
+        3 => (BigWide::from_u64(20), BigWide::from_u64(14)),
+        4 => (BigWide::from_u64(68), BigWide::from_u64(48)),
+        5 => (BigWide::from_u64(232), BigWide::from_u64(164)),
+        6 => (BigWide::from_u64(792), BigWide::from_u64(560)),
+        _ => (BigWide::from_u64(2704), BigWide::from_u64(1912)),
+    };
+    let t0m = BigWide::div_rem(&t0, n).1;
+    let t1m = BigWide::div_rem(&t1, n).1;
+    let d0 = if h0.cmp_val(&t0m) != std::cmp::Ordering::Less { h0.sub(&t0m) } else { h0.add(n).sub(&t0m) };
+    let d1 = if h1.cmp_val(&t1m) != std::cmp::Ordering::Less { h1.sub(&t1m) } else { h1.add(n).sub(&t1m) };
+    for diff in &[d0, d1] {
+        if !diff.is_zero() {
+            let g = BigWide::gcd(*diff, *n);
+            if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                return Some((g, "Defeito de Órbita (r = 8 · Z_N[√2])"));
+            }
+        }
+    }
+    if !d0.is_zero() || !d1.is_zero() {
+        return None;
+    }
+
+    // 2. r=8 em silêncio -> Escada Ortogonal R_D: Selfridge Jacobi (D/N) = -1
+    let mut abs_d = 5i64;
+    let mut sign = 1i64;
+    let mut selected_d = 5i64;
+    for _ in 0..64 {
+        let d_cand = abs_d * sign;
+        let j = jacobi_wide(d_cand, n);
+        if j == 0 {
+            let g = BigWide::gcd(BigWide::from_u64(abs_d as u64), *n);
+            if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                return Some((g, "Defeito de Órbita (Jacobi R_D)"));
+            }
+            return None;
+        }
+        if j == -1 {
+            selected_d = d_cand;
+            break;
+        }
+        abs_d += 2;
+        sign = -sign;
+    }
+
+    let q_val = (1i64 - selected_d) / 4;
+    let q_m = mw.to_mont_i64(q_val);
+    let mut c0 = mw.one;
+    let mut c1 = BigWide::ZERO;
+    let nb = n.bit_len();
+    for b in (0..nb).rev() {
+        let t0 = mw.sqr(&c0);
+        let t1 = mw.add(&mw.mul(&c0, &c1), &mw.mul(&c0, &c1));
+        let t2 = mw.sqr(&c1);
+        let next0 = mw.sub(&t0, &mw.mul(&t2, &q_m));
+        let next1 = mw.add(&t1, &t2);
+        c0 = next0;
+        c1 = next1;
+        if n.get_bit(b) {
+            let xc0 = mw.sub(&BigWide::ZERO, &mw.mul(&c1, &q_m));
+            let xc1 = mw.add(&c0, &c1);
+            c0 = xc0;
+            c1 = xc1;
+        }
+    }
+    let c0p = mw.from_mont(&c0);
+    let c1p = mw.from_mont(&c1);
+    let dc0 = if c0p >= BigWide::ONE { c0p.sub_u64(1) } else { c0p.add(n).sub_u64(1) };
+    let dc1 = c1p.add_u64(1);
+    let dc1m = if dc1.cmp_val(n) != std::cmp::Ordering::Less { dc1.sub(n) } else { dc1 };
+    for diff in &[dc0, dc1m] {
+        if !diff.is_zero() {
+            let g = BigWide::gcd(*diff, *n);
+            if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                return Some((g, "Defeito de Órbita Ortogonal R_D"));
+            }
+        }
+    }
+    None
+}
+
+fn williams_pp1_worker(
+    mw: &MontWide,
+    seed_p: u64,
+    primes: &[u32],
+    b1: usize,
+    b2: usize,
+    found: &AtomicBool,
+) -> Option<BigWide> {
+    let n = &mw.n;
+    let b1_end = primes.partition_point(|&p| (p as usize) <= b1);
+    let mut cur = mw.to_mont_u64(seed_p);
+    let mut acc = mw.one;
+    let mut checkpoint = cur;
+
+    for (idx, &p_u32) in primes[..b1_end].iter().enumerate() {
+        if (idx & 15) == 0 && found.load(Ordering::Relaxed) {
+            return None;
+        }
+        let p = p_u32 as u64;
+        let mut pk = p;
+        while pk * p <= b1 as u64 {
+            pk *= p;
+        }
+        cur = mw.lucas_v_u64(&cur, pk);
+        let diff = mw.sub(&cur, &mw.two);
+        if !diff.is_zero() {
+            acc = mw.mul(&acc, &diff);
+        }
+        if (idx & 63) == 63 || idx + 1 == b1_end {
+            let g = BigWide::gcd(mw.from_mont(&acc), *n);
+            if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                return Some(g);
+            }
+            if g == *n {
+                // Retrocede ao último checkpoint no bloco
+                let start = idx & !63;
+                let mut back = checkpoint;
+                for &bp in &primes[start..=idx] {
+                    let mut bpk = bp as u64;
+                    while bpk * (bp as u64) <= b1 as u64 {
+                        bpk *= bp as u64;
+                    }
+                    back = mw.lucas_v_u64(&back, bpk);
+                    let bd = mw.sub(&back, &mw.two);
+                    let bg = BigWide::gcd(mw.from_mont(&bd), *n);
+                    if bg > BigWide::ONE && bg.cmp_val(n) == std::cmp::Ordering::Less {
+                        return Some(bg);
+                    }
+                }
+                return None;
+            }
+            acc = mw.one;
+            checkpoint = cur;
+        }
+    }
+
+    if b2 <= b1 || found.load(Ordering::Relaxed) {
+        return None;
+    }
+
+    // Estágio 2 com roda D = 210: primos coprimos em [1..105]
+    const WHEEL_D: u64 = 210;
+    const OFFSETS: [u64; 24] = [1, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97, 101, 103];
+    let mut offset_idx = [255usize; 210];
+    for (k_i, &j) in OFFSETS.iter().enumerate() {
+        offset_idx[j as usize] = k_i;
+        offset_idx[(210 - j) as usize] = k_i;
+    }
+    let mut vj = [BigWide::ZERO; 24];
+    for (k_i, &j) in OFFSETS.iter().enumerate() {
+        vj[k_i] = mw.lucas_v_u64(&cur, j);
+    }
+    let vd = mw.lucas_v_u64(&cur, WHEEL_D);
+    let m_start = ((b1 as u64).max(WHEEL_D) + 105) / WHEEL_D;
+
+    let mut v_prev = mw.lucas_v_u64(&cur, m_start.saturating_sub(1) * WHEEL_D);
+    let mut v_curr = mw.lucas_v_u64(&cur, m_start * WHEEL_D);
+    let mut m_curr = m_start;
+    acc = mw.one;
+    let mut batch_cnt = 0usize;
+
+    for &p_u32 in &primes[b1_end..] {
+        let q = p_u32 as u64;
+        if q > b2 as u64 {
+            break;
+        }
+        let target_m = (q + 105) / WHEEL_D;
+        while m_curr < target_m {
+            if (m_curr & 31) == 0 && found.load(Ordering::Relaxed) {
+                return None;
+            }
+            let prod = mw.mul(&vd, &v_curr);
+            let v_next = mw.sub(&prod, &v_prev);
+            v_prev = v_curr;
+            v_curr = v_next;
+            m_curr += 1;
+        }
+        let rem = (q % WHEEL_D) as usize;
+        let idx_j = offset_idx[rem];
+        if idx_j < 24 {
+            let diff = mw.sub(&v_curr, &vj[idx_j]);
+            if !diff.is_zero() {
+                acc = mw.mul(&acc, &diff);
+                batch_cnt += 1;
+            }
+            if batch_cnt >= 64 {
+                let g = BigWide::gcd(mw.from_mont(&acc), *n);
+                if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                    return Some(g);
+                }
+                if g == *n {
+                    return None;
+                }
+                acc = mw.one;
+                batch_cnt = 0;
+            }
+        }
+    }
+    if batch_cnt > 0 {
+        let g = BigWide::gcd(mw.from_mont(&acc), *n);
+        if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+            return Some(g);
+        }
+    }
+    None
+}
+
+fn pollard_pm1_worker(
+    mw: &MontWide,
+    primes: &[u32],
+    b1: usize,
+    b2: usize,
+    found: &AtomicBool,
+) -> Option<BigWide> {
+    let n = &mw.n;
+    let b1_end = primes.partition_point(|&p| (p as usize) <= b1);
+    let mut a = mw.to_mont_u64(2);
+    let mut acc = mw.one;
+    let mut checkpoint = a;
+
+    for (idx, &p_u32) in primes[..b1_end].iter().enumerate() {
+        if (idx & 15) == 0 && found.load(Ordering::Relaxed) {
+            return None;
+        }
+        let p = p_u32 as u64;
+        let mut pk = p;
+        while pk * p <= b1 as u64 {
+            pk *= p;
+        }
+        a = mw.pow_u64(&a, pk);
+        let diff = mw.sub(&a, &mw.one);
+        if !diff.is_zero() {
+            acc = mw.mul(&acc, &diff);
+        }
+        if (idx & 63) == 63 || idx + 1 == b1_end {
+            let g = BigWide::gcd(mw.from_mont(&acc), *n);
+            if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                return Some(g);
+            }
+            if g == *n {
+                let start = idx & !63;
+                let mut back = checkpoint;
+                for &bp in &primes[start..=idx] {
+                    let mut bpk = bp as u64;
+                    while bpk * (bp as u64) <= b1 as u64 {
+                        bpk *= bp as u64;
+                    }
+                    back = mw.pow_u64(&back, bpk);
+                    let bd = mw.sub(&back, &mw.one);
+                    let bg = BigWide::gcd(mw.from_mont(&bd), *n);
+                    if bg > BigWide::ONE && bg.cmp_val(n) == std::cmp::Ordering::Less {
+                        return Some(bg);
+                    }
+                }
+                return None;
+            }
+            acc = mw.one;
+            checkpoint = a;
+        }
+    }
+
+    if b2 <= b1 || found.load(Ordering::Relaxed) {
+        return None;
+    }
+
+    const WHEEL_D: u64 = 210;
+    let mut step_table = [BigWide::ZERO; 210];
+    let mut is_coprime = [false; 210];
+    for j in 1..210usize {
+        if j % 2 != 0 && j % 3 != 0 && j % 5 != 0 && j % 7 != 0 {
+            is_coprime[j] = true;
+            step_table[j] = mw.pow_u64(&a, j as u64);
+        }
+    }
+    let gd = mw.pow_u64(&a, WHEEL_D);
+    let mut m_curr = (b1 as u64) / WHEEL_D;
+    let mut gm = mw.pow_u64(&a, m_curr * WHEEL_D);
+    acc = mw.one;
+    let mut batch_cnt = 0usize;
+
+    for &p_u32 in &primes[b1_end..] {
+        let q = p_u32 as u64;
+        if q > b2 as u64 {
+            break;
+        }
+        let target_m = q / WHEEL_D;
+        while m_curr < target_m {
+            if (m_curr & 31) == 0 && found.load(Ordering::Relaxed) {
+                return None;
+            }
+            gm = mw.mul(&gm, &gd);
+            m_curr += 1;
+        }
+        let rem = (q % WHEEL_D) as usize;
+        if is_coprime[rem] {
+            let aq = mw.mul(&gm, &step_table[rem]);
+            let diff = mw.sub(&aq, &mw.one);
+            if !diff.is_zero() {
+                acc = mw.mul(&acc, &diff);
+                batch_cnt += 1;
+            }
+            if batch_cnt >= 64 {
+                let g = BigWide::gcd(mw.from_mont(&acc), *n);
+                if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                    return Some(g);
+                }
+                if g == *n {
+                    return None;
+                }
+                acc = mw.one;
+                batch_cnt = 0;
+            }
+        }
+    }
+    if batch_cnt > 0 {
+        let g = BigWide::gcd(mw.from_mont(&acc), *n);
+        if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+            return Some(g);
+        }
+    }
+    None
+}
+
+fn automato_orbit_prestrike(n: &BigWide, threads: usize) -> Option<(BigWide, BigWide, String)> {
+    let bits = n.bit_len();
+    if bits < 2 || n.is_even() {
+        let two = BigWide::from_u64(2);
+        if bits >= 2 && n.is_even() {
+            let q = BigWide::div_rem(n, &two).0;
+            return Some((two, q, "Divisor trivial 2".to_string()));
+        }
+        return None;
+    }
+
+    // Estágio 0a: pequenos divisores primos até 1.000
+    let small_primes = sieve_primes(1000);
+    for &p in &small_primes {
+        let pw = BigWide::from_u64(p as u64);
+        if *n == pw {
+            return None;
+        }
+        if n.rem_u32(p) == 0 {
+            let q = BigWide::div_rem(n, &pw).0;
+            let (f1, f2) = if pw.cmp_val(&q) != std::cmp::Ordering::Greater { (pw, q) } else { (q, pw) };
+            return Some((f1, f2, format!("Divisão direta (primo {p})")));
+        }
+    }
+
+    // Estágio 0b: Pré-golpe Fermat (128 passos perto de sqrt(N))
+    {
+        let mut x = n.isqrt();
+        if x.mul_low(&x).cmp_val(n) == std::cmp::Ordering::Less {
+            x = x.add_u64(1);
+        }
+        for _ in 0..128 {
+            let w2 = x.mul_low(&x).sub(n);
+            let w = w2.isqrt();
+            if w.mul_low(&w) == w2 {
+                let g = BigWide::gcd(x.sub(&w), *n);
+                if g > BigWide::ONE && g.cmp_val(n) == std::cmp::Ordering::Less {
+                    let q = BigWide::div_rem(n, &g).0;
+                    let (f1, f2) = if g.cmp_val(&q) != std::cmp::Ordering::Greater { (g, q) } else { (q, g) };
+                    return Some((f1, f2, "Pré-golpe Fermat (fatores próximos)".to_string()));
+                }
+            }
+            x = x.add_u64(1);
+        }
+    }
+
+    let mw = MontWide::new(*n);
+
+    // Estágio 0c: Escada Ortogonal r = 8 × R_D (MDC no Defeito)
+    if let Some((g, label)) = observe_orbits_defect_wide(&mw) {
+        let q = BigWide::div_rem(n, &g).0;
+        let (f1, f2) = if g.cmp_val(&q) != std::cmp::Ordering::Greater { (g, q) } else { (q, g) };
+        return Some((f1, f2, label.to_string()));
+    }
+
+    // Estágio 1 + Estágio 2 paralelos: Williams p+1 (Órbita Quadrática R_D) + Pollard p-1
+    let (b1, b2) = if bits <= 380 { (12_000usize, 120_000usize) } else { (25_000usize, 250_000usize) };
+    let primes = sieve_primes(b2);
+    let seeds: [u64; 6] = [5, 7, 11, 13, 17, 19];
+    let active_seeds = if threads <= 2 { 3 } else { seeds.len().min(threads - 1) };
+
+    let found = AtomicBool::new(false);
+    let winner: Mutex<Option<(BigWide, String)>> = Mutex::new(None);
+
+    thread::scope(|s| {
+        let mw_ref = &mw;
+        let primes_ref = &primes;
+        let found_ref = &found;
+        let winner_ref = &winner;
+
+        s.spawn(move || {
+            if let Some(g) = pollard_pm1_worker(mw_ref, primes_ref, b1, b2, found_ref) {
+                found_ref.store(true, Ordering::Relaxed);
+                let mut guard = winner_ref.lock().unwrap();
+                if guard.is_none() {
+                    *guard = Some((g, format!("Pollard p−1 Estágio 1+2 (B1={b1}, B2={b2})")));
+                }
+            }
+        });
+
+        for &seed_p in &seeds[..active_seeds] {
+            s.spawn(move || {
+                if let Some(g) = williams_pp1_worker(mw_ref, seed_p, primes_ref, b1, b2, found_ref) {
+                    found_ref.store(true, Ordering::Relaxed);
+                    let mut guard = winner_ref.lock().unwrap();
+                    if guard.is_none() {
+                        *guard = Some((g, format!("Órbita R_D · Williams p+1 (semente P={seed_p}, B1={b1}, B2={b2})")));
+                    }
+                }
+            });
+        }
+    });
+
+    if let Some((g, label)) = winner.into_inner().unwrap() {
+        let q = BigWide::div_rem(n, &g).0;
+        let (f1, f2) = if g.cmp_val(&q) != std::cmp::Ordering::Greater { (g, q) } else { (q, g) };
+        return Some((f1, f2, label));
+    }
+    None
+}
+
 fn main() {
     let raw_args: Vec<String> = env::args().skip(1).collect();
     let mut allow_gpu = true;
     let mut automato_mode = false;
+    let mut weak_bits: Option<usize> = None;
     let mut args = Vec::new();
-    for a in raw_args {
+    let mut i = 0usize;
+    while i < raw_args.len() {
+        let a = &raw_args[i];
         if a == "--cpu" {
             allow_gpu = false;
         } else if a == "--gpu" {
             allow_gpu = true;
         } else if a == "--automato" {
             automato_mode = true;
+        } else if a == "--weak-bits" && i + 1 < raw_args.len() {
+            weak_bits = Some(raw_args[i + 1].parse().expect("Informe um número válido de bits após --weak-bits"));
+            i += 1;
         } else {
-            args.push(a);
+            args.push(a.clone());
         }
+        i += 1;
     }
 
     let threads = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
@@ -4604,29 +5733,64 @@ fn main() {
         return;
     }
 
-    let n = if args.len() >= 2 && args[0] == "--bits" {
+    let (n_wide, gen_tag) = if let Some(wb) = weak_bits {
+        let half = wb / 2;
+        let b1_gen = if wb <= 300 { 4000 } else if wb <= 600 { 8000 } else { 16000 };
+        let t_gen = Instant::now();
+        let p = random_smooth_pp1_prime_wide(half, b1_gen, &mut seed);
+        let q = random_wide_prime(wb - half, &mut seed);
+        let prod = p.mul_low(&q);
+        (prod, Some(format!("chave RSA {wb} bits sorteada com p+1 suave (B1_gen={b1_gen}) em {:.1} ms", t_gen.elapsed().as_secs_f64() * 1000.0)))
+    } else if args.len() >= 2 && args[0] == "--bits" {
         let total_bits: usize = args[1].parse().expect("Informe um número válido de bits");
         let half = total_bits / 2;
-        let p = random_prime(half, &mut seed);
-        let q = random_prime(total_bits - half, &mut seed);
-        BigU::mul_low(&p, &q)
+        let p = random_wide_prime(half, &mut seed);
+        let q = random_wide_prime(total_bits - half, &mut seed);
+        (p.mul_low(&q), None)
     } else if let Some(raw) = args.first() {
-        BigU::from_dec(raw).expect("Inteiro decimal inválido")
+        (BigWide::from_dec(raw).expect("Inteiro decimal inválido"), None)
     } else {
-        let p = random_prime(128, &mut seed);
-        let q = random_prime(128, &mut seed);
-        BigU::mul_low(&p, &q)
+        let p = random_wide_prime(128, &mut seed);
+        let q = random_wide_prime(128, &mut seed);
+        (p.mul_low(&q), None)
     };
 
-    println!("=== Autômato Primo · SIQS v6 Bucket-SRAM GPU + Micro-ECM + 3LP + Block Lanczos ({threads} threads) ===");
-    println!("Alvo N ({} bits · {} dígitos) = {}", n.bit_len(), n.to_dec().len(), n.to_dec());
+    println!("=== Autômato Primo · Escada de Órbitas R_D + SIQS v6 GPU/AVX2 ({threads} threads) ===");
+    if let Some(tag) = gen_tag {
+        println!("Gerador cego: {tag}");
+    }
+    println!("Alvo N ({} bits · {} dígitos) = {}", n_wide.bit_len(), n_wide.to_dec().len(), n_wide.to_dec());
 
-    let t0 = Instant::now();
-    let (f1, f2, polys, rels, k_mult) = factor_siqs(n, threads, allow_gpu);
-    let dt = t0.elapsed().as_secs_f64();
-    let rate = (polys as f64) / dt.max(1e-6);
+    if is_probable_prime_wide(&n_wide) {
+        println!("Veredito: N é PRIMO (não possui fatoração não-trivial).");
+        return;
+    }
 
-    println!("Quebrado em {:.3} s (k = {k_mult}, {polys} polinômios · {rate:.0} pol./s, {rels} linhas ativas):", dt);
-    println!("  p = {}", f1.to_dec());
-    println!("  q = {}", f2.to_dec());
+    let t_orbit = Instant::now();
+    if let Some((f1, f2, method_label)) = automato_orbit_prestrike(&n_wide, threads) {
+        let dt_ms = t_orbit.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(f1.mul_low(&f2), n_wide, "Fatores extraídos devem multiplicar exatamente para N");
+        println!("Quebrado via {method_label} em {dt_ms:.2} ms (antes do SIQS!):");
+        println!("  p = {}", f1.to_dec());
+        println!("  q = {}", f2.to_dec());
+        return;
+    }
+    let dt_orbit_ms = t_orbit.elapsed().as_secs_f64() * 1000.0;
+
+    if n_wide.bit_len() <= 380 {
+        let n = n_wide.to_bigu().expect("N <= 380 bits cabe em BigU");
+        println!("  Pré-golpe de órbitas/p±1 concluído em {dt_orbit_ms:.2} ms (chave forte); acionando SIQS v6...");
+        let t0 = Instant::now();
+        let (f1, f2, polys, rels, k_mult) = factor_siqs(n, threads, allow_gpu);
+        let dt = t0.elapsed().as_secs_f64();
+        let rate = (polys as f64) / dt.max(1e-6);
+
+        println!("Quebrado em {:.3} s (k = {k_mult}, {polys} polinômios · {rate:.0} pol./s, {rels} linhas ativas):", dt);
+        println!("  p = {}", f1.to_dec());
+        println!("  q = {}", f2.to_dec());
+    } else {
+        println!(
+            "Pré-golpe de órbitas/p±1 concluído em {dt_orbit_ms:.2} ms: chave forte sem vulnerabilidade p±1/defeito/Fermat (acima do teto de ~370 bits do SIQS v6)."
+        );
+    }
 }

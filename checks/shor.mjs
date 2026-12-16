@@ -175,4 +175,34 @@ assert.deepEqual(runShor(46n).factors, ['2', '23']);
 assert.deepEqual(runShor(27n).factors, ['3', '9']);
 tests += 4;
 
-console.log(`OK — ${tests} verificações completas de RSA, QFT quântica e Algoritmo de Shor.`);
+// 9. Pré-golpe por Órbitas (r = 8 × R_D MDC no defeito + Williams p+1 em R_D até 1024 bits!)
+{
+  const orbR8 = runShor(1022117n, { mode: 'orbita' });
+  assert.equal(orbR8.status, 'factored');
+  assert.equal(orbR8.reason, 'defeito_orbita_r8');
+  assert.deepEqual(orbR8.factors, ['1009', '1013']);
+  tests++;
+
+  const orbRd = runShor(663805468801n, { mode: 'auto' });
+  assert.equal(orbRd.status, 'factored');
+  assert.equal(orbRd.reason, 'defeito_orbita_rd');
+  assert.deepEqual(orbRd.factors, ['4801', '138264001']);
+  tests++;
+
+  for (const tier of ['weak_pp1_256', 'weak_pp1_512', 'weak_pp1_1024']) {
+    const key = generateRsaPair(tier);
+    const enc = encryptTextRsa(`ÓRBITA ${tier}`, key.n, key.e);
+    const t0 = performance.now();
+    const res = runShor(key.n, { mode: 'auto' });
+    const dt = (performance.now() - t0).toFixed(1);
+    assert.equal(res.status, 'factored', `Órbita R_D falhou em ${tier}`);
+    assert.equal(res.modeUsed, 'orbita_automato');
+    assert.equal(BigInt(res.factors[0]) * BigInt(res.factors[1]), BigInt(key.n));
+    const rec = recoverRsaFromFactors(res.factors[0], res.factors[1], key.e, enc.cipherBlocks, enc.width);
+    assert.equal(rec.decrypted.text, `ÓRBITA ${tier}`);
+    console.log(`  Chave RSA (${key.bits} bits, p+1 suave) quebrada em ${dt} ms via ${res.orbitMeta.label}.`);
+    tests++;
+  }
+}
+
+console.log(`OK — ${tests} verificações completas de RSA, QFT quântica, Órbitas R_D e Algoritmo de Shor.`);

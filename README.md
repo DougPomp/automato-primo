@@ -4,7 +4,7 @@
 [![Slides Foco Autômato Primo](https://img.shields.io/badge/Slides_Aut%C3%B4mato_Primo-14_P%C3%A1ginas_PDF-22c55e?style=for-the-badge)](Apresentacao_Foco_Automato_Primo.pdf)
 [![Apresentação Geral](https://img.shields.io/badge/Slides_Gerais-14_P%C3%A1ginas_PDF-0ea5e9?style=for-the-badge)](Apresentacao_Automato_Primo.pdf)
 [![Motor Nativo](https://img.shields.io/badge/SIQS_v6_%2B_--automato-Rust_%2B_CUDA_PTX-f59e0b?style=for-the-badge)](#motor-nativo-rust--cuda-ptx-siqs-v6)
-[![Release v6.1.0](https://img.shields.io/badge/Release-v6.1.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v6.1.0)
+[![Release v6.2.0](https://img.shields.io/badge/Release-v6.2.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v6.2.0)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
 
 **Dinâmica de Anéis e Órbitas de Frobenius (Escada Ortogonal `r=8 × R_D`, MDC no Defeito, Anel Ciclotômico `Φᵣ(X)` paralelo em Web Workers + CUDA PTX), laboratório interativo de RSA / Shor em WebAssembly SIMD e motor nativo híbrido GPU CUDA PTX + CPU AVX2 (`SIQS v6`).**
@@ -25,7 +25,8 @@
   2. **Fatoração pelo Defeito da Órbita (`MDC`)**: extrai fator próprio direto sem divisão extra em **70,0%** (`57.419 / 82.016`) dos compostos ímpares (ex.: `1.022.117 = 1.013 × 1.009` em `0,037 ms`, `663.805.468.801 = 138.264.001 × 4.801` em `0,261 ms`);
   3. **Anel Ciclotômico `Φᵣ(X)` + Cota Combinatória Exata de Lenstra + Pares Recíprocos**: encolhe `r` em até **24×** mantendo a redução de `2×` nas bases (`65.537: 311 → 23`; `M₃₁: 971 → 47`; `M₆₁: 3.733 → 167`);
   4. **Paralelismo Multi-Núcleo + GPU CUDA PTX (`--automato`)**: `M₃₁` provado em **`758 ms`** no navegador (16 Web Workers) e **`M₆₁` (61 bits / 19 dígitos)** certificado incondicionalmente em **`1,9853 s`** polimoniais (`2,8704 s` totais) na RTX 3070 (`5,03×` sobre 16T CPU);
-  5. **Visualizador Geométrico Ao Vivo (`mapa.mjs`)**: anéis concêntricos mostrando desvios e silêncios em `r = 8`, `R_D` e `Φᵣ(X)`.
+  5. **Visualizador Geométrico Ao Vivo (`mapa.mjs`)**: anéis concêntricos mostrando desvios e silêncios em `r = 8`, `R_D` e `Φᵣ(X)`;
+  6. **Pré-Golpe em Órbitas $R_D$ para RSA (`v6.2.0` · Williams $p+1$ + Pollard $p-1$ + MDC no Defeito em até 2048 bits)**: quebra cegamente chaves RSA de **256, 512 e 1024 bits** com fator $p \pm 1$ suave ou ressonante em **milissegundos** — **`6,32 ms` (256b)**, **`15,33 ms` (512b)** e **`53,14 ms` (1024b)** no motor Rust multi-thread (`MontWide`), e **`7,2 ms` (255b)** / **`67,7 ms` (511b)** / **`127–265,9 ms` (1024b)** no navegador (`7` *Web Workers* / Node) — encaminhando chaves fortes aleatórias diretamente ao `SIQS v6`.
 
 ![Autômato Primo — Visualizador de Anéis & Órbitas](artefatos/capturas_interface/automato_orbitas_primo.png)
 
@@ -50,8 +51,9 @@ Leia os termos completos em [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md) e [
   - Escada ortogonal (`r = 8` em $\mathbb{Z}_N[\sqrt{2}]$ + `R_D` com Jacobi $(D/N)=-1$), **Fatoração pelo Defeito via MDC** e **Mapa de Células** + **Visualizador Geométrico de Anéis & Órbitas**;
   - Teste rápido determinístico em 64 bits + **Miller–Bach · GRH (2026)** + provas polinomiais determinísticas **Ciclotômico $\Phi_r$ + Recíprocos (Lenstra)** multi-worker em até 16 núcleos, pares recíprocos clássicos, AKS clássico e sinais opostos.
 - **Laboratório RSA & Algoritmo de Shor (`#rsa-shor`)**:
-  - Geração de cadeado RSA e cifra de mensagem + visualização de QFT quântica (entradas pequenas) e crivo **SIQS em WebAssembly SIMD (`dist/wasm_sieve.mjs`)** paralelizado em múltiplos *Web Workers*;
-  - Suíte matemática automatizada com **28.351 asserções verificadas** (`checks/math.mjs`: `25.812`, `checks/fast.mjs`: `2.519`, `checks/shor.mjs`: `20`).
+  - Pré-golpe paralelo de **Órbitas $R_D$ (Williams $p+1$ Estágios `1+2` + Pollard $p-1$ + MDC no Defeito)** capaz de quebrar chaves **RSA 256 / 512 / 1024 bits** vulneráveis ($p \pm 1$ suave) e decifrar a mensagem em **milissegundos** direto no browser (`~127 ms` medido em 1024b com `7` Workers);
+  - Geração de cadeado RSA e cifra de mensagem + visualização de QFT quântica (entradas pequenas) e crivo **SIQS em WebAssembly SIMD (`dist/wasm_sieve.mjs`)** paralelizado em múltiplos *Web Workers* para chaves fortes;
+  - Suíte matemática automatizada com **28.356 asserções verificadas** (`checks/math.mjs`: `25.812`, `checks/fast.mjs`: `2.519`, `checks/shor.mjs`: `25`).
 
 ### 2. Motor Nativo Rust + CUDA PTX (`rust-siqs/` · `SIQS v6`)
 Implementação *zero-crate* (`100% std` do Rust, carregando `nvcuda.dll` dinamicamente sem precisar instalar o CUDA Toolkit):
@@ -83,15 +85,20 @@ Detalhes técnicos completos em [`artefatos/relatorio_evolucao_siqs_v1_a_v6.md`]
 
 ## Como Baixar e Executar Localmente
 
-### Opção 1 — Binário Prontinho & Apresentações (Release `v6.1.0`)
-Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2, agora com `--automato` + `SIQS v6`), o pacote fonte `Automato_Primo_Teste_de_Primalidade_v3.zip` e as apresentações [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) / [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) na página de [**Releases (`v6.1.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v6.1.0).
+### Opção 1 — Binário Prontinho & Apresentações (Release `v6.2.0`)
+Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2, unificando `--automato`, pré-golpe em Órbita $R_D$ até 2048 bits e `SIQS v6`), o pacote fonte `Automato_Primo_Teste_de_Primalidade_v3.zip` e as apresentações [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) / [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) na página de [**Releases (`v6.2.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v6.2.0).
 
 ```powershell
 # Certificar primalidade determinística ou extrair fator em anéis (--automato) em GPU/CPU:
 .\automato-primo-siqs.exe --automato 1022117
-.\automato-primo-siqs.exe --automato 2305843009213693951   # M61 em Φ_167 (1,99s polinomial na RTX 3070!)
+.\automato-primo-siqs.exe --automato 2305843009213693951   # M61 em Φ_167 (1,54–1,99s polinomial na RTX 3070!)
 
-# Quebrar chave de 256 bits em ~4,7 segundos (com GPU NVIDIA + AVX2):
+# Quebrar chaves RSA 256 / 512 / 1024 bits com p+1 suave via Órbita R_D (6–53 ms!):
+.\automato-primo-siqs.exe --weak-bits 256
+.\automato-primo-siqs.exe --weak-bits 512
+.\automato-primo-siqs.exe --weak-bits 1024
+
+# Quebrar chave forte de 256 bits via SIQS v6 em ~4,0–4,7 s (com GPU NVIDIA + AVX2):
 .\automato-primo-siqs.exe 33062547644864169590385224505125030289665104742973447792110351610646928608549
 
 # Sortear e quebrar uma chave RSA de 256 ou 300 bits (use --cpu se não tiver GPU NVIDIA):
@@ -104,7 +111,7 @@ Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2, ago
 git clone https://github.com/DougPomp/automato-primo.git
 cd automato-primo
 
-# Rodar a suíte de 28.351 asserções matemáticas (requer Node.js):
+# Rodar a suíte de 28.356 asserções matemáticas (requer Node.js):
 node checks/math.mjs
 node checks/fast.mjs
 node checks/shor.mjs

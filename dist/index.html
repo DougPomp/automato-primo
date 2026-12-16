@@ -107,6 +107,9 @@
      <button type="button" id="rsa-rand-240" class="preset-accent">Desafio 240 bits</button>
      <button type="button" id="rsa-rand-256" class="preset-accent">Desafio 256 bits</button>
      <button type="button" id="rsa-rand-512" class="preset-accent">Desafio 512 bits</button>
+     <button type="button" id="rsa-weak-256" class="preset-accent">Órbita 256b (p+1 suave)</button>
+     <button type="button" id="rsa-weak-512" class="preset-accent">Órbita 512b (p+1 suave)</button>
+     <button type="button" id="rsa-weak-1024" class="preset-accent">Órbita 1024b (p+1 suave)</button>
     </div>
    </form>
    <div class="rsa-summary">
@@ -130,7 +133,7 @@
    <form id="shor-form" novalidate>
     <div class="fields shor-fields">
      <div class="number-field"><label for="shor-n">Módulo público alvo</label><div class="numeric-wrap"><span aria-hidden="true">N</span><input id="shor-n" type="text" inputmode="text" autocomplete="off" value="35" placeholder="Digite o N público"></div></div>
-     <div class="method-field"><label for="shor-mode">Motor de ataque</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="shor-mode"><option value="auto" selected>Automático</option><option value="mpqs">Crivo SIQS (128–512+ bits)</option><option value="chunks">Zero-Memória (Chunks)</option><option value="quantico">QFT Quântica (≤ 1.023)</option><option value="emulador">Emulador BSGS (≤ 40 bits)</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
+     <div class="method-field"><label for="shor-mode">Motor de ataque</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="shor-mode"><option value="auto" selected>Automático</option><option value="orbita">Órbitas Autômato (R_D · p±1 até 1024+ bits)</option><option value="mpqs">Crivo SIQS (128–512+ bits)</option><option value="chunks">Zero-Memória (Chunks)</option><option value="quantico">QFT Quântica (≤ 1.023)</option><option value="emulador">Emulador BSGS (≤ 40 bits)</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
      <div class="cores-field"><label for="shor-cores">Núcleos (SIQS)</label><div class="select-wrap"><svg class="ic"><use href="#i-sliders"/></svg><select id="shor-cores"><option value="1">1 núcleo</option><option value="2">2 núcleos</option><option value="4">4 núcleos</option><option value="8">8 núcleos</option><option value="max" selected>Máximo</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
      <button class="run" id="shor-run" type="submit"><svg class="ic"><use id="shor-run-icon" href="#i-play"/></svg><span id="shor-run-label">Quebrar com Shor</span></button>
     </div>
@@ -180,4 +183,4 @@
 <h3>Como funcionam os Anéis, Órbitas e o Anel Ciclotômico Φᵣ?</h3><p>O <strong>Autômato Primo</strong> dobra a evolução aditiva em anéis fechados: primeiro na órbita primária <strong>r = 8 (ℤ_N[√2])</strong> e em uma órbita ortogonal <strong>R_D</strong> com símbolo de Jacobi <strong>(D/N) = −1</strong> (capturando pseudoprimos de Carmichael como <strong>162.401</strong> e extraindo fatores diretamente pelo <strong>MDC do resíduo</strong>, como 1.013 em 1.022.117). Na prova polinomial, o modo <strong>Ciclotômico Φᵣ + Recíprocos (Lenstra)</strong> substitui Xʳ − 1 pelo polinômio irredutível <strong>Φᵣ(X)</strong> e distribui as bases em paralelo pelos núcleos do seu navegador.</p>
 <p>Todos os cálculos rodam neste navegador. Números grandes podem exigir bastante tempo e memória. Você pode interromper um teste a qualquer momento.</p></div></dialog>
 <noscript>Ative o JavaScript para executar o autômato neste navegador.</noscript>
-<script type="module" src="./app.mjs?v=15"></script></body></html>
+<script type="module" src="./app.mjs?v=16"></script></body></html>

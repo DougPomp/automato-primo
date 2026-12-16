@@ -13,10 +13,12 @@ import {
   createSiqsSieveGenerator,
   solveSiqsRelations,
   formatSiqsShorResult,
+  runOrbitStrikeJob,
 } from './shor.mjs';
 
 let activeSieveId = 0;
 let activePolyId = 0;
+let activeOrbitId = 0;
 
 self.onmessage = ({ data }) => {
   const { id, task = 'primality', n: raw, method } = data;
@@ -27,6 +29,10 @@ self.onmessage = ({ data }) => {
   }
   if (task === 'poly_stop') {
     if (activePolyId === id) activePolyId = 0;
+    return;
+  }
+  if (task === 'orbit_stop') {
+    if (activeOrbitId === id) activeOrbitId = 0;
     return;
   }
 
@@ -101,6 +107,18 @@ self.onmessage = ({ data }) => {
         id,
         result: { ...shorResult, rsaRecovery, elapsed: data.totalElapsed ?? (performance.now() - started) },
       });
+      return;
+    }
+
+    if (task === 'orbit_strike_seed') {
+      activeOrbitId = id;
+      const hit = runOrbitStrikeJob(raw, data.spec);
+      if (activeOrbitId !== id) return;
+      if (hit) {
+        self.postMessage({ type: 'orbit_hit', id, hit: { ...hit, factor: String(hit.factor) } });
+      } else {
+        self.postMessage({ type: 'orbit_miss', id });
+      }
       return;
     }
 

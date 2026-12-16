@@ -7,6 +7,7 @@ import {
   initSiqsContext,
   createSiqsAggregator,
   formatSiqsShorResult,
+  formatOrbitShorResult,
   recoverRsaFromFactors,
 } from './shor.mjs';
 import { fastDecide } from './fast.mjs';
@@ -98,6 +99,7 @@ function stopParallelSignals(id) {
   for (const w of workerPool) {
     try { w.postMessage({ id, task: 'siqs_stop' }); } catch {}
     try { w.postMessage({ id, task: 'poly_stop' }); } catch {}
+    try { w.postMessage({ id, task: 'orbit_stop' }); } catch {}
   }
 }
 
@@ -202,6 +204,45 @@ function handleWorkerMessage(worker, { data }) {
         n: job.n,
         workerIndex: job.retryRound * job.cores + w,
       });
+    }
+    return;
+  }
+
+  if (data.type === 'orbit_hit' && activeJob.orbit) {
+    const job = activeJob;
+    stopParallelSignals(job.id);
+    const shorResult = formatOrbitShorResult(job.n, data.hit, [], job.orbit.workers);
+    let rsaRecovery = null;
+    if (job.rsa?.e) {
+      rsaRecovery = recoverRsaFromFactors(shorResult.factors[0], shorResult.factors[1], job.rsa.e, job.rsa.cipherBlocks, job.rsa.width);
+    }
+    const elapsed = performance.now() - job.started;
+    finishRun();
+    showShorResult({ ...shorResult, rsaRecovery, elapsed });
+    return;
+  }
+
+  if (data.type === 'orbit_miss' && activeJob.orbit) {
+    const job = activeJob;
+    job.orbit.remaining--;
+    if (job.orbit.remaining <= 0) {
+      job.orbit = null;
+      if (job.mode === 'orbita') {
+        const bits = BigInt(job.n).toString(2).length;
+        const elapsed = performance.now() - job.started;
+        finishRun();
+        showShorResult({
+          status: 'not_vulnerable',
+          reason: 'orbita_sem_vulnerabilidade',
+          modeUsed: 'orbita_automato',
+          n: job.n,
+          steps: [`Escada R_D · Williams p+1 e Pollard p−1 concluídos em ${bits} bits (${job.cores} núcleos): nenhuma vulnerabilidade p±1/defeito detectada.`],
+          details: `Chave forte (${bits} bits): nenhuma vulnerabilidade p ± 1 ou defeito de órbita até B₂. Use "Automático" para acionar o crivo SIQS.`,
+          elapsed,
+        });
+        return;
+      }
+      launchParallelSiqs(job);
     }
     return;
   }
@@ -323,7 +364,7 @@ function handleWorkerMessage(worker, { data }) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=15', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=16', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -588,9 +629,11 @@ function updateShorHint() {
       ? 'Usa tabela Baby-Step Giant-Step na memória para encontrar o período até 40 bits.'
       : mode === 'chunks'
         ? 'Processa blocos sequenciais com memória constante O(1) (0 KB de tabela): ótimo até ~72 bits.'
-        : mode === 'mpqs'
-          ? 'SIQS Auto-Inicializável (código de Gray + Knuth–Schroeppel + varredura SWAR 32-bit em 1 núcleo): quebra 128 bits em ~0,2 s e 160 bits em menos de 1 s.'
-          : 'Escolhe automaticamente: QFT (≤ 10 bits), BSGS (≤ 34 bits), Chunks (≤ 72 bits) e SIQS (128–192+ bits).';
+        : mode === 'orbita'
+          ? 'Executa a Escada de Órbitas (r = 8 × R_D) + Williams p+1 (estágios 1+2 no anel R_D) e Pollard p−1 em paralelo: quebra chaves 256–1024+ bits p±1 suaves em milissegundos.'
+          : mode === 'mpqs'
+            ? 'Pré-golpe em Órbita R_D + SIQS Wasm SIMD 128-bit paralelo em múltiplos núcleos.'
+            : 'Escolhe automaticamente: QFT (≤ 10b), BSGS (≤ 34b), Chunks (≤ 72b), Pré-golpe em Órbitas R_D (milissegundos em p±1/defeito até 1024+ bits) e SIQS Wasm SIMD.';
 }
 
 function syncRsaPresets(pStr, qStr) {
@@ -743,13 +786,15 @@ function showShorResult(result) {
 
     const modeName = result.modeUsed === 'quantico'
       ? `QFT Quântica · ${result.qubits} qubits`
-      : result.modeUsed === 'mpqs'
-        ? `SIQS Wasm SIMD (${result.coresUsed && result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'}) · ${formatN(result.polys)} pol.`
-        : result.modeUsed === 'chunks'
-          ? `Zero-Memória em Chunks · ${formatN(result.chunks)} ${result.chunks === 1 ? 'bloco' : 'blocos'}`
-          : result.modeUsed === 'emulador'
-            ? 'Emulador de período (BSGS)'
-            : 'Triagem clássica de Shor';
+      : result.modeUsed === 'orbita_automato'
+        ? `${result.orbitMeta?.label ?? 'Órbita R_D'} (${result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'})`
+        : result.modeUsed === 'mpqs'
+          ? `SIQS Wasm SIMD (${result.coresUsed && result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'}) · ${formatN(result.polys)} pol.`
+          : result.modeUsed === 'chunks'
+            ? `Zero-Memória em Chunks · ${formatN(result.chunks)} ${result.chunks === 1 ? 'bloco' : 'blocos'}`
+            : result.modeUsed === 'emulador'
+              ? 'Emulador de período (BSGS)'
+              : 'Triagem clássica de Shor';
     $('shor-method-out').textContent = modeName;
 
     if (result.rsaRecovery?.isRsaSemiprime && result.rsaRecovery.validExponent) {
@@ -766,6 +811,11 @@ function showShorResult(result) {
       $('shor-vis-tag').textContent = `Q = ${formatN(result.visual.Q)} · r = ${formatN(result.visual.period)}`;
       $('shor-vis-summary').textContent = `Distribuição de probabilidade após a QFT (${result.visual.qubits} qubits): ${result.visual.period} picos de interferência construtiva.`;
       $('shor-vis-info').textContent = `Estado medido y = ${formatN(result.visual.measuredY)} de ${formatN(result.visual.Q)} · base a = ${formatN(result.a)}`;
+      drawShorVisual(result.visual);
+    } else if (result.visual?.kind === 'orbit_strike') {
+      $('shor-vis-tag').textContent = result.orbitMeta?.hitPrime ? `Primo suave ${formatN(result.orbitMeta.hitPrime)}` : 'Estágio 0 (MDC)';
+      $('shor-vis-summary').textContent = `Varredura nas órbitas quadráticas (r = 8 × R_D · Williams p+1 / Pollard p−1) antes de iniciar o crivo.`;
+      $('shor-vis-info').textContent = `${result.orbitMeta?.label ?? 'Órbita R_D'} capturou o divisor sem abrir matriz esparsa!`;
       drawShorVisual(result.visual);
     } else if (result.visual?.kind === 'mpqs') {
       $('shor-vis-tag').textContent = `${formatN(result.visual.relations)} relações · ${result.sieveKB} KB/núcleo`;
@@ -788,6 +838,13 @@ function showShorResult(result) {
       $('shor-vis-info').textContent = 'Nenhum disparo de QFT foi necessário.';
       drawShorVisual(null);
     }
+  } else if (result.status === 'not_vulnerable') {
+    shorPanel('outside', result.n, 'Chave forte nas órbitas', result.details, 'lock');
+    $('shor-method-out').textContent = 'Órbita R_D · Williams p+1 & Pollard p−1';
+    $('shor-vis-tag').textContent = 'Resistente p±1';
+    $('shor-vis-summary').textContent = 'Fatores de p ± 1 acima do limite B₂ testado no navegador.';
+    $('shor-vis-info').textContent = 'Para chaves fortes até ~240 bits, mude o motor para Automático (SIQS Wasm SIMD).';
+    drawShorVisual(null);
   } else if (result.status === 'prime') {
     shorPanel('prime_input', result.n, 'Entrada já é prima', result.details, 'prime');
     $('shor-method-out').textContent = 'Triagem clássica (Autômato Primo)';
@@ -806,6 +863,42 @@ function resolveCoreCount() {
   const val = $('shor-cores').value;
   if (val === 'max') return Math.max(2, Math.min(64, navigator.hardwareConcurrency || 8));
   return Math.max(1, Number(val) || 1);
+}
+
+function launchParallelSiqs(job) {
+  const nBig = BigInt(job.n);
+  const ctx = initSiqsContext(nBig);
+  if (ctx.earlyFactor) {
+    const shorResult = formatSiqsShorResult(job.n, {
+      factor: ctx.earlyFactor,
+      polys: 1,
+      relations: 1,
+      partials: 0,
+      fbSize: ctx.fbSize,
+      kMult: ctx.kMult,
+      sieveKB: 0,
+      historyBars: [],
+    }, job.cores);
+    let rsaRecovery = null;
+    if (job.rsa?.e) {
+      rsaRecovery = recoverRsaFromFactors(shorResult.factors[0], shorResult.factors[1], job.rsa.e, job.rsa.cipherBlocks, job.rsa.width);
+    }
+    const elapsed = performance.now() - job.started;
+    finishRun();
+    showShorResult({ ...shorResult, rsaRecovery, elapsed });
+    return;
+  }
+
+  job.agg = createSiqsAggregator(ctx);
+  shorPanel('running', job.n, 'Atacando…', `Iniciando SIQS paralelo em ${job.cores} núcleos…`, 'clock');
+  try {
+    const pool = ensureWorkerPool(job.cores);
+    for (let w = 0; w < job.cores; w++) {
+      pool[w].postMessage({ id: job.id, task: 'siqs_sieve', n: job.n, workerIndex: w });
+    }
+  } catch {
+    stopActive('error', 'Não foi possível iniciar o pool paralelo de Web Workers.', true);
+  }
 }
 
 function startShor() {
@@ -830,49 +923,49 @@ function startShor() {
     : null;
 
   const nBig = BigInt(n);
-  const wantParallelSiqs = cores > 1
+  const wantParallelOrbit = cores > 1
     && nBig > (1n << 72n)
     && nBig % 2n !== 0n
-    && (mode === 'auto' || mode === 'mpqs')
+    && (mode === 'auto' || mode === 'mpqs' || mode === 'orbita')
     && !['prime', 'probable'].includes(fastDecide(nBig).status);
 
-  if (wantParallelSiqs) {
-    const ctx = initSiqsContext(nBig);
-    const started = performance.now();
-    if (ctx.earlyFactor) {
-      const shorResult = formatSiqsShorResult(n, {
-        factor: ctx.earlyFactor,
-        polys: 1,
-        relations: 1,
-        partials: 0,
-        fbSize: ctx.fbSize,
-        kMult: ctx.kMult,
-        sieveKB: 0,
-        historyBars: [],
-      }, cores);
-      let rsaRecovery = null;
-      if (rsaPayload?.e) {
-        rsaRecovery = recoverRsaFromFactors(shorResult.factors[0], shorResult.factors[1], rsaPayload.e, rsaPayload.cipherBlocks, rsaPayload.width);
-      }
-      showShorResult({ ...shorResult, rsaRecovery, elapsed: performance.now() - started });
-      return;
-    }
-
-    const agg = createSiqsAggregator(ctx);
-    activeJob = { id, kind: 'shor', n, mode, cores, parallel: true, agg, rsa: rsaPayload, solving: false, lastUiUpdate: 0, started };
-    shorPanel('running', n, 'Atacando…', `Iniciando SIQS paralelo em ${cores} núcleos…`, 'clock');
+  if (wantParallelOrbit) {
+    const orbitSpecs = [
+      { kind: 'stage0_and_pm1' },
+      { kind: 'williams_seed', seed: 5 },
+      { kind: 'williams_seed', seed: 7 },
+      { kind: 'williams_seed', seed: 11 },
+      { kind: 'williams_seed', seed: 13 },
+      { kind: 'williams_seed', seed: 17 },
+      { kind: 'williams_seed', seed: 19 },
+    ];
+    const usedWorkers = Math.min(cores, orbitSpecs.length);
+    activeJob = {
+      id,
+      kind: 'shor',
+      n,
+      mode,
+      cores,
+      parallel: true,
+      orbit: { workers: usedWorkers, remaining: orbitSpecs.length },
+      rsa: rsaPayload,
+      solving: false,
+      lastUiUpdate: 0,
+      started: performance.now(),
+    };
+    shorPanel('running', n, 'Atacando…', `Escada de Órbitas R_D · Williams p+1 & Pollard p−1 em ${usedWorkers} núcleos…`, 'clock');
     $('shor-factors').hidden = true;
     $('shor-unlocked').hidden = true;
     $('shor-duration').textContent = '…';
     shorRunButton(true);
     clock = setInterval(() => {
       if (activeJob?.kind === 'shor') $('shor-duration').textContent = duration(performance.now() - activeJob.started);
-    }, 250);
+    }, 100);
 
     try {
-      const pool = ensureWorkerPool(cores);
-      for (let w = 0; w < cores; w++) {
-        pool[w].postMessage({ id, task: 'siqs_sieve', n, workerIndex: w });
+      const pool = ensureWorkerPool(Math.max(cores, usedWorkers));
+      for (let i = 0; i < orbitSpecs.length; i++) {
+        pool[i % usedWorkers].postMessage({ id, task: 'orbit_strike_seed', n, spec: orbitSpecs[i] });
       }
     } catch {
       stopActive('error', 'Não foi possível iniciar o pool paralelo de Web Workers.', true);
@@ -916,6 +1009,9 @@ for (const [id, tier] of [
   ['rsa-rand-240', '240'],
   ['rsa-rand-256', '256'],
   ['rsa-rand-512', '512'],
+  ['rsa-weak-256', 'weak_pp1_256'],
+  ['rsa-weak-512', 'weak_pp1_512'],
+  ['rsa-weak-1024', 'weak_pp1_1024'],
 ]) {
   $(id)?.addEventListener('click', () => {
     const pair = generateRsaPair(tier);

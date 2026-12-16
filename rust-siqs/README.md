@@ -51,13 +51,22 @@ Implementação nativa *zero-crate* (100% `std` do Rust, sem dependências exter
 & "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato 1022117
 & "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato 2305843009213693951
 & "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --automato --cpu 2147483647
+# 5. Pré-golpe cego via Órbita Quadrática R_D (Williams p+1 Estágio 1+2 até 2048 bits · ~6–53 ms!):
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --weak-bits 256
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --weak-bits 512
+& "C:\Users\Doug\Documents\Automato-Primo\rust-siqs\target\release\automato-primo-siqs.exe" --weak-bits 1024
 ```
 
-## Módulo `--automato`: Certificação em Anéis (`automato_cyclotomic_u64`)
+## Módulo `--automato` & Pré-Golpe de Órbita `R_D` para RSA (até 2048+ bits)
 
 Além do motor `SIQS v6`, o mesmo binário implementa as evoluções de **Anéis e Órbitas do Autômato Primo**:
-- **Escada Ortogonal `r = 8 × R_D` + MDC no Defeito**: captura instantaneamente pseudoprimos de Carmichael (ex.: `162.401`) e extrai fatores diretamente do resíduo (ex.: `1.022.117 = 1.013 × 1.009` em `0,037 ms`, `663.805.468.801 = 138.264.001 × 4.801` em `0,261 ms`).
-- **Kernel CUDA PTX `automato_cyclotomic_u64` (`Mont64`)**: distribui todas as bases recíprocas de $\Phi_r(X)$ com cota exata de Lenstra pelos SMs da GPU. Em **$M_{61} = 2.305.843.009.213.693.951$ (61 bits · 19 dígitos)** no anel $\Phi_{167}$ (`14.488` bases), a RTX 3070 certifica em **`1,9853 s`** polinomiais (`2,8704 s` totais) vs **`9,9813 s`** polinomial em 16 threads CPU (**`5,03×`** mais rápido).
+- **Escada Ortogonal `r = 8 × R_D` + MDC no Defeito**: captura instantaneamente pseudoprimos de Carmichael (ex.: `162.401`) e extrai fatores diretamente do resíduo (ex.: `1.022.117 = 1.013 × 1.009` em `0,03 ms` na entrada de fatoração).
+- **Pré-Golpe Paralelo `MontWide` (2304 bits na stack) — Órbita Quadrática $R_D$ (Williams $p+1$) + Pollard $p-1$ (`Estágio 1+2` com roda $D=210$):** antes de acionar o `SIQS v6`, 7 threads atacam em paralelo com sementes $P \in \{5,7,11,13,17,19\}$ e base $2$:
+  - **`--weak-bits 256`** ($p+1$ suave até `4.000`): **`6,32 ms`** (`P = 11`);
+  - **`--weak-bits 512`** ($p+1$ suave até `8.000`): **`15,33 ms`** (`P = 13`);
+  - **`--weak-bits 1024`** (`309` dígitos, $p+1$ suave até `16.000`): **`53,14 ms`** (`P = 13`).
+  - Chaves RSA fortes aleatórias passam pelo pré-golpe em **`~20 ms`** (256b) e seguem direto ao `SIQS v6` (`4,002 s` a `460.796 pol./s` em `33062547...`).
+- **Kernel CUDA PTX `automato_cyclotomic_u64` (`Mont64`)**: distribui todas as bases recíprocas de $\Phi_r(X)$ com cota exata de Lenstra pelos SMs da GPU. Em **$M_{61} = 2.305.843.009.213.693.951$ (61 bits · 19 dígitos)** no anel $\Phi_{167}$ (`14.488` bases), a RTX 3070 certifica em **`1,54–1,99 s`** polimoniais vs **`9,9813 s`** em 16 threads CPU (**`5,03×`+ mais rápido**).
 
 ---
 
