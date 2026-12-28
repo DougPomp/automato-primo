@@ -6,7 +6,7 @@
 [![Apresentação Geral](https://img.shields.io/badge/Slides_Gerais-14_P%C3%A1ginas_PDF-0ea5e9?style=for-the-badge)](Apresentacao_Automato_Primo.pdf)
 [![Certificador Ciclotômico](https://img.shields.io/badge/ECPP_2048b_%2B_APR--CL_8192b_%2B_M44497-Rust_Zero--Crate-06b6d4?style=for-the-badge)](#2-certificador-determinístico-ciclotômico--ecpp-em-rust-puro-rust-cyclotomic--v90)
 [![Motor Nativo](https://img.shields.io/badge/SIQS_v6_%2B_--automato-Rust_%2B_CUDA_PTX-f59e0b?style=for-the-badge)](#3-motor-nativo-rust--cuda-ptx-rust-siqs--siqs-v6)
-[![Release v9.0.1](https://img.shields.io/badge/Release_Bin%C3%A1rio-v9.0.1-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.0)
+[![Release v9.0.1](https://img.shields.io/badge/Release_Bin%C3%A1rio-v9.0.1-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.1)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25724652.svg)](https://doi.org/10.5281/zenodo.25724652)
 [![ORCID](https://img.shields.io/badge/ORCID-0009--0005--0398--3895-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0009-0005-0398-3895)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
@@ -39,7 +39,7 @@
   - PDF widescreen: [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) · [Abrir direto no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Foco_Automato_Primo.pdf)
   - Slides HTML/SVG interativos: [Abrir no navegador (`apresentacao-automato.html`)](https://dougpomp.github.io/automato-primo/apresentacao-automato.html) · Código editável em [`artefatos/apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html)
   - Documento matemático formal: [`artefatos/teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)
-  - Relatório do motor determinístico `rust-cyclotomic` (`v3 + ECPP`): [`artefatos/relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md) · **15 certificados JSON auditados** em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/)
+  - Relatório do motor determinístico `rust-cyclotomic` (`v9.0`): [`artefatos/relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md) · **15 certificados JSON** em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/) e **8 certificados bundled** em [`dist/certs/`](dist/certs/)
 - **Apresentação Geral do Ecossistema (`SIQS v6` + `RSA-100` · `14` Slides):**
   - PDF widescreen: [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) · [Abrir direto no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Automato_Primo.pdf)
   - Slides HTML/SVG interativos: [Abrir no navegador (`apresentacao.html`)](https://dougpomp.github.io/automato-primo/apresentacao.html) · Código editável em [`artefatos/apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)
@@ -53,15 +53,28 @@
 
 ---
 
-## Registro Científico, Citação & Manuscrito Acadêmico
+## Scientific Documentation & Publications
+
+Todos os documentos abaixo estão classificados com rigor segundo seu estágio real de publicação (**nenhum** item desta lista é apresentado como *Peer-reviewed Article*).
+
+| Documento | Caminho | Status | Descrição |
+| :--- | :--- | :--- | :--- |
+| **Autômato Primo `v9.0.1`** | [Zenodo `10.5281/zenodo.25724652`](https://doi.org/10.5281/zenodo.25724652) | **Software Release** | Depósito persistente da versão `v9.0.1` (Concept DOI `10.5281/zenodo.25724651`). **Nota:** DOI identifica arquivamento, **não** revisão por pares. |
+| **Manuscrito Modular (EN)** | [`paper/en/Automato_Primo_EN.pdf`](paper/en/Automato_Primo_EN.pdf) · [`paper/en/Automato_Primo_EN.tex`](paper/en/Automato_Primo_EN.tex) · [`paper/main.tex`](paper/main.tex) | **Scientific Manuscript / Preprint** | Versão em inglês (`17` págs, 9 seções, TikZ em escala de cinza, 24 refs Crossref/Zenodo). |
+| **Manuscrito Modular (PT-BR)** | [`paper/pt-BR/Automato_Primo_PT.pdf`](paper/pt-BR/Automato_Primo_PT.pdf) · [`paper/pt-BR/Automato_Primo_PT.tex`](paper/pt-BR/Automato_Primo_PT.tex) | **Scientific Manuscript / Preprint** | Versão equivalente 1:1 em português (`18` págs, mesmas seções, tabelas, figuras e ressalvas). |
+| **Build Unificado (`main.tex`)** | [`paper/build/Automato_Primo_Manuscrito.pdf`](paper/build/Automato_Primo_Manuscrito.pdf) | **Preprint** | Saída de compilação de `paper/main.tex` (`17` págs, Tectonic 0.17.0). |
+| **Pacote Acadêmico (Overleaf)** | [`Automato_Primo_Academic_Package.zip`](Automato_Primo_Academic_Package.zip) | **Scientific Manuscript** | Pacote autocontido (fontes LaTeX, figuras, tabelas, PDFs, suplementares e `CHECKLIST_SUBMISSAO.md`). |
+| **Instruções de Compilação** | [`paper/README.md`](paper/README.md) · [`paper/Makefile`](paper/Makefile) | **Technical Report** | Como compilar localmente via `tectonic`, `latexmk`, `pdflatex+bibtex` ou importar no Overleaf. |
+| **Revisão Acadêmica & Pendências** | [`REVISAO_ACADEMICA.md`](REVISAO_ACADEMICA.md) · [`paper/supplementary/`](paper/supplementary/) | **Technical Report** | Auditoria do repo, pendências matemáticas, verificação BibTeX, comparação de 8 revistas e checklist de submissão. |
+| **Teoria Formal de Anéis & Órbitas** | [`artefatos/teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md) | **Technical Report** | Notas matemáticas consolidadas do sistema (`r = 8`, `R_D`, `Φᵣ`, `v9.0`). |
+| **Relatório Ciclotômico & ECPP** | [`artefatos/relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md) | **Technical Report** | Engenharia e benchmarks de `rust-cyclotomic/` (`v3` → `v9.0`). |
+| **Relatório SIQS `v1`→`v6`** | [`artefatos/relatorio_evolucao_siqs_v1_a_v6.md`](artefatos/relatorio_evolucao_siqs_v1_a_v6.md) | **Technical Report** | Histórico de fatoração `SIQS v6` e validação `RSA-100` (fora do escopo do manuscrito de primalidade). |
+| **Análise Histórica `v2`** | [`artefatos/analise_automato_primo_v2.md`](artefatos/analise_automato_primo_v2.md) | **Technical Report** | Auditoria matemática original da versão `v2` (referência histórica). |
+| **Apresentações `16:9` (PDF)** | [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) · [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) | **Technical Report** | Slides de divulgação (`15` e `14` págs; versões originais preservadas). |
+| **Histórico & Citação** | [`CHANGELOG.md`](CHANGELOG.md) · [`CITATION.cff`](CITATION.cff) · [`.zenodo.json`](.zenodo.json) | **Software Release** | Linha do tempo real de versões e metadados de citação CFF 1.2.0 / Zenodo. |
 
 - **Autor:** Douglas Pompermayer (*Pesquisador Independente*) · **ORCID:** [`0009-0005-0398-3895`](https://orcid.org/0009-0005-0398-3895)
-- **Software Arquivado (Zenodo):** versão `v9.0.1` · **DOI:** [`10.5281/zenodo.25724652`](https://doi.org/10.5281/zenodo.25724652) *(nota: o DOI identifica o depósito persistente do software; não constitui revisão por pares, assinatura digital ou aprovação científica)*
-- **Pacote do Artigo Científico (*Autômato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers*):**
-  - Preprint formatado em PDF (`7` páginas A4): [`paper/Automato_Primo_Preprint_v9.pdf`](paper/Automato_Primo_Preprint_v9.pdf)
-  - Manuscrito LaTeX completo (Overleaf / `arXiv cs.MS`): [`paper/automato_primo_paper.tex`](paper/automato_primo_paper.tex) + [`paper/references.bib`](paper/references.bib)
-  - Outline executivo bilíngue (PT/EN), estratégia editorial e checklist: [`paper/outline_executivo.md`](paper/outline_executivo.md)
-  - Metadados de citação automática (GitHub/Zenodo): [`CITATION.cff`](CITATION.cff)
+- **Compilação rápida do manuscrito:** consulte [`paper/README.md`](paper/README.md) (`tectonic`, `latexmk` ou importação direta de [`Automato_Primo_Academic_Package.zip`](Automato_Primo_Academic_Package.zip) no Overleaf).
 
 ---
 
@@ -83,7 +96,7 @@ Leia os termos completos em [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md) e [
 - **Topo único & Tour Interativo (`dist/tour.mjs`)**:
   - Navegação em cápsula flutuante (`Como Funciona` · `Laboratório` · `RSA & Shor`) + badge ao vivo de GPU (`WebGPU` lazy-init / `Execução local`);
   - 4 animações contínuas lentas com auto-play (`9 s`/etapa), controle manual de dobramento (`0% → 100%`) e navegação focada em `Etapa anterior` / `Próxima etapa`.
-- **Certificação Determinística Rust WebAssembly Multi-Worker (`dist/cyclotomic.wasm` · `796,7 KB` / `815.845 B` raw | `445,5 KB` gzip-9 | `400,6 KB` brotli-11 · `18` exports)**:
+- **Certificação Determinística Rust WebAssembly Multi-Worker (`dist/cyclotomic.wasm` · `796,7 KiB` / `815.845 B` raw | `445,3 KiB` gzip-9 local · `18` exports)**:
   - O mesmo núcleo *zero-crate* de `rust-cyclotomic/` compilado para **`wasm32-unknown-unknown`** (sem `wasm-bindgen`, sem `SharedArrayBuffer`, zero servidor) com **`WebAssembly.Module` compilado 1 única vez** e compartilhado entre todos os Workers via `postMessage` (**`1` fetch**): **APR-CL** (com **Passo 5 paralelo fatiado** em `wasm_aprcl_step5_chunk`), **ECPP multi-Worker** (`wasm_ecpp_preflight` → `search_chunk` → `build_step` → `finalize` sobre **`1.638` discriminantes Hilbert+Weber** + ECM Estágio 1), **`phi-opt`** e **Formas Especiais (`Mersenne`, `Proth`, `Pépin`, `LLR`)** — certificando **`M₁₉₉₃₇` (`6.002` dígitos)** em **`2,27 s`** direto no navegador!
   - **Parser seguro de expressões (`parseMathExpr`, zero `eval`/`Function`, teto `131.072b`)**, prévia dinâmica `#expr-preview` e tooltips `.num-tip` em `#result-n`/`#map-n`/`#orbit-summary`;
   - **Auditor Independente de Certificados JSON (`8` certs em `dist/certs/`, paralelo em `ECPP` e `APR-CL` incluindo Passo 5)**: valida `prime_2048b_ecpp.json` (`141,0 KB`, 71 passos, `5,88 s` 1t Wasm), `prime_2048b_aprcl.json` (`40,4 KB`, 399 somas + Passo 5 paralelo), `prime_19937b_mersenne.json` (`6,1 KB`, `2,55 s` Wasm), e **Simular Adulteração (1 dígito)** rejeitado nos **4/4 schemas** (`ecpp`, `aprcl`, `phi-opt`, `special`).
@@ -155,7 +168,7 @@ Detalhes técnicos completos em [`artefatos/relatorio_evolucao_siqs_v1_a_v6.md`]
 ## Como Baixar e Executar Localmente
 
 ### Opção 1 — Binários Prontinhos, Apresentações & Checksums (Release `v9.0.0`)
-Baixe `automato-primo-cyclotomic.exe` (Windows x64 *zero-crate*, `1.313.559 B` — **ECPP 2.048b** com `1.638` discriminantes, **APR-CL `T_TABLE` 8.278b**, Toom-3 + Goldilocks NTT e **Formas Especiais `M₄₄₄₉₇`**), `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2 com checagem CPUID em runtime, `874.949 B`), `Apresentacao_Foco_Automato_Primo.pdf`, `Apresentacao_Automato_Primo.pdf` e `SHA256SUMS.txt` na página de [**Releases (`v9.0.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.0).
+- **Release `v9.0.1`** contém correções web e arte ([`releases/tag/v9.0.1`](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.1)); os **binários pré-compilados `.exe`, PDFs e `SHA256SUMS.txt`** estão anexados à [**Release `v9.0.0`**](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.0): `automato-primo-cyclotomic.exe` (Windows x64 *zero-crate*, `1.313.559 B`), `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2 com checagem CPUID em runtime, `874.949 B`), `Apresentacao_Foco_Automato_Primo.pdf`, `Apresentacao_Automato_Primo.pdf` e `SHA256SUMS.txt`.
 
 ```powershell
 # Certificar primalidade determinística ou extrair fator em anéis (--automato) em GPU/CPU:
@@ -208,13 +221,15 @@ cargo build --release
 - [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica geral do ecossistema (`14` páginas `16:9`, Pascal + Kronecker + SIQS `v6` + RSA-100 + WebGPU + `rust-cyclotomic` Wasm `v9.0`).
 - [`dist/`](dist/) — Aplicação Web estática `v9.0` servida no GitHub Pages:
   - `index.html`, `style.css`, `app.mjs`, `worker.mjs` — interface em 3 abas, parser seguro de expressões (`parseMathExpr`), Auditor paralelo nos 4 schemas (`ecpp`, `aprcl`, `phi-opt`, `special`) e pool reutilizável com `WebAssembly.Module` compartilhado;
-  - `cyclotomic.wasm` (`796,7 KB` / `815.845 B` raw | `445,5 KB` gzip-9 | `400,6 KB` brotli-11) + `cyclotomic_wasm.mjs` + `certs/` — motor determinístico `rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer` (`18` exports) e **8 certificados** de demonstração;
+  - `cyclotomic.wasm` (`796,7 KiB` / `815.845 B` raw | `445,3 KiB` gzip-9 local) + `cyclotomic_wasm.mjs` + `certs/` — motor determinístico `rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer` (`18` exports) e **8 certificados** de demonstração;
   - `tour.mjs` — Tour Interativo (`Como Funciona`) com 4 animações contínuas lentas;
   - `webgpu_sieve.mjs` — *compute shader* WGSL para peneira SIQS híbrida na GPU;
   - `wasm_sieve.mjs`, `shor.mjs`, `engine.mjs`, `fast.mjs`, `mapa.mjs` — núcleos exatos em `BigInt` e WebAssembly SIMD.
-- [`checks/`](checks/) — Suíte automatizada de verificação matemática (`cyclotomic.mjs`, `math.mjs`, `fast.mjs`, `shor.mjs` — `28.371` asserções JS + testes Wasm `31b–1.024b`).
+- [`checks/`](checks/) — Suíte automatizada de verificação matemática (`cyclotomic.mjs`, `math.mjs`, `fast.mjs`, `shor.mjs` — `28.371` asserções JS + testes Wasm **`31b–19.937b`** cobrindo 8 certs, `special`, `PoC4–PoC8` e 4/4 tamper).
+- [`paper/`](paper/) — Manuscrito científico modular bilíngue (`main.tex`, `en/`, `pt-BR/`, `sections/`, `figures/`, `tables/`, `references.bib`, `supplementary/`, `Makefile`, `README.md`, PDFs compilados via Tectonic 0.17.0).
+- [`Automato_Primo_Academic_Package.zip`](Automato_Primo_Academic_Package.zip) · [`REVISAO_ACADEMICA.md`](REVISAO_ACADEMICA.md) · [`CHANGELOG.md`](CHANGELOG.md) — Pacote acadêmico autocontido (importável no Overleaf), relatório final de prontidão acadêmica e histórico de versões.
 - [`rust-cyclotomic/`](rust-cyclotomic/) — Certificador determinístico *zero-crate* em Rust puro (`ECPP` **`2.048b`** com **`1.638`** discriminantes Hilbert+Weber, `APR-CL` `T_TABLE` até **`8.278b`**, `Toom-3` + `Goldilocks NTT`, **Formas Especiais `M₄₄₄₉₇`**, `23/23` testes lib + `27/27` bin e **15 certificados JSON** em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/)).
 - [`rust-siqs/`](rust-siqs/) — Motor nativo *zero-crate* com módulo `--automato` (`automato_cyclotomic_u64` PTX) + SIQS `v6` em Rust + PTX (`src/main.rs`, `src/cuda_sieve.rs`).
-- [`artefatos/`](artefatos/) — Teoria formal ([`teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)), relatório ciclotômico ([`relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md)), slides editáveis ([`apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html) e [`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, capturas `v7.0`/`v8.0` ([`artefatos/capturas_interface/`](artefatos/capturas_interface/)) e scripts comparativos de benchmark.
+- [`artefatos/`](artefatos/) — Arte generativa ([`automato_primo_capa.png`](artefatos/automato_primo_capa.png)), teoria formal ([`teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)), relatório ciclotômico ([`relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md)), slides editáveis ([`apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html) e [`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, capturas (`v7.0`/`v8.0` em [`artefatos/capturas_interface/`](artefatos/capturas_interface/)) e scripts históricos de benchmark.
 - [`.github/workflows/`](.github/workflows/) — CI automático (`ci.yml`: Rust `cargo test --release` + `wasm32` + `rust-siqs` + Node 24 `checks/*.mjs`) e deploy endurecido no GitHub Pages (`pages.yml`, actions pinadas por SHA).
 - [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md), [`NOTICE`](NOTICE) — Termos de licenciamento não-comercial e reserva integral de patentes.
