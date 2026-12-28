@@ -1,0 +1,26 @@
+\section{Conclusion and Editorial Declarations}
+\label{sec:conclusion}
+
+We have documented \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available computational environment that brings visual exploration of primality screening together with unconditional deterministic primality certification and independent JSON certificate auditing inside standard web browsers. Compiled from zero-dependency Rust to a single $815{,}845$-byte WebAssembly module ($18$ exports, no \texttt{SharedArray\-Buffer}), the platform executes \texttt{phi-opt}, APR--CL, Hilbert+Weber ECPP, and special-form provers directly on the client while separating probabilistic, GRH-conditional, and unconditional guarantees explicitly.
+
+Future work within this primality-certification scope includes (i) automating reproducible benchmark collection across Linux/ARM64/x86\_64 platforms, (ii) publishing an independent non-Rust reference verifier (e.g., Python or \texttt{PARI/GP}) for \texttt{automato-primo-\allowbreak cert-v1}, (iii) completing the formal proofs and $\mathbb{Z}[X]$ Weber cross-checks listed in \texttt{PENDENCIAS\_\allowbreak MATEMATICAS.md}, and (iv) adding a completed \texttt{v9.0} $4{,}096$-bit APR--CL measurement and bundled $M_{44497}$ certificate.
+
+\subsection*{Data, Code, and Software Availability}
+\begin{itemize}
+  \item \textbf{Interactive Web Application:} \url{https://dougpomp.github.io/automato-primo/}
+  \item \textbf{Source Code \& Continuous Integration:} \url{https://github.com/DougPomp/automato-primo} (branch/tag \texttt{v9.0.1})
+  \item \textbf{Persistent Software Archive (Zenodo):} Version DOI \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652} (release \texttt{v9.0.1}, 2026-12-28); Concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651} \cite{pompermayer2026zenodo}.
+  \item \textbf{Important Archival Notice:} A Zenodo DOI provides persistent identification and citability for the archived software snapshot; it does \emph{not} constitute peer review, originality certification, or scientific endorsement. Note also that the current Zenodo deposit metadata spells the creator surname as \emph{``Pompemayer''} (to be corrected externally by the author).
+  \item \textbf{Author Identifier (ORCID):} \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895} (Douglas Pompermayer, Independent Researcher; corresponding author e-mail: \texttt{[author e-mail to be confirmed]}).
+  \item \textbf{Licensing and Patent Reservation:} Source-available strictly for personal, educational, academic, non-profit research, and demonstration use. Commercial use requires prior written authorization, and \textbf{no patent license is granted}. See \texttt{LICENSE}, \texttt{PATENTS.md}, and \texttt{NOTICE} in the repository.
+\end{itemize}
+
+\subsection*{Editorial Declarations}
+\begin{itemize}
+  \item \textbf{Funding:} \emph{[Pending author confirmation.]}
+  \item \textbf{Conflicts of Interest:} \emph{[Pending author confirmation.]}
+  \item \textbf{Acknowledgments:} \emph{[Pending author confirmation.]}
+  \item \textbf{Author Contributions:} \emph{[Pending author confirmation.]}
+  \item \textbf{Use of Artificial Intelligence Tools:} \emph{[Pending author confirmation.]}
+  \item \textbf{Prior Submission Disclosure:} As noted in \texttt{REVISTAS\_\allowbreak E\_\allowbreak SUBMISSAO.md} (in \texttt{paper/\allowbreak supplementary/}), a descriptive manuscript has been submitted for preliminary editorial screening to \emph{Mathematics of Computation} (AMS); no simultaneous duplicate submission to another peer-reviewed venue should be made while that process remains open.
+\end{itemize}

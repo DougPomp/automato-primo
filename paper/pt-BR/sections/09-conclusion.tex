@@ -1,0 +1,26 @@
+\section{Conclus\~ao e Declara\c{c}\~oes Editoriais}
+\label{sec:conclusion}
+
+Documentamos o \emph{Aut\^omato Primo} (\texttt{v9.0.1}), um ambiente computacional interativo e de c\'odigo-fonte dispon\'ivel que re\'une explora\c{c}\~ao visual de triagem de primalidade, certifica\c{c}\~ao determin\'istica incondicional e auditoria independente de certificados JSON diretamente em navegadores web padr\~ao. Compilada a partir de Rust sem depend\^encias externas para um \'unico m\'odulo WebAssembly de $815.845$~bytes ($18$ \textit{exports}, sem \texttt{SharedArray\-Buffer}), a plataforma executa \texttt{phi-opt}, APR--CL, ECPP com Hilbert+Weber e provadores de formas especiais no cliente, distinguindo explicitamente garantias probabil\'isticas, condicionais sob GRH e incondicionais.
+
+Trabalhos futuros dentro deste escopo de certifica\c{c}\~ao de primalidade incluem (i) automatizar a coleta reproduz\'ivel de benchmarks em plataformas Linux/ARM64/x86\_64, (ii) publicar um verificador de refer\^encia independente fora de Rust (ex.: Python ou \texttt{PARI/GP}) para \texttt{automato-primo-\allowbreak cert-v1}, (iii) concluir as demonstra\c{c}\~oes formais e verifica\c{c}\~oes cruzadas em $\mathbb{Z}[X]$ dos polin\^omios de Weber listadas em \texttt{PENDENCIAS\_\allowbreak MATEMATICAS.md} e (iv) adicionar a medi\c{c}\~ao completa de APR--CL $4.096$ bits na \texttt{v9.0} e o certificado empacotado de $M_{44497}$.
+
+\subsection*{Disponibilidade de Dados, C\'odigo e Software}
+\begin{itemize}
+  \item \textbf{Aplica\c{c}\~ao Web Interativa:} \url{https://dougpomp.github.io/automato-primo/}
+  \item \textbf{C\'odigo-Fonte e Integra\c{c}\~ao Cont\'inua:} \url{https://github.com/DougPomp/automato-primo} (branch/tag \texttt{v9.0.1})
+  \item \textbf{Arquivo Persistente de Software (Zenodo):} Version DOI \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652} (vers\~ao \texttt{v9.0.1}, 2026-12-28); Concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651} \cite{pompermayer2026zenodo}.
+  \item \textbf{Aviso Importante sobre Arquivamento:} um DOI do Zenodo fornece identifica\c{c}\~ao persistente e citabilidade para a vers\~ao arquivada do software; ele \emph{n\~ao} constitui revis\~ao por pares, certifica\c{c}\~ao de originalidade nem endosso cient\'ifico. Registre-se ainda que os metadados atuais no Zenodo grafam o sobrenome do criador como \emph{``Pompemayer''} (corre\c{c}\~ao externa pendente pelo autor).
+  \item \textbf{Identificador de Autoria (ORCID):} \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895} (Douglas Pompermayer, Pesquisador Independente; e-mail: \texttt{[e-mail a confirmar pelo autor]}).
+  \item \textbf{Licenciamento e Reserva de Patentes:} c\'odigo-fonte dispon\'ivel estritamente para uso pessoal, educacional, acad\^emico, pesquisa sem fins lucrativos e demonstra\c{c}\~ao. O uso comercial exige autoriza\c{c}\~ao pr\'evia por escrito e \textbf{nenhuma licen\c{c}a de patente \'e concedida}. Consulte \texttt{LICENSE}, \texttt{PATENTS.md} e \texttt{NOTICE} no reposit\'orio.
+\end{itemize}
+
+\subsection*{Declara\c{c}\~oes Editoriais}
+\begin{itemize}
+  \item \textbf{Financiamento:} \emph{[Pendente de confirma\c{c}\~ao final do autor.]}
+  \item \textbf{Conflitos de Interesse:} \emph{[Pendente de confirma\c{c}\~ao final do autor.]}
+  \item \textbf{Agradecimentos:} \emph{[Pendente de confirma\c{c}\~ao final do autor.]}
+  \item \textbf{Contribui\c{c}\~oes de Autoria:} \emph{[Pendente de confirma\c{c}\~ao final do autor.]}
+  \item \textbf{Uso de Ferramentas de Intelig\^encia Artificial:} \emph{[Pendente de confirma\c{c}\~ao final do autor.]}
+  \item \textbf{Divulga\c{c}\~ao de Submiss\~ao Pr\'evia:} conforme registrado em \texttt{REVISTAS\_\allowbreak E\_\allowbreak SUBMISSAO.md} (em \texttt{paper/\allowbreak supplementary/}), um manuscrito descritivo foi submetido para triagem editorial preliminar \`a revista \emph{Mathematics of Computation} (AMS); n\~ao deve ser realizada submiss\~ao simult\^anea duplicada a outro peri\'odico revisado por pares enquanto esse processo permanecer aberto.
+\end{itemize}

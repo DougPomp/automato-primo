@@ -1,0 +1,46 @@
+\section{Resultados Experimentais e Metadados de Reprodutibilidade}
+\label{sec:experiments}
+
+Todos os tempos reportados nesta se\c{c}\~ao s\~ao classificados como \emph{[Resultado computacional]} e acompanhados dos metadados do ambiente de execu\c{c}\~ao registrados durante a verifica\c{c}\~ao.
+
+\subsection{Ambiente Experimental}
+
+Salvo indica\c{c}\~ao contr\'aria para a s\'erie hist\'orica \texttt{v3}, as medi\c{c}\~oes foram coletadas em:
+\begin{itemize}
+  \item \textbf{CPU:} 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30\,GHz ($8$ n\'ucleos f\'isicos / $16$ threads l\'ogicas);
+  \item \textbf{Mem\'oria:} $31{,}7$~GB RAM;
+  \item \textbf{Sistema Operacional:} Microsoft Windows~11 (\texttt{NT 10.0.26300.0});
+  \item \textbf{Compilador Rust:} \texttt{rustc 1.100.1 (20ddd0171 2026-11-25)}, compilado com \texttt{--release} (\texttt{opt-level = 3}, \texttt{lto = "fat"}, \texttt{codegen-units = 1}, \texttt{panic = "abort"});
+  \item \textbf{Runtime / Navegador:} Node.js \texttt{v24.22.3} e navegador baseado em Chromium no GitHub Pages ($8$--$12$ Web Workers);
+  \item \textbf{Data de Verifica\c{c}\~ao e Vers\~ao:} 28 de dezembro de 2026; release \texttt{v9.0.0}/\texttt{v9.0.1} \cite{pompermayer2026zenodo} (nota: a Release \texttt{v9.0.1} no GitHub cont\'em a tag atualizada sem bin\'arios reanexados; ver \texttt{AUDITORIA\_REPOSITORIO.md}).
+\end{itemize}
+
+\subsection{Tamanho do M\'odulo WebAssembly e Transpar\^encia em Bytes}
+
+Medido diretamente em disco em 2026-12-28, o m\'odulo compilado \texttt{dist/cyclotomic.wasm} ($18$ \textit{exports}) ocupa \textbf{$815.845$~bytes brutos ($796{,}7$~KiB)}. Comprimido localmente com \texttt{gzip -9} (Python \texttt{zlib}), mede \textbf{$455.943$~bytes ($445{,}3$~KiB)}; documentos anteriores reportaram $456.226$~B ($445{,}5$~KiB) ou $458.009$~B ($447{,}3$~KiB, refletindo a codifica\c{c}\~ao gzip de transfer\^encia HTTP servida pelo GitHub Pages), e \texttt{brotli -11} mede aproximadamente $410.182$~B ($400{,}6$~KiB). Nos testes no navegador real, o m\'odulo \'e buscado exatamente uma vez (\texttt{wasm\_fetch\_count = 1}).
+
+\subsection{Microbenchmarks de Aritm\'etica de Baixo N\'ivel}
+
+A \cref{tab:microbench} apresenta os microbenchmarks isolados que orientaram os limiares de despacho em \texttt{bigint.rs}: a redu\c{c}\~ao REDC escolar supera Karatsuba--Hensel at\'e $k = 64$ ($4.096$~bits), justificando o cruzamento em $k \ge 80$; \texttt{BarrettCtx} em forma normal supera \texttt{MontCtx + from\_mont\_into} no Passo~5 do APR--CL por $1{,}72\times$--$3{,}79\times$; e a NTT de Goldilocks de $1$ primo supera Toom-3 em $k = 512$ ($32.768$~bits) por $2{,}29\times$. O ajuste de \texttt{NTT\_THRESHOLD} de $160$ para $384$ reduziu o tempo de prova de $M_{19937}$ de $8.366{,}8$~ms para $1.178{,}4$~ms ($7{,}10\times$).
+
+\input{\tabdir/tab_microbench_pt.tex}
+
+\subsection{Benchmarks de Prova e Auditoria (\texttt{v9.0} vs.\ S\'erie Hist\'orica \texttt{v3})}
+
+A \cref{tab:benchmarks} separa estritamente a vers\~ao atual \texttt{v9.0.0}/\texttt{v9.0.1} (Painel~A: $12$ threads nativas, $1.638$ discriminantes Hilbert+Weber, Wasm no navegador) da s\'erie hist\'orica \texttt{v3} (Painel~B: $16$ threads nativas, apenas $420$ polin\^omios de Hilbert, CLI nativo). A \'unica execu\c{c}\~ao n\~ao conclu\'ida na \texttt{v9.0} --- APR--CL em $2^{4096}-2549$ --- foi interrompida no teto de $180$~s e est\'a explicitamente rotulada como \emph{[Est.]} ($\approx 3$--$4$~min projetados a partir de $2.048$ bits), enquanto a execu\c{c}\~ao conclu\'ida da \texttt{v3} ($132{,}29$~s em $16$ threads) permanece preservada no Painel~B.
+
+\input{\tabdir/tab_benchmarks_pt.tex}
+
+\subsection{Certificados Empacotados e Verifica\c{c}\~ao Automatizada}
+
+A \cref{tab:certs-bundled} lista os $8$ certificados JSON empacotados em \texttt{dist/certs/} com contagens exatas em bytes verificadas em 2026-12-28. Em \texttt{rust-\allowbreak cyclotomic/\allowbreak certs/}, tamb\'em h\'a $15$ certificados JSON hist\'oricos/estendidos (incluindo \texttt{phi-opt} $31$b/$61$b e APR--CL $31$b--$4.096$b). Note que \texttt{prime\_\allowbreak 2048b\_\allowbreak aprcl.json} existe em ambos os diret\'orios com o mesmo tamanho ($41.404$~B), diferindo apenas no campo \texttt{"timings\_\allowbreak ms"} ($9.217{,}4$~ms da \texttt{v3} vs.\ $8.517{,}2$~ms da \texttt{v9.0}).
+
+\input{\tabdir/tab_certs_bundled_pt.tex}
+
+A verifica\c{c}\~ao automatizada em integra\c{c}\~ao cont\'inua (\texttt{GitHub Actions}, Node~24 + Rust release) executa:
+\begin{itemize}
+  \item \texttt{rust-cyclotomic}: $23/23$ testes de biblioteca e $27/27$ testes de bin\'ario aprovados com zero avisos de compila\c{c}\~ao;
+  \item \texttt{checks/cyclotomic.mjs}: roundtrips, rejei\c{c}\~ao estrita de JSON malformado, contiguidade de \texttt{step5\_\allowbreak ranges}, rejei\c{c}\~ao de chaves e bases duplicadas e rejei\c{c}\~ao de adultera\c{c}\~ao de $1$ d\'igito nos quatro esquemas (\texttt{ecpp}, \texttt{aprcl}, \texttt{phi-opt}, \texttt{special}); a reexecu\c{c}\~ao completa de APR--CL $2.048$b fica protegida por \texttt{FULL\_\allowbreak 2048B=1} para agilidade de CI;
+  \item \texttt{checks/math.mjs} ($25.815$ asser\c{c}\~oes), \texttt{checks/fast.mjs} ($2.521$ asser\c{c}\~oes) e \texttt{checks/shor.mjs} ($35$ asser\c{c}\~oes);
+  \item teste de contrato no navegador confirmando que $25/25$ tipos de mensagem emitidos por \texttt{worker.mjs} possuem ouvintes correspondentes em \texttt{app.mjs} (adicionado ap\'os corrigir um ouvinte \texttt{aprcl\_finalized} omitido na \texttt{v9.0.0}).
+\end{itemize}

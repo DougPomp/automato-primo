@@ -1,0 +1,30 @@
+\section{Introdu\c{c}\~ao}
+\label{sec:introduction}
+
+Os testes de primalidade e a certifica\c{c}\~ao determin\'istica de primalidade ocupam um lugar central na teoria computacional dos n\'umeros \cite{cohen1993,crandallpomerance2005}. Embora sistemas maduros de linha de comando e bibliotecas --- como \texttt{Primo}, \texttt{PARI/GP} e \texttt{FLINT} --- atinjam alto desempenho em inteiros grandes, ferramentas web interativas voltadas \`a comunica\c{c}\~ao matem\'atica e \`a verifica\c{c}\~ao independente costumam se limitar a testes probabil\'isticos curtos de Miller--Rabin ou delegar os c\'alculos a servidores remotos opacos. Como consequ\^encia, estudantes e revisores frequentemente recebem um veredito bin\'ario desconectado tanto da intui\c{c}\~ao geom\'etrica quanto de um artefato de prova verific\'avel por m\'aquina.
+
+Este manuscrito documenta o \emph{Aut\^omato Primo} (\texttt{v9.0.1}) \cite{pompermayer2026zenodo}, um ambiente computacional interativo e de c\'odigo-fonte dispon\'ivel projetado para realizar explora\c{c}\~ao visual, triagem em m\'ultiplas camadas, certifica\c{c}\~ao determin\'istica de primalidade e auditoria independente de certificados JSON diretamente em navegadores web modernos via WebAssembly \cite{haas2017}, sem instala\c{c}\~ao local nem computa\c{c}\~ao em servidor.
+
+\subsection{Separa\c{c}\~ao entre Fundamentos, Decis\~oes de Engenharia e Contribui\c{c}\~oes Declaradas}
+
+Para manter rigorosa neutralidade editorial, separamos explicitamente tr\^es categorias de material ao longo deste texto:
+\begin{itemize}
+  \item \textbf{Fundamentos matem\'aticos estabelecidos:} todos os teoremas de primalidade e algoritmos alg\'ebricos subjacentes s\~ao resultados cl\'assicos da literatura, incluindo os testes de Lucas e Lehmer \cite{lucas1878a,lucas1878b,lucas1878c,lehmer1930}, estudos sobre pseudoprimos \cite{psw1980,bailliewagstaff1980}, testes condicionais sob GRH \cite{miller1976,bach1990}, APR--CL \cite{apr1983,cohenlenstra1984}, ECPP \cite{goldwasserkilian1999,atkinmorain1993}, polin\^omios de classe de Weber \cite{yuizagier1997,enge2009}, AKS e refinamentos por per\'iodos gaussianos \cite{aks2004,lenstrapomerance2019}, o teste LLR de R\"odseth \cite{rodseth1994} e aritm\'etica modular/multiprecis\~ao r\'apida \cite{montgomery1985,barrett1987,bodrato2007}.
+  \item \textbf{Decis\~oes de engenharia e implementa\c{c}\~ao:} a plataforma combina um n\'ucleo em Rust puro sem depend\^encias externas (\texttt{rust-cyclotomic}), compilado tanto para execut\'aveis nativos x86\_64 quanto para um \'unico m\'odulo WebAssembly puro (\texttt{cyclotomic.wasm}, $815.845$~bytes brutos, $18$ \textit{exports}, sem exigir \texttt{SharedArray\-Buffer} nem cabe\c{c}alhos \texttt{COOP}/\allowbreak\texttt{COEP}), paralelizado via Web Workers por troca de mensagens com um \'unico \texttt{WebAssembly.\allowbreak Module} compartilhado.
+  \item \textbf{Escopo declarado das contribui\c{c}\~oes:} em vez de alegar originalidade algor\'itmica sobre provadores recordistas ou pioneirismo n\~ao comprovado, a contribui\c{c}\~ao documentada aqui \'e um ambiente de software integrado, reproduz\'ivel e epistemicamente transparente que re\'une (i) uma cascata visual de quatro camadas com fronteiras expl\'icitas entre triagem e prova, (ii) um motor de certifica\c{c}\~ao Rust/Wasm sem depend\^encias cobrindo \texttt{phi-opt}, APR--CL, ECPP com Hilbert+Weber e formas especiais, (iii) um esquema JSON port\'atil e resistente a adultera\c{c}\~ao (\texttt{automato-primo-\allowbreak cert-v1}) com auditor independente no cliente e (iv) benchmarks reproduz\'iveis separando medi\c{c}\~oes de estimativas e s\'eries hist\'oricas.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\linewidth]{automato_primo_capa.png}
+  \caption{Vis\~ao visual generativa do \emph{Aut\^omato Primo} ilustrando os objetos matem\'aticos apresentados na interface: $96$ linhas do tri\^angulo de Pascal m\'odulo $2$, $48$ ra\'izes ciclot\^omicas da unidade $\zeta_{48}$, curvas el\'ipticas sim\'etricas de Weierstrass, o anel octogonal $r = 8$ acoplado \`as \'orbitas ortogonais $R_D$ e uma trajet\'oria de defeito divergindo de um n\'ucleo primo. \emph{(Arte ilustrativa; n\~ao constitui diagrama formal.)}}
+  \label{fig:cover}
+\end{figure}
+
+\subsection{Fronteira Editorial de Escopo}
+
+O reposit\'orio p\'ublico tamb\'em cont\'em m\'odulos auxiliares desenvolvidos fora do escopo de certifica\c{c}\~ao de primalidade --- especificamente extra\c{c}\~ao heur\'istica de fatores via $\gcd$ em defeitos de \'orbita, pr\'e-verifica\c{c}\~oes Williams $p+1$ e Pollard $p-1$, crivo quadr\'atico auto-inicializ\'avel (\texttt{SIQS v6}) e uma aba did\'atica RSA/Shor. Tais t\'opicos \emph{n\~ao} s\~ao desenvolvidos, demonstrados, avaliados em benchmark ou aperfei\c{c}oados neste manuscrito; s\~ao mencionados apenas brevemente quando necess\'ario para contextualizar o reposit\'orio e encontram-se listados em \texttt{paper/\allowbreak supplementary/\allowbreak PENDENCIAS\_\allowbreak MATEMATICAS.md}.
+
+\subsection{Organiza\c{c}\~ao do Artigo}
+
+A \cref{sec:background} revisa a literatura cl\'assica. A \cref{sec:notation} define nota\c{c}\~oes, s\'imbolos e r\'otulos epist\^emicos. A \cref{sec:framework} detalha a cascata em quatro camadas, a arquitetura Rust/Wasm sem depend\^encias e o esquema de certificados. A \cref{sec:results} organiza demonstra\c{c}\~oes autocontidas e enunciados documentados com classifica\c{c}\~ao epist\^emica expl\'icita. A \cref{sec:experiments} apresenta os resultados experimentais, metadados de hardware/software e certificados empacotados. A \cref{sec:discussion} interpreta com cautela as observa\c{c}\~oes frente a sistemas existentes. A \cref{sec:limitations} resume as limita\c{c}\~oes metodol\'ogicas, ambientais e de formaliza\c{c}\~ao. A \cref{sec:conclusion} conclui com disponibilidade, licenciamento e declara\c{c}\~oes editoriais.

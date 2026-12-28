@@ -1,0 +1,30 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Primality testing and deterministic primality certification occupy a central place in computational number theory \cite{cohen1993,crandallpomerance2005}. While mature command-line and library systems---such as \texttt{Primo}, \texttt{PARI/GP}, and \texttt{FLINT}---achieve high throughput on large integers, interactive web tools aimed at mathematical communication and independent verification typically stop at small probabilistic Miller--Rabin checks or delegate computations to opaque remote servers. As a result, learners and reviewers are frequently presented with a binary verdict divorced from both geometric intuition and a machine-checkable proof artifact.
+
+This manuscript documents \emph{Aut\^omato Primo} (\texttt{v9.0.1}) \cite{pompermayer2026zenodo}, an interactive, source-available computational environment designed to perform visual exploration, multi-layer screening, deterministic primality certification, and independent JSON certificate auditing directly inside modern web browsers via WebAssembly \cite{haas2017}, without local installation or server-side computation.
+
+\subsection{Separating Foundations, Engineering Choices, and Declared Contributions}
+
+To maintain strict editorial neutrality, we explicitly separate three categories of material throughout this paper:
+\begin{itemize}
+  \item \textbf{Established mathematical foundations:} All underlying primality theorems and algebraic algorithms are classical results from the literature, including Lucas and Lehmer tests \cite{lucas1878a,lucas1878b,lucas1878c,lehmer1930}, pseudoprime analyses \cite{psw1980,bailliewagstaff1980}, conditional GRH tests \cite{miller1976,bach1990}, APR--CL \cite{apr1983,cohenlenstra1984}, ECPP \cite{goldwasserkilian1999,atkinmorain1993}, Weber class polynomials \cite{yuizagier1997,enge2009}, AKS and Gaussian-period improvements \cite{aks2004,lenstrapomerance2019}, R\"odseth's LLR test \cite{rodseth1994}, and fast modular/multiprecision arithmetic \cite{montgomery1985,barrett1987,bodrato2007}.
+  \item \textbf{Engineering and implementation decisions:} The platform combines a zero-dependency pure Rust core (\texttt{rust-cyclotomic}) compiled to both native x86\_64 executables and a single pure WebAssembly module (\texttt{cyclotomic.wasm}, $815{,}845$~bytes raw, $18$ exports, no \texttt{SharedArray\-Buffer} or \texttt{COOP}/\allowbreak\texttt{COEP} headers), parallelized across message-passing Web Workers using a single shared \texttt{WebAssembly.\allowbreak Module}.
+  \item \textbf{Declared scope of contributions:} Rather than claiming algorithmic novelty over existing record-setting provers or unproven priority, the contribution documented here is an integrated, reproducible, and epistemically transparent software environment uniting (i) a four-layer visual cascade with explicit screening-versus-proof boundaries, (ii) a dual-target zero-dependency Rust/Wasm certification engine covering \texttt{phi-opt}, APR--CL, Hilbert+Weber ECPP, and special forms, (iii) a portable, tamper-evident JSON certificate schema (\texttt{automato-\allowbreak primo-\allowbreak cert-v1}) with an independent client-side auditor, and (iv) reproducible benchmarks separating measured values from projections and historical baselines.
+\end{itemize}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.84\linewidth]{automato_primo_capa.png}
+  \caption{Generative visual overview of \emph{Aut\^omato Primo} illustrating the mathematical objects presented in the interface: $96$ rows of Pascal's triangle modulo $2$, $48$ cyclotomic roots of unity $\zeta_{48}$, symmetric Weierstrass elliptic curves, the octagonal ring $r = 8$ coupled with orthogonal $R_D$ orbits, and a defect trajectory diverging from a prime core. \emph{(Illustrative artwork; not a formal diagram.)}}
+  \label{fig:cover}
+\end{figure}
+
+\subsection{Editorial Scope Boundary}
+
+The public repository also contains auxiliary modules developed outside the primality-certification scope---specifically heuristic factor extraction via $\gcd$ on orbit defects, Williams $p+1$ and Pollard $p-1$ pre-checks, a self-initializing quadratic sieve (\texttt{SIQS v6}), and an educational RSA/Shor demonstration tab. Those topics are \emph{not} developed, proved, benchmarked, or evaluated in this manuscript; they are mentioned only briefly where needed for repository context and are itemized in \texttt{paper/\allowbreak supplementary/\allowbreak PENDENCIAS\_\allowbreak MATEMATICAS.md}.
+
+\subsection{Organization of the Paper}
+
+\Cref{sec:background} reviews the classical literature. \Cref{sec:notation} defines notation, symbols, and epistemic labels. \Cref{sec:framework} details the four-layer cascade, the zero-dependency Rust/Wasm architecture, and the certificate schema. \Cref{sec:results} organizes self-contained proofs and documented statements with explicit epistemic status. \Cref{sec:experiments} reports empirical benchmarks, hardware/software metadata, and bundled certificates. \Cref{sec:discussion} interprets the observations cautiously against existing systems. \Cref{sec:limitations} summarizes methodological, environmental, and formal-proof limitations. \Cref{sec:conclusion} concludes with availability, licensing, and editorial declarations.

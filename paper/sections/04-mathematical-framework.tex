@@ -1,0 +1,55 @@
+\section{Architectural and Mathematical Framework}
+\label{sec:framework}
+
+\emph{Aut\^omato Primo} organizes primality analysis as a four-layer cascade (\cref{fig:architecture}) separating fast algebraic screening (Layers~1--3) from unconditional deterministic certification and independent auditing (Layer~4).
+
+\begin{figure}[ht]
+  \centering
+  \resizebox{0.98\linewidth}{!}{\input{\figdir/fig_architecture_en.tex}}
+  \caption{Four-layer validation cascade in \emph{Aut\^omato Primo}. Layers~1--3 act strictly as composite-rejection screens and never issue primality certificates; silent odd non-square candidates escalate to an unconditional deterministic prover emitting an \texttt{automato-primo-cert-v1} JSON certificate.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Layers 1--3: Cellular Automaton, Ring \texorpdfstring{$r = 8$}{r = 8}, and Orthogonal Ring \texorpdfstring{$R_D$}{R\_D}}
+
+In Layer~1, the leading $K = 48$ interior binomial residues $\binom{N}{k} \bmod N$ ($1 \le k \le 48$) are computed without forming the full $N$-th row of Pascal's triangle, using the factorial period $r = (N - 1) \bmod 48!$ (\cref{prop:pascal-48-period}). Any nonzero residue provides an exact witness of compositeness.
+
+In Layer~2, the cyclic folding $\mathbb{Z}_N[X]/(X^8 - 1)$ is compressed via the Chinese Remainder Theorem into the two-coordinate subring $\mathbb{Z}_N[s] \cong \mathbb{Z}_N[\sqrt{2}]$ with $s = X - X^3$ ($s^2 = 2$). For odd $N = 2k + 1$, the implementation in \texttt{rust-\allowbreak cyclotomic/\allowbreak src/\allowbreak orbits.rs} (matching \texttt{dist/\allowbreak engine.mjs}) computes $(2 + \sqrt{2})^k \pmod{N}$ and compares it with the residue-dependent target \texttt{TARGET8[k mod 8]} (\cref{prop:r8-isomorphism}).
+
+In Layer~3, if Layer~2 produces a silent residual $(0,0)$ and $N$ is verified not to be a perfect square via integer square root, the screen selects the first non-square $m \ge 5$ yielding a Selfridge discriminant $D = (-1)^{(m-1)/2} m$ (equivalently $D = m$ if $m \equiv 1 \pmod 4$, else $-m$) with Jacobi symbol $\left(\frac{D}{N}\right) = -1$ and $Q = (1-D)/4$, testing the Frobenius conjugation $X^N \equiv 1 - X$ in the orthogonal quadratic ring $R_D = \mathbb{Z}_N[X]/(X^2 - X + Q)$. This step is conceptually related to the Lucas-sequence component of Baillie--PSW screening \cite{bailliewagstaff1980,psw1980}. \emph{(Scope note: heuristic extraction of proper factors via $\gcd$ on orbit defects is intentionally excluded from formal development here; see \texttt{paper/\allowbreak supplementary/\allowbreak PENDENCIAS\_\allowbreak MATEMATICAS.md}.)}
+
+\begin{figure}[ht]
+  \centering
+  \resizebox{0.98\linewidth}{!}{\input{\figdir/fig_rings_en.tex}}
+  \caption{Conceptual view of (a) the CRT decomposition of $\mathbb{Z}_N[X]/(X^8 - 1)$ for odd $N$ and compression to $\mathbb{Z}_N[\sqrt{2}]$, (b) escalation to the orthogonal quadratic ring $R_D$, and (c) handoff to the dual-target zero-dependency Rust/Wasm certification and auditing pipeline.}
+  \label{fig:rings}
+\end{figure}
+
+\subsection{Layer 4: Zero-Dependency Rust Core and Multi-Worker WebAssembly}
+
+The deterministic certification engine (\texttt{rust-cyclotomic}) uses zero external crate dependencies (\texttt{100\% std}) and compiles to both native x86\_64 binaries and \texttt{wasm32-unknown-unknown}. To operate on static hosts (such as GitHub Pages) without requiring \texttt{COOP}/\texttt{COEP} cross-origin isolation headers for \texttt{SharedArrayBuffer}, parallelism uses message-passing Web Workers. The browser host fetches and compiles \texttt{cyclotomic.wasm} once (\texttt{wasm\_fetch\_count = 1}) and transfers the compiled \texttt{WebAssembly.Module} object to worker instances via \texttt{postMessage}. The \texttt{v9.0.1} module exposes $18$ exported functions, including partitioned entry points for APR--CL Jacobi sums, APR--CL Step~5 trial powers, ECPP search/build/verify chunks, and certificate verification.
+
+\subsubsection{Four-Tier Big-Integer Arithmetic (\texttt{bigint.rs})}
+
+Unsigned integers use stack-allocated Montgomery contexts (\texttt{MontCtx}, $k \le 128$ limbs / $8{,}192$~bits) \cite{montgomery1985} and Barrett contexts (\texttt{BarrettCtx}, $k \le 96$ limbs / $6{,}144$~bits) \cite{barrett1987}. Raw multiplication and squaring dispatch across four tiers:
+\begin{enumerate}
+  \item \textbf{Schoolbook} ($k \le 12$ limbs);
+  \item \textbf{Recursive Karatsuba} ($12 < k < 48$);
+  \item \textbf{Bodrato Toom--Cook 3-way} \cite{bodrato2007} (\texttt{TOOM3\_THRESHOLD = 48});
+  \item \textbf{Exact single-prime Goldilocks NTT} (\texttt{NTT\_THRESHOLD = 384}) modulo $P_{\mathrm{G}} = 2^{64} - 2^{32} + 1$ with primitive root $g = 7$ over $16$-bit digits.
+\end{enumerate}
+
+\subsubsection{Unconditional Provers}
+
+\begin{itemize}
+  \item \textbf{Cyclotomic polynomial prover (\texttt{phi-opt}, \texttt{aks\_cyclotomic.rs}):} Replaces $X^r - 1$ with the irreducible cyclotomic polynomial $\Phi_r(X) = \sum_{j=0}^{r-1} X^j$ ($r$ prime, $r \le 4{,}099$), applies the reciprocal automorphism $\tau: X \mapsto X^{-1}$ to halve tested bases, and evaluates an asymmetric combinatorial bound exploiting the existence of a prime divisor $p < \sqrt{N}$ for composite $N$.
+  \item \textbf{APR--CL (\texttt{aprcl.rs}):} Implements Jacobi-sum testing \cite{apr1983,cohenlenstra1984} in $\mathbb{Z}_N[\zeta_{p^k}]$ with zero-allocation scratchpad arenas (\texttt{CycScratch}), two-level Karatsuba, lazy Montgomery accumulation, $5$-bit sliding windows, longest-processing-time (LPT) scheduling, and parallel Step~5 reduction via \texttt{BarrettCtx}. The parameter table \texttt{T\_TABLE} reaches $t = 245{,}044{,}800$, giving $e(t) = 4{,}139$~bits and $e(t)^2 = 8{,}278 > 8{,}192$~bits (maximum cyclotomic ring degree $32$).
+  \item \textbf{ECPP (\texttt{ecpp.rs}, \texttt{hilbert\_table.rs}, \texttt{weber\_table.rs}):} Combines $420$ binary-encoded Hilbert class polynomials ($59{,}376$~B, $h(D) \in \{1,\dots,8\}$) with $1{,}218$ Weber class polynomials ($1{,}067$ of type $F$ with $3 \nmid D$ and $151$ of type $F_3$ with $3 \mid D$) \cite{yuizagier1997,enge2009}, totaling $1{,}638$ discriminants with zero overlap. The Weber blob is ZigZag+LEB128 compressed into $217{,}628$~B ($212.5$~KiB). Elliptic-curve operations use \texttt{EcScratch} (zero-alloc), polynomial root-finding uses \texttt{MontCtx}, Phase~2 combines Pollard $p-1$, Pollard $\rho$, and Stage-1 Montgomery $(X:Z)$ ECM, and \texttt{max\_depth = 512}.
+  \item \textbf{Special forms (\texttt{special.rs}):} Deterministic provers for Mersenne ($2^p - 1$, Lucas--Lehmer \cite{lehmer1930}), Proth ($k \cdot 2^n + 1$, $k < 2^n$ odd), P\'epin/Fermat ($2^{2^m}+1$), and R\"odseth LLR ($k \cdot 2^n - 1$, $k < 2^n$ odd, $n \ge 3$ \cite{rodseth1994}).
+\end{itemize}
+
+\subsection{Certificate Schema (\texorpdfstring{\texttt{automato-primo-cert-v1}}{automato-primo-cert-v1}) and Auditing}
+
+Generation and verification are strictly decoupled (\cref{tab:certs-schema}). Every unconditional prover emits a self-contained JSON certificate under \texttt{automato-primo-cert-v1}, re-checked from scratch by a depth-aware strict JSON scanner (\texttt{cert.rs}) that rejects duplicate keys, excessive nesting, trailing garbage, truncated payloads, out-of-range or non-contiguous \texttt{step5\_ranges}, broken ECPP chains, duplicate \texttt{phi-opt} bases, and single-digit tampering across all four schemas.
+
+\input{\tabdir/tab_certs_schema_en.tex}

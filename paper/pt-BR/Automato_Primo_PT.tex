@@ -1,0 +1,113 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[brazil]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,babel}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black!75!blue,
+  citecolor=black!70!green,
+  urlcolor=black!70!blue,
+  pdftitle={Automato Primo: um ambiente computacional interativo para visualizacao e certificacao reproduzivel de primalidade em navegadores web},
+  pdfauthor={Douglas Pompermayer},
+  pdfsubject={Teoria Computacional dos Numeros, Certificacao Deterministica de Primalidade, Software Matematico},
+  pdfkeywords={certificacao de primalidade, APR-CL, ECPP, polinomios de Weber, aneis ciclotomicos, Lucas-Lehmer, WebAssembly, Rust, certificados reproduziveis}
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Teorema}[section]
+\newtheorem{proposition}[theorem]{Proposi\c{c}\~ao}
+\newtheorem{lemma}[theorem]{Lema}
+\newtheorem{corollary}[theorem]{Corol\'ario}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Defini\c{c}\~ao}
+\newtheorem{example}[theorem]{Exemplo}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Observa\c{c}\~ao}
+
+\crefname{theorem}{Teorema}{Teoremas}
+\Crefname{theorem}{Teorema}{Teoremas}
+\crefname{proposition}{Proposi\c{c}\~ao}{Proposi\c{c}\~oes}
+\Crefname{proposition}{Proposi\c{c}\~ao}{Proposi\c{c}\~oes}
+\crefname{lemma}{Lema}{Lemmas}
+\Crefname{lemma}{Lema}{Lemmas}
+\crefname{corollary}{Corol\'ario}{Corol\'arios}
+\Crefname{corollary}{Corol\'ario}{Corol\'arios}
+\crefname{definition}{Defini\c{c}\~ao}{Defini\c{c}\~oes}
+\Crefname{definition}{Defini\c{c}\~ao}{Defini\c{c}\~oes}
+\crefname{example}{Exemplo}{Exemplos}
+\Crefname{example}{Exemplo}{Exemplos}
+\crefname{remark}{Observa\c{c}\~ao}{Observa\c{c}\~oes}
+\Crefname{remark}{Observa\c{c}\~ao}{Observa\c{c}\~oes}
+\crefname{section}{Se\c{c}\~ao}{Se\c{c}\~oes}
+\Crefname{section}{Se\c{c}\~ao}{Se\c{c}\~oes}
+\crefname{table}{Tabela}{Tabelas}
+\Crefname{table}{Tabela}{Tabelas}
+\crefname{figure}{Figura}{Figuras}
+\Crefname{figure}{Figura}{Figuras}
+\crefname{equation}{Equa\c{c}\~ao}{Equa\c{c}\~oes}
+\Crefname{equation}{Equa\c{c}\~ao}{Equa\c{c}\~oes}
+
+\newcommand{\figdir}{../figures}
+\newcommand{\tabdir}{../tables}
+\graphicspath{{../figures/}}
+
+\title{\textbf{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}\thanks{T\'itulo em ingl\^es: \emph{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}. Vers\~ao arquivada do software: \texttt{v9.0.1} (\href{https://doi.org/10.5281/zenodo.25724652}{doi:10.5281/zenodo.25724652}; DOI conceitual \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). Um DOI do Zenodo identifica um arquivamento persistente de software e n\~ao constitui revis\~ao por pares nem endosso cient\'ifico.}}
+
+\author{
+  Douglas Pompermayer\thanks{Autor correspondente. E-mail: \texttt{[e-mail a confirmar pelo autor]}.}\\
+  \small Pesquisador Independente\\
+  \small ORCID: \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895}\\
+  \small \href{https://github.com/DougPomp/automato-primo}{github.com/DougPomp/automato-primo}
+  \quad$\cdot$\quad
+  \href{https://dougpomp.github.io/automato-primo/}{dougpomp.github.io/automato-primo}
+}
+
+\date{28 de dezembro de 2026 \quad (Vers\~ao do software \texttt{v9.0.1})}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Documentamos o \textbf{Aut\^omato Primo} (\texttt{v9.0.1}), um ambiente computacional interativo e de c\'odigo-fonte dispon\'ivel voltado \`a explora\c{c}\~ao visual e \`a certifica\c{c}\~ao determin\'istica e reproduz\'ivel de primalidade diretamente em navegadores web modernos, sem instala\c{c}\~ao local nem servidor de retaguarda. A plataforma organiza a an\'alise de primalidade em uma cascata de quatro camadas que separa triagem de prova: (i) primeiros res\'iduos binomiais de Pascal $\binom{N}{k} \bmod N$ ($1 \le k \le 48$) obtidos pelo per\'iodo fatorial $48!$; (ii) dobramento c\'iclico em $r = 8$, comprimido ao anel de duas coordenadas $\mathbb{Z}_N[\sqrt{2}]$; (iii) anel quadr\'atico ortogonal $R_D$ com discriminantes de Selfridge e s\'imbolo de Jacobi $(D/N) = -1$; e (iv) certifica\c{c}\~ao determin\'istica incondicional. Seu n\'ucleo (\texttt{rust-cyclotomic}) foi escrito em Rust puro sem depend\^encias externas e compilado tanto para execut\'aveis nativos x86\_64 quanto para um \'unico m\'odulo WebAssembly ($815.845$~bytes brutos; $455.943$~bytes em \texttt{gzip -9} local; $18$ \textit{exports}; sem \texttt{SharedArray\-Buffer} nem cabe\c{c}alhos \texttt{COOP}/\allowbreak\texttt{COEP}). Ele integra multiplica\c{c}\~ao em quatro n\'iveis (escolar, Karatsuba, Toom--Cook 3-way de Bodrato e NTT exata de Goldilocks m\'odulo $2^{64}-2^{32}+1$), \textbf{APR--CL} com escada de par\^ametros at\'e $e(t)^2 = 8.278$~bits, \textbf{ECPP} combinando $1.638$ discriminantes ($420$ polin\^omios de classe de Hilbert e $1.218$ de Weber comprimidos em $217.628$~bytes) com ECM Montgomery Est\'agio~1, provador polinomial ciclot\^omico assim\'etrico (\texttt{phi-opt}) e provadores de formas especiais (\textbf{Lucas--Lehmer}, \textbf{Proth}, \textbf{P\'epin} e \textbf{LLR de R\"odseth}). Toda prova incondicional emite um certificado JSON autocontido (\texttt{automato-primo-\allowbreak cert-v1}) revalidado de forma independente no cliente contra JSON malformado e adultera\c{c}\~ao de $1$ d\'igito nos quatro esquemas. Em medi\c{c}\~oes da \texttt{v9.0.0}/\texttt{v9.0.1} em um \'unico notebook Windows~11 (i7-11800H, $31{,}7$~GB RAM, \texttt{rustc 1.100.1 --release}), o navegador certifica $2^{1024}-105$ em $2{,}4$~s e $2^{2048}-1557$ em $24{,}2$~s via APR--CL ($12$ Workers), $2^{512}-569$ em $2{,}9$~s via ECPP ($12$ Workers) e $M_{19937}$ ($6.002$~d\'igitos) em $2{,}4$~s, auditando o certificado ECPP de $2.048$ bits e $71$ etapas ($144.334$~B) em $5{,}3$~s com $8$ Web Workers ($223{,}6$~ms no nativo). Lacunas de demonstra\c{c}\~ao formal, limita\c{c}\~oes de m\'aquina \'unica e diverg\^encias de metadados s\~ao documentadas explicitamente.
+\end{abstract}
+
+\noindent\textbf{Palavras-chave:} certifica\c{c}\~ao de primalidade; APR--CL; ECPP; polin\^omios de classe de Weber; an\'eis ciclot\^omicos; Lucas--Lehmer; WebAssembly; Rust; certificados reproduz\'iveis; software matem\'atico.
+
+\noindent\textbf{MSC (2020):} 11Y11, 11Y16, 11-04, 68W30.
+
+\input{sections/01-introduction.tex}
+\input{sections/02-background.tex}
+\input{sections/03-notation.tex}
+\input{sections/04-mathematical-framework.tex}
+\input{sections/05-existing-results.tex}
+\input{sections/06-experimental-results.tex}
+\input{sections/07-discussion.tex}
+\input{sections/08-limitations.tex}
+\input{sections/09-conclusion.tex}
+
+\bibliographystyle{plain}
+\bibliography{../references}
+
+\end{document}

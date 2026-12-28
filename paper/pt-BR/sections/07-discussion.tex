@@ -1,0 +1,19 @@
+\section{Discuss\~ao}
+\label{sec:discussion}
+
+Os resultados emp\'iricos da \cref{sec:experiments} sustentam algumas observa\c{c}\~oes espec\'ificas de engenharia, que deliberadamente separamos de conclus\~oes matem\'aticas mais amplas.
+
+\subsection{Observa\c{c}\~oes Sustentadas pelas Medi\c{c}\~oes}
+
+\begin{enumerate}
+  \item \textbf{Viabilidade de certifica\c{c}\~ao incondicional no cliente sem \texttt{SharedArrayBuffer}:} usando Web Workers por troca de mensagens compartilhando um \'unico \texttt{WebAssembly.Module}, navegadores modernos conseguem gerar provas incondicionais at\'e $2.048$~bits (APR--CL em $24{,}2$~s com $12$ Workers) e $M_{19937}$ ($6.002$~d\'igitos em $2{,}4$~s com $1$ Worker), al\'em de auditar um certificado ECPP de $2.048$ bits e $71$ etapas ($144.334$~B) em $5{,}3$~s com $8$ Workers sem cabe\c{c}alhos de isolamento de origem nem servidor de retaguarda.
+  \item \textbf{Assimetria entre prova e auditoria em ECPP vs.\ APR--CL:} em conson\^ancia com a complexidade cl\'assica esperada \cite{atkinmorain1993,cohenlenstra1984}, o ECPP oferece verifica\c{c}\~ao substancialmente mais r\'apida que o APR--CL em $1.024$--$2.048$~bits ($223{,}6$~ms vs.\ $7{,}57$~s no nativo em $2.048$ bits, raz\~ao $\approx 33{,}9\times$; $5{,}3$~s vs.\ $43{,}7$~s em $8$ Workers Wasm, $\approx 8{,}2\times$), embora o APR--CL tenha provado $2.048$ bits mais rapidamente que o ECPP ($8{,}54$~s vs.\ $197{,}8$~s no nativo).
+  \item \textbf{Valor da calibra\c{c}\~ao emp\'irica de limiares:} na \texttt{v9.0}, ajustar \texttt{NTT\_THRESHOLD} de $160$ para $384$ melhorou a prova de $M_{19937}$ em $7{,}10\times$, e nos microbenchmarks da \texttt{v3} manter o REDC escolar abaixo de $k = 80$ evitou sobrecarga do levantamento de Karatsuba--Hensel. Analogamente, ampliar a base CM de $420$ polin\^omios de Hilbert para $1.638$ polin\^omios de Hilbert+Weber (somado a \texttt{EcScratch} e aritm\'etica polinomial em \texttt{MontCtx}) reduziu a prova ECPP nativa de $1.024$ bits de $22{,}4$~s (\texttt{v8.1.0}) para $5{,}1$~s (\texttt{v9.0.0}) e viabilizou o fechamento de ECPP em $2.048$ bits em $197{,}8$~s.
+  \item \textbf{Import\^ancia de testes negativos e de contrato:} impor an\'alise JSON estrita e o teste de contrato $25/25$ entre Worker e aplica\c{c}\~ao capturou diretamente falhas estruturais de integra\c{c}\~ao que testes unit\'arios puramente aritm\'eticos n\~ao detectariam.
+\end{enumerate}
+
+\subsection{Posicionamento Qualitativo}
+
+A \cref{tab:related} posiciona o \emph{Aut\^omato Primo} frente a ferramentas consolidadas de prova de primalidade. Essa compara\c{c}\~ao \'e estritamente qualitativa e reflete modelos de implanta\c{c}\~ao, e n\~ao desempenho bruto lado a lado. Para provas ECPP recordistas acima de $10.000$ d\'igitos decimais, sistemas nativos especializados como o \texttt{Primo} permanecem ordens de grandeza mais capazes. O nicho atendido pelo \emph{Aut\^omato Primo} \'e a execu\c{c}\~ao autocontida e sem instala\c{c}\~ao em navegadores, unindo pedagogia visual, c\'odigo Rust audit\'avel sem depend\^encias externas e certificados JSON independentes resistentes a adultera\c{c}\~ao.
+
+\input{\tabdir/tab_related_pt.tex}
