@@ -1,0 +1,11 @@
+[package]
+name = "automato-primo-cyclotomic"
+version = "0.1.0"
+edition = "2021"
+description = "Certificador deterministico de primalidade em aneis ciclotomicos (Phi_r / Lenstra-Bernstein e APR-CL por Somas de Jacobi) do projeto Automato Primo"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

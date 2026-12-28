@@ -1,0 +1,32 @@
+{
+  "schema": "automato-primo-cert-v1",
+  "method": "aprcl",
+  "n": "2305843009213693951",
+  "bits": 61,
+  "t": 60,
+  "e_bits": 33,
+  "trial_powers_checked": 59,
+  "timings_ms": {"setup": 0.082, "jacobi": 0.975, "lp_extra": 0.485, "step5": 0.822, "total": 2.506},
+  "lp_satisfied": [{"p": 2, "ok": true}, {"p": 3, "ok": true}, {"p": 5, "ok": true}],
+  "checks": [
+    {"p": 2, "k": 1, "q": 3, "extra": false, "root_h": null, "primitive": false, "u_neg_one": true},
+    {"p": 2, "k": 2, "q": 5, "extra": false, "root_h": 2, "primitive": false, "u_neg_one": false},
+    {"p": 2, "k": 1, "q": 7, "extra": false, "root_h": null, "primitive": false, "u_neg_one": true},
+    {"p": 2, "k": 1, "q": 11, "extra": false, "root_h": null, "primitive": false, "u_neg_one": true},
+    {"p": 2, "k": 2, "q": 13, "extra": false, "root_h": 2, "primitive": false, "u_neg_one": false},
+    {"p": 2, "k": 1, "q": 31, "extra": false, "root_h": null, "primitive": false, "u_neg_one": true},
+    {"p": 2, "k": 2, "q": 61, "extra": false, "root_h": 2, "primitive": false, "u_neg_one": false},
+    {"p": 3, "k": 1, "q": 7, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 3, "k": 1, "q": 13, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 3, "k": 1, "q": 31, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 3, "k": 1, "q": 61, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 5, "k": 1, "q": 11, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 5, "k": 1, "q": 31, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 5, "k": 1, "q": 61, "extra": false, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 2, "k": 4, "q": 17, "extra": true, "root_h": 0, "primitive": false, "u_neg_one": true},
+    {"p": 2, "k": 2, "q": 29, "extra": true, "root_h": 3, "primitive": true, "u_neg_one": true},
+    {"p": 3, "k": 2, "q": 19, "extra": true, "root_h": 2, "primitive": true, "u_neg_one": null},
+    {"p": 5, "k": 1, "q": 41, "extra": true, "root_h": 0, "primitive": false, "u_neg_one": null},
+    {"p": 5, "k": 1, "q": 71, "extra": true, "root_h": 2, "primitive": true, "u_neg_one": null}
+  ]
+}

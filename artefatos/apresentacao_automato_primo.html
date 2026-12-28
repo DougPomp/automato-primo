@@ -1695,12 +1695,13 @@
       <div class="col">
         <div class="card">
           <h3>Estrutura Publicada em <span class="mono">DougPomp/automato-primo</span></h3>
-          <div class="formula-box" style="margin-top: 6px; font-size: 11.8px; line-height: 1.55;">
-            <div><span class="hl">dist/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Web App + Wasm SIMD + RSA multi-byte salt</div>
-            <div><span class="hl">checks/</span> &nbsp;&nbsp;&nbsp;→ 28.371 asserções (<span class="cyn">math · fast · shor</span>)</div>
-            <div><span class="hl">rust-siqs/</span> → SIQS v6 + <span class="cyn">--automato PTX + MontWide R_D</span></div>
-            <div><span class="hl">artefatos/</span> → Teoria Φᵣ, relatórios &amp; capturas</div>
-            <div><span class="amb">Release v6.2.0</span> → Binário <span class="mono">.exe</span> + 2 PDFs + fonte <span class="mono">.zip</span></div>
+          <div class="formula-box" style="margin-top: 6px; font-size: 11.4px; line-height: 1.45;">
+            <div><span class="hl">dist/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Web App + Wasm SIMD + RSA salt</div>
+            <div><span class="hl">checks/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ 28.371 asserções (<span class="cyn">math · fast · shor</span>)</div>
+            <div><span class="hl">rust-cyclotomic/</span> → APR-CL 4096b + ECPP 1024b (16 testes, 15 certs)</div>
+            <div><span class="hl">rust-siqs/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ SIQS v6 + <span class="cyn">--automato PTX + MontWide R_D</span></div>
+            <div><span class="hl">artefatos/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Teoria Φᵣ, relatórios &amp; capturas</div>
+            <div><span class="amb">Release v6.2.0</span> &nbsp;&nbsp;→ Binário <span class="mono">.exe</span> + 2 PDFs + fonte <span class="mono">.zip</span></div>
             <div><span class="amb">LICENSE / PATENTS.md / NOTICE</span> → Proteção legal</div>
           </div>
         </div>
@@ -1745,7 +1746,7 @@
           <h3 style="color: #b8f26a;">Principais Contribuições do Projeto</h3>
           <ul class="clean" style="margin-top: 6px;">
             <li><strong>Clareza visual:</strong> Mapa de Células e <strong>Visualizador de Anéis &amp; Órbitas</strong> transformam congruências em evidência geométrica imediata.</li>
-            <li><strong>Rigor algébrico (<span class="mono">v6.2.0</span>):</strong> Escada <span class="mono">r=8 × R_D</span> (<span class="mono">0</span> escapes, <span class="mono">70%</span> MDC + <span class="mono">p+1</span> RSA 256–1024b em <span class="mono">6–53 ms</span>), Ciclotômico <span class="mono">Φᵣ</span> (<span class="mono">M₆₁</span> GPU) e Kronecker (<span class="mono">60,3×</span>).</li>
+            <li><strong>Rigor algébrico &amp; certificação:</strong> Escada <span class="mono">r=8 × R_D</span> (<span class="mono">0</span> escapes, <span class="mono">70%</span> MDC + <span class="mono">p+1</span> RSA 256–1024b em <span class="mono">6–53 ms</span>), Ciclotômico <span class="mono">Φᵣ</span> (<span class="mono">M₆₁</span> GPU), <strong>APR-CL 4.096b</strong> (<span class="mono">132,3 s</span>) e <strong>ECPP 1.024b</strong> (<span class="mono">44,3 ms</span> verify em <span class="mono">rust-cyclotomic</span>).</li>
             <li><strong>Desempenho extremo (<span class="mono">SIQS v6</span>):</strong> <strong>4,0–4,7 s</strong> em 256b forte (460k pol./s), <strong>160,1 s</strong> em 300b, <strong>RSA-100</strong> resolvido e teto elevado a <strong>365+ bits</strong>.</li>
           </ul>
         </div>

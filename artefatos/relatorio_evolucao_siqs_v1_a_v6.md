@@ -2,7 +2,7 @@
 
 ## 1. Visão Geral do Projeto
 
-O **Autômato Primo** combina duas frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
+O **Autômato Primo** combina três frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
 
 1. **Aplicação Web Interativa `v7.0` (`dist/` + `checks/`)**:
    - Novo topo único, **Tour Interativo (`dist/tour.mjs`)** com 4 animações contínuas lentas e **Laboratório em cascata de 4 camadas** (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*);
@@ -10,6 +10,9 @@ O **Autômato Primo** combina duas frentes complementares para testes de primali
 2. **Motor Nativo Híbrido GPU CUDA PTX + CPU AVX2 em Rust Puro (`rust-siqs/`)**:
    - Implementação *zero-crate* (`100% std`, sem dependências externas e sem exigir CUDA Toolkit instalado — carrega `nvcuda.dll` dinamicamente e compila *inline PTX `7.0`*);
    - Unifica no mesmo binário o módulo **`--automato`** (**`automato_cyclotomic_u64` Mont64** certificando $M_{61}$ em `1,54–1,99 s` polimoniais na RTX 3070), pré-golpe paralelo **`MontWide`** (`2.304` bits na stack, quebrando RSA 256/512/1024b $p+1$ suave em **`6,32 / 15,33 / 53,14 ms`**) e o crivo **`SIQS v6`** até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
+3. **Certificador Determinístico Ciclotômico & ECPP em Rust Puro (`rust-cyclotomic/`)**:
+   - Implementação *zero-crate* dedicada à prova incondicional sem GRH: Camada 0 de órbitas, `phi-opt` assimétrico (`17,2×` vs AKS), **APR-CL v3 até 4.096 bits** (`132,29 s`) e **ECPP com 420 polinômios de Hilbert até 1.024 bits** (auditoria em **`44,27 ms`**, **19,7×** mais rápida que APR-CL).
+   - Validado por **`16/16` testes Rust** e **15 certificados JSON** em [`rust-cyclotomic/certs/`](../rust-cyclotomic/certs/); relatório completo em [`relatorio_certificacao_ciclotomica_rust.md`](relatorio_certificacao_ciclotomica_rust.md).
 
 ---
 

@@ -1,6 +1,6 @@
 # Fundamentação Matemática do Autômato Primo · Sistema de Anéis e Órbitas Modulares
 
-**Autor & Titular:** Douglas Pompermayer · **Projeto:** Autômato Primo (`engine.mjs`, `mapa.mjs`, `rust-siqs/`)
+**Autor & Titular:** Douglas Pompermayer · **Projeto:** Autômato Primo (`engine.mjs`, `mapa.mjs`, `rust-siqs/`, `rust-cyclotomic/`)
 
 ---
 
@@ -101,3 +101,24 @@ A mesma estrutura de extensão quadrática $R_D = \mathbb{Z}_N[X]/(X^2 - P X + 1
 | **RSA 256 bits** (`77` dígitos) | **`6,32 ms`** (`P = 11`) | **`7,2 ms`** (`P = 5`) |
 | **RSA 512 bits** (`154` dígitos) | **`15,33 ms`** (`P = 13`) | **`67,7 ms`** (`P = 7`) |
 | **RSA 1024 bits** (`308–309` dígitos) | **`53,14 ms`** (`P = 13`) | **`127 ms`** (`7` Workers UI) / `265,9 ms` (`1T` Node) |
+
+---
+
+## 9. Extensão Determinística Incondicional em Grande Escala (`rust-cyclotomic/` · `v3 + ECPP`)
+
+Para levar a certificação incondicional (sem GRH) além da faixa polinomial de `64 bits` com auditoria independente e *zero crates* externas, o módulo dedicado [`../rust-cyclotomic/`](../rust-cyclotomic/README.md) estende a mesma filosofia em camadas:
+
+### 9.1. Cota Combinatória Assimétrica em $\Phi_r(X)$ (`phi-opt`)
+No Pilar A (`src/aks_cyclotomic.rs`), o primo ciclotômico $r \le 4.099$ deixa de sofrer tetos artificiais e explora o fato de que todo composto $N$ possui um divisor primo $p < \sqrt{N}$. Combinando pares recíprocos ($\tau: X \mapsto X^{-1}$) com a cota assimétrica:
+
+$$\binom{t_1 + c_{\text{units}} - 1}{t_1 - 1}^2 > N^{2a + b}$$
+
+o custo cai drasticamente: $2^{31}-1$ é certificado em **`510,2 ms`** (**17,2×** mais rápido que `aks` clássico em `8,80 s`), e o primo de 64 bits $2^{64}-59$ recebe prova incondicional em **`55,37 s`**.
+
+### 9.2. APR-CL por Somas de Jacobi em $\mathbb{Z}_N[\zeta_{p^k}]$
+O Pilar B (`src/aprcl.rs`) implementa o teste determinístico de Adleman–Pomerance–Rumely e Cohen–Lenstra em anéis ciclotômicos $\mathbb{Z}_N[\zeta_{p^k}]$ sobre `T_TABLE` (> `4.362 bits`). Com arena bump `CycScratch` *zero-alloc*, Karatsuba em dois níveis, *Lazy Montgomery* (*single-REDC*), janela deslizante 5-bit e Passo 5 paralelo via `BarrettCtx` (**1,72×–3,79×** sobre `MontCtx + from_mont_into`) + CRT, o motor certifica incondicionalmente até **`2^4096 - 2549` (1.234 dígitos decimais)** em **`132,29 s`** (`jacobi = 113,55 s` [86%], `step5 = 18,55 s` [14%]).
+
+### 9.3. Certificação Compacta ECPP (Atkin–Morain / Goldwasser–Kilian)
+O Pilar C (`src/ecpp.rs` + `src/hilbert_table.rs`) utiliza **420 polinômios de classe de Hilbert verificados** ($h(D) \in \{1..8\}$, construídos via Dedekind–Weber a 360 dígitos com erro máximo $8,976 \times 10^{-215}$), resolvendo a decomposição de Cornacchia $4N = u^2 + |D|v^2$ para encontrar curvas elípticas com multiplicação complexa de ordem $m = k \cdot q$ e $q > (N^{1/4} + 1)^2$. O resultado é uma cadeia recursiva $O(\log N)$ cuja base $< 2^{64}$ é fechada via APR-CL, gerando certificados JSON compactos auditáveis em milissegundos — em **`1.024 bits`**, `prime_1024b_ecpp.json` (`39,61 KB`) é verificado em **`44,27 ms`** (**19,7× mais rápido** que o `--verify` do APR-CL em `871,84 ms`).
+
+> **Resultados completos, microbenchmarks e tabela de certificados:** consulte [`relatorio_certificacao_ciclotomica_rust.md`](relatorio_certificacao_ciclotomica_rust.md) e [`../rust-cyclotomic/README.md`](../rust-cyclotomic/README.md).

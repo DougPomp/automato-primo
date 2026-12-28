@@ -1,5 +1,6 @@
 # Build outputs & heavy binaries (distributed via GitHub Releases)
 rust-siqs/target/
+rust-cyclotomic/target/
 artefatos/*.zip
 *.exe
 *.pdb
