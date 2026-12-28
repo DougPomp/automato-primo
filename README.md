@@ -9,6 +9,10 @@
 [![Release v9.0.0](https://img.shields.io/badge/Release_Bin%C3%A1rio-v9.0.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.0)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
 
+<p align="center">
+  <img src="artefatos/automato_primo_capa.png" alt="Autômato Primo — Triângulo fractal de Pascal/Sierpiński, mandala ciclotômica ζ₄₈, curvas elípticas CM, anel octogonal r = 8, órbitas ortogonais R_D e defeito de fase âmbar" width="100%" />
+</p>
+
 **Dinâmica de Anéis e Órbitas de Frobenius (Escada Ortogonal `r=8 × R_D`, MDC no Defeito, Anel Ciclotômico `Φᵣ(X)` paralelo em Web Workers + CUDA PTX), certificador determinístico incondicional em Rust puro [`rust-cyclotomic/`](rust-cyclotomic/) (**ECPP até 2.048 bits com 1.638 discriminantes Hilbert+Weber**, **APR-CL com `T_TABLE` até 8.278 bits**, **Toom-3 + Goldilocks NTT** e **Formas Especiais até `M₄₄₄₉₇` / `13.395` dígitos**, compilado em **`dist/cyclotomic.wasm` de `796,7 KB` / `18` exports sem `SharedArrayBuffer`**), interface Web `v9.0` com **parser seguro de expressões**, **Auditor Independente paralelo nos 4 schemas (`ecpp`, `aprcl`, `phi-opt`, `special`)**, **`8` certificados bundled**, Tour animado em 4 etapas e SIQS híbrido (`WebGPU WGSL + WebAssembly SIMD`), além do motor nativo GPU CUDA PTX + CPU AVX2 (`SIQS v6`).**
 
 > ### 🌐 [Abrir Demonstração Funcional Online (GitHub Pages)](https://dougpomp.github.io/automato-primo/)
