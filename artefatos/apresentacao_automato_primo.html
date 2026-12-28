@@ -943,7 +943,7 @@
   </div>
   <div class="s-title-block">
     <h2>Laboratório Web Zero-Dependency &amp; Motor WebAssembly SIMD 16-Core</h2>
-    <p class="s-lead">Interface <strong>v7.0</strong> publicada em <span class="mono" style="color:#0369a1;">dougpomp.github.io/automato-primo</span> · Tour animado, Laboratório 4 camadas, <strong>WebGPU + Wasm SIMD</strong> · <strong>28.371 asserções</strong>.</p>
+    <p class="s-lead">Interface <strong>v8.0</strong> publicada em <span class="mono" style="color:#0369a1;">dougpomp.github.io/automato-primo</span> · <strong>Rust Wasm multi-worker (530 KB)</strong>, Auditor JSON, <strong>WebGPU + Wasm SIMD</strong> · <strong>28.371 asserções</strong>.</p>
   </div>
 
   <div class="s-body">
@@ -1696,12 +1696,12 @@
         <div class="card">
           <h3>Estrutura Publicada em <span class="mono">DougPomp/automato-primo</span></h3>
           <div class="formula-box" style="margin-top: 6px; font-size: 11.4px; line-height: 1.45;">
-            <div><span class="hl">dist/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Web App + Wasm SIMD + RSA salt</div>
-            <div><span class="hl">checks/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ 28.371 asserções (<span class="cyn">math · fast · shor</span>)</div>
+            <div><span class="hl">dist/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Web v8.0 + <span class="cyn">cyclotomic.wasm (530 KB)</span> + Auditor</div>
+            <div><span class="hl">checks/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ 28.371 asserções + <span class="cyn">checks/cyclotomic.mjs</span></div>
             <div><span class="hl">rust-cyclotomic/</span> → APR-CL 4096b + ECPP 1024b (16 testes, 15 certs)</div>
             <div><span class="hl">rust-siqs/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ SIQS v6 + <span class="cyn">--automato PTX + MontWide R_D</span></div>
-            <div><span class="hl">artefatos/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Teoria Φᵣ, relatórios &amp; capturas</div>
-            <div><span class="amb">Release v6.2.0</span> &nbsp;&nbsp;→ Binário <span class="mono">.exe</span> + 2 PDFs + fonte <span class="mono">.zip</span></div>
+            <div><span class="hl">artefatos/</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ Teoria Φᵣ, relatórios &amp; capturas v8.0</div>
+            <div><span class="amb">Release v8.0.0</span> &nbsp;&nbsp;→ 2 binários <span class="mono">.exe</span> + 2 PDFs atualizados</div>
             <div><span class="amb">LICENSE / PATENTS.md / NOTICE</span> → Proteção legal</div>
           </div>
         </div>
@@ -1746,7 +1746,7 @@
           <h3 style="color: #b8f26a;">Principais Contribuições do Projeto</h3>
           <ul class="clean" style="margin-top: 6px;">
             <li><strong>Clareza visual:</strong> Mapa de Células e <strong>Visualizador de Anéis &amp; Órbitas</strong> transformam congruências em evidência geométrica imediata.</li>
-            <li><strong>Rigor algébrico &amp; certificação:</strong> Escada <span class="mono">r=8 × R_D</span> (<span class="mono">0</span> escapes, <span class="mono">70%</span> MDC + <span class="mono">p+1</span> RSA 256–1024b em <span class="mono">6–53 ms</span>), Ciclotômico <span class="mono">Φᵣ</span> (<span class="mono">M₆₁</span> GPU), <strong>APR-CL 4.096b</strong> (<span class="mono">132,3 s</span>) e <strong>ECPP 1.024b</strong> (<span class="mono">44,3 ms</span> verify em <span class="mono">rust-cyclotomic</span>).</li>
+            <li><strong>Rigor algébrico &amp; Wasm <span class="mono">v8.0</span>:</strong> Escada <span class="mono">r=8 × R_D</span> (<span class="mono">0</span> escapes, <span class="mono">70%</span> MDC + <span class="mono">p+1</span> RSA 256–1024b em <span class="mono">6–53 ms</span>), <strong>APR-CL 4.096b</strong> (<span class="mono">132,3 s</span> nativo / <strong>2,3 s</strong> em 12W 1.024b no browser) e <strong>ECPP 1.024b</strong> (<strong>44,3 ms</strong> nativo / <strong>198 ms</strong> em 8W).</li>
             <li><strong>Desempenho extremo (<span class="mono">SIQS v6</span>):</strong> <strong>4,0–4,7 s</strong> em 256b forte (460k pol./s), <strong>160,1 s</strong> em 300b, <strong>RSA-100</strong> resolvido e teto elevado a <strong>365+ bits</strong>.</li>
           </ul>
         </div>
@@ -1757,7 +1757,7 @@
             <div class="mono" style="font-size: 15px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://dougpomp.github.io/automato-primo/</div>
           </div>
           <div style="background: rgba(125,211,252,0.08); border: 1px solid rgba(125,211,252,0.3); border-radius: 10px; padding: 12px 16px;">
-            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v6.2.0</div>
+            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v8.0.0</div>
             <div class="mono" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://github.com/DougPomp/automato-primo</div>
           </div>
         </div>

@@ -1355,9 +1355,9 @@
       </div>
 
       <div class="shot-frame">
-        <img src="capturas_interface/automato_orbitas_primo.png" alt="Visualizador Geométrico v7.0 certificando M31 em Φ_89 com 16 Workers">
+        <img src="capturas_interface/automato_v8_wasm_auditor.png" alt="Interface Web v8.0: Laboratório com APR-CL paralelo em Wasm e Auditor ECPP 1.024b">
         <div class="shot-cap">
-          <strong>Primo Certificado (<span class="mono">2.147.483.647 = M₃₁</span>):</strong> dupla ressonância em <span class="mono">r=8</span> (<span class="mono">k mod 8 = 7</span>) e <span class="mono">R_D (D=5)</span> seguida da prova incondicional em <strong><span class="mono">Φ₈₉</span> (1.083 bases · 16 núcleos)</strong> na UI <strong>v7.0</strong>.
+          <strong>Interface Web <span class="mono">v8.0</span> (Rust Wasm Multi-Worker):</strong> <span class="mono">APR-CL 2¹⁰²⁴−105</span> certificado em <strong>2,3 s</strong> (12 núcleos) e <strong>Auditor Independente <span class="mono">ECPP 1.024b</span></strong> validado em <strong>198 ms</strong> (8 núcleos, 34 curvas CM).
         </div>
       </div>
     </div>
@@ -1459,7 +1459,7 @@
             <li><strong>Camada 0 (<span class="mono">orbits.rs</span>):</strong> <span class="mono">r=8 (2+√2)</span> + <span class="mono">R_D</span> silenciosa em primos reais até <strong>2.048b</strong>; descarta Carmichael em 0,02–0,06 ms.</li>
             <li><strong>Pilar A (<span class="mono">phi-opt</span>):</strong> cota assimétrica (<span class="mono">p &lt; √N</span>) prova <span class="mono">2³¹−1</span> em <strong>510,2 ms</strong> (<strong>17,2×</strong> vs AKS) e <span class="mono">2⁶⁴−59</span> em 55,4 s.</li>
             <li><strong>Pilar B (<span class="mono">aprcl.rs</span>):</strong> arena <span class="mono">CycScratch</span> <em>zero-alloc</em>, Karatsuba + <em>Lazy Montgomery</em> e <span class="mono">BarrettCtx</span> no Passo 5 (<strong>1,72–3,79×</strong>).</li>
-            <li><strong>Pilar C (<span class="mono">ecpp.rs</span>):</strong> <strong>420 polinômios de Hilbert</strong> (<span class="mono">h ≤ 8</span>, erro máx. <span class="mono">8,98×10⁻²¹⁵</span>) gerando cadeias O(log N).</li>
+            <li><strong>Pilar C (<span class="mono">ecpp.rs</span>):</strong> <strong>420 polinômios de Hilbert</strong> (<span class="mono">h ≤ 8</span>, erro máx. <span class="mono">8,98×10⁻²¹⁵</span>), triagem <strong>250k + Pollard <span class="mono">p−1</span></strong> e cadeias O(log N).</li>
           </ul>
         </div>
       </div>
@@ -1467,37 +1467,41 @@
       <div class="col" style="justify-content: space-between;">
         <div class="svg-card">
           <div class="svg-title">
-            <span>Auditoria <span class="mono">--verify</span> em 1.024 bits (309 dígitos)</span>
+            <span>Auditoria <span class="mono">--verify</span> 1.024b (Nativo &amp; Wasm <span class="mono">v8.0</span>)</span>
             <span class="pill pill-green">ECPP 19,7× MAIS RÁPIDO</span>
           </div>
           <div class="svg-wrap">
             <svg viewBox="0 0 540 245">
               <line x1="36" y1="204" x2="508" y2="204" stroke="#cbd5e1" stroke-width="1.5"/>
-              <text x="36" y="42" font-size="12.5" font-weight="700" fill="#0f172a">APR-CL v3 · Reexecuta Somas de Jacobi (18,84 KB JSON)</text>
-              <rect x="36" y="54" width="380" height="42" rx="7" fill="#0284c7"/>
-              <text x="428" y="80" font-size="14" font-weight="800" fill="#0369a1" font-family="Cascadia Mono, monospace">871,84 ms</text>
+              <text x="36" y="34" font-size="12" font-weight="700" fill="#0f172a">APR-CL v3 Nativo (16T) · Somas de Jacobi (18,84 KB)</text>
+              <rect x="36" y="44" width="380" height="34" rx="7" fill="#0284c7"/>
+              <text x="426" y="66" font-size="13.5" font-weight="800" fill="#0369a1" font-family="Cascadia Mono, monospace">871,84 ms</text>
 
-              <text x="36" y="132" font-size="12.5" font-weight="700" fill="#0f172a">ECPP · Cadeia de 34 Curvas CM (39,61 KB JSON)</text>
-              <rect x="36" y="144" width="20" height="42" rx="6" fill="#4d7c0f"/>
-              <text x="68" y="170" font-size="14" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">44,27 ms  (19,7× menor!)</text>
+              <text x="36" y="106" font-size="12" font-weight="700" fill="#0f172a">ECPP Wasm v8.0 (8 Workers) · 34 Curvas CM (39,61 KB)</text>
+              <rect x="36" y="116" width="86" height="34" rx="6" fill="#16a34a"/>
+              <text x="132" y="138" font-size="13.5" font-weight="800" fill="#166534" font-family="Cascadia Mono, monospace">198 ms  (browser local!)</text>
 
-              <text x="36" y="226" font-size="10.4" fill="#475569">Telemetria 4.096b (132,29 s): Jacobi 113,55 s (86%) · Passo 5 Barrett 18,55 s (14%).</text>
+              <text x="36" y="176" font-size="11.5" font-weight="700" fill="#0f172a">ECPP Nativo (16T) · 34 Curvas CM (39,61 KB)</text>
+              <rect x="36" y="182" width="20" height="18" rx="4" fill="#4d7c0f"/>
+              <text x="64" y="196" font-size="12.5" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">44,27 ms  (19,7× menor!)</text>
+
+              <text x="36" y="226" font-size="10.2" fill="#475569">Wasm v8.0 (530,2 KB): APR-CL 1.024b em 2,3 s (12 Workers, ~5,7× vs 13,2 s em 1T).</text>
             </svg>
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
           <div class="card" style="text-align: center; padding: 12px 10px;">
-            <div class="mono" style="font-size: 20px; font-weight: 800; color: #0369a1;">0 crates</div>
-            <div style="font-size: 11px; color: #475569; margin-top: 2px;">100% Rust <span class="mono">std</span> puro<br>(zero dependências)</div>
+            <div class="mono" style="font-size: 20px; font-weight: 800; color: #0369a1;">530 KB</div>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Wasm <span class="mono">opt-level="s"</span><br>(zero dependências)</div>
           </div>
           <div class="card" style="text-align: center; padding: 12px 10px;">
-            <div class="mono" style="font-size: 20px; font-weight: 800; color: #365314;">16 / 16</div>
-            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Testes unitários<br><span class="mono">cargo test --release</span></div>
+            <div class="mono" style="font-size: 20px; font-weight: 800; color: #365314;">2,3 s</div>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;"><span class="mono">APR-CL 1.024b</span><br>12 Workers no browser</div>
           </div>
           <div class="card" style="text-align: center; padding: 12px 10px;">
-            <div class="mono" style="font-size: 20px; font-weight: 800; color: #b45309;">15 JSONs</div>
-            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Certificados auditados<br><span class="mono">rust-cyclotomic/certs/</span></div>
+            <div class="mono" style="font-size: 20px; font-weight: 800; color: #b45309;">16 / 16</div>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Testes + 15 JSONs<br><span class="mono">rust-cyclotomic/certs/</span></div>
           </div>
         </div>
       </div>
@@ -1537,8 +1541,8 @@
         </div>
 
         <div class="card-amber">
-          <h3>Integração no Repositório Público</h3>
-          <p>O binário <span class="mono">automato-primo-siqs.exe</span> unifica <span class="mono">--automato</span>, <span class="mono">--weak-bits 1024</span> e <span class="mono">SIQS v6</span> (<strong>28.371 asserções</strong> em <span class="mono">checks/</span>). O motor dedicado <span class="mono">rust-cyclotomic/</span> agrega <strong>APR-CL 4.096b + ECPP 1.024b</strong> (<strong>16/16 testes</strong> e <strong>15 certificados JSON</strong>).</p>
+          <h3>Integração no Repositório Público (<span class="mono">v8.0.0</span>)</h3>
+          <p>O binário <span class="mono">automato-primo-siqs.exe</span> unifica <span class="mono">--automato</span>, <span class="mono">--weak-bits 1024</span> e <span class="mono">SIQS v6</span> (<strong>28.371 asserções</strong>). O motor <span class="mono">rust-cyclotomic/</span> agrega <strong>APR-CL 4.096b + ECPP 1.024b</strong> (<strong>16/16 testes</strong>, <strong>15 JSONs</strong>) e compila para <span class="mono">dist/cyclotomic.wasm</span> (<strong>530,2 KB</strong>) com Auditor JSON no browser.</p>
         </div>
       </div>
 
@@ -1552,7 +1556,7 @@
             <rect x="16" y="14" width="508" height="110" rx="10" fill="#f0f9ff" stroke="#38bdf8" stroke-width="1.5"/>
             <text x="32" y="38" font-size="13" font-weight="800" fill="#075985">1. Prova Pública de Anterioridade &amp; Demonstração</text>
             <text x="32" y="60" font-size="11.5" fill="#0f172a">• Código-fonte completo, demo WebAssembly SIMD e slides em PDF públicos.</text>
-            <text x="32" y="80" font-size="11.5" fill="#0f172a">• Histórico datado no GitHub e Release v6.2.0 assinada no repositório.</text>
+            <text x="32" y="80" font-size="11.5" fill="#0f172a">• Histórico datado no GitHub e Release v8.0.0 assinada no repositório.</text>
             <text x="32" y="100" font-size="11.5" font-weight="700" fill="#0369a1">Qualquer investigador pode auditar e reproduzir todos os resultados.</text>
 
             <rect x="16" y="138" width="508" height="110" rx="10" fill="#f4fbe8" stroke="#84cc16" stroke-width="1.5"/>
@@ -1602,7 +1606,7 @@
             <li><strong>3 · Anel Ciclotômico <span class="mono">Φᵣ(X)</span> + Lenstra:</strong> anéis até 24× menores com <strong>Pares Recíprocos</strong>.</li>
             <li><strong>4 · Paralelismo <span class="mono">16 Workers</span> + GPU PTX:</strong> <span class="mono">M₃₁</span> em <span class="mono">758 ms</span> e <span class="mono">M₆₁</span> em <span class="mono">1,99 s</span> na RTX 3070.</li>
             <li><strong>5 · Visualizador Geométrico:</strong> anéis e defeitos ao vivo na UI web.</li>
-            <li><strong>6 · <span class="mono">rust-cyclotomic</span> (Zero-Crate):</strong> <strong>APR-CL 4.096b</strong> (<span class="mono">132,3 s</span>) + <strong>ECPP 1.024b</strong> (<span class="mono">44,3 ms</span> verify).</li>
+            <li><strong>6 · <span class="mono">rust-cyclotomic</span> &amp; Wasm <span class="mono">v8.0</span>:</strong> <strong>APR-CL 4.096b</strong> (<span class="mono">132,3 s</span> nativo / <strong>2,3 s</strong> em 12W 1.024b) + <strong>ECPP 1.024b</strong> (<strong>44,3 ms</strong> nativo / <strong>198 ms</strong> em 8W no browser).</li>
           </ul>
         </div>
 
@@ -1612,7 +1616,7 @@
             <div class="mono" style="font-size: 14.5px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://dougpomp.github.io/automato-primo/</div>
           </div>
           <div style="background: rgba(125,211,252,0.08); border: 1px solid rgba(125,211,252,0.3); border-radius: 10px; padding: 11px 16px;">
-            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; CLI --automato (Release v6.2.0)</div>
+            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v8.0.0 (SIQS + CYCLOTOMIC)</div>
             <div class="mono" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://github.com/DougPomp/automato-primo</div>
           </div>
         </div>
