@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs';
+import { initTourView } from './tour.mjs?v=19';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,

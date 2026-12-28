@@ -138,7 +138,7 @@ export function initTourView() {
     document.querySelectorAll('.tour-step-btn').forEach(btn => {
       btn.classList.toggle('is-active', Number(btn.dataset.tourStep) === tourStep);
     });
-    document.querySelectorAll('.tour-case-btn').forEach(btn => {
+    document.querySelectorAll('[data-tour-n]').forEach(btn => {
       btn.classList.toggle('is-active', BigInt(btn.dataset.tourN) === tourN);
     });
   }
@@ -407,7 +407,7 @@ export function initTourView() {
   $('animate-fold')?.addEventListener('click', () => {
     startFoldTransition(foldT > 50 ? 0 : 100, 2.8);
   });
-  document.querySelectorAll('.tour-case-btn').forEach(btn => {
+  document.querySelectorAll('[data-tour-n]').forEach(btn => {
     btn.addEventListener('click', () => { tourN = BigInt(btn.dataset.tourN); renderTourText(); });
   });
   document.querySelectorAll('.tour-step-btn').forEach(btn => {
