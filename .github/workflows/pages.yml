@@ -5,26 +5,26 @@ on:
     branches: ["main"]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         with:
           enablement: true
       - name: Assemble Pages site
@@ -35,17 +35,11 @@ jobs:
           cp Apresentacao_Foco_Automato_Primo.pdf _site/Apresentacao_Foco_Automato_Primo.pdf
           cp artefatos/apresentacao_automato_primo.html _site/apresentacao.html
           cp artefatos/apresentacao_foco_automato_primo.html _site/apresentacao-automato.html
-          cp artefatos/capturas_interface/final_step_118.png _site/capturas_interface/
-          cp artefatos/capturas_interface/automato_tour_v7.png _site/capturas_interface/
-          cp artefatos/capturas_interface/automato_lab_mdc.png _site/capturas_interface/
-          cp artefatos/capturas_interface/automato_orbitas_composto.png _site/capturas_interface/
-          cp artefatos/capturas_interface/automato_orbitas_primo.png _site/capturas_interface/
-          cp artefatos/capturas_interface/automato_rsa1024_orbita.png _site/capturas_interface/
-          cp artefatos/capturas_interface/automato_v8_wasm_auditor.png _site/capturas_interface/
+          cp artefatos/capturas_interface/*.png _site/capturas_interface/
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: "./_site"
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

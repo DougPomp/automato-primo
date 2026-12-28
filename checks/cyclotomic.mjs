@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   loadCyclotomicWasm,
@@ -11,7 +13,9 @@ import {
   aprclJacobiChunkWasm,
   aprclFinalizeWasm,
   verifyEcppChunkWasm,
+  verifyAprclChunkWasm,
 } from '../dist/cyclotomic_wasm.mjs';
+import { runShor } from '../dist/shor.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -214,6 +218,172 @@ console.log(`  [OK] Adulteracao rejeitada: ${badVer.message}`);
   }
   assert.equal(tamperedRejected, true, 'verifyEcppChunkWasm deveria rejeitar certificado adulterado!');
   console.log(`  [OK] ECPP verify particionado (${slices} fatias, ${checkedSum} passos): ${dt.toFixed(1)} ms + adulteracao rejeitada`);
+}
+
+// 7. Auditoria APR-CL particionada em 4 fatias sobre prime_256b_aprcl.json + adulteracao + faixa invalida
+{
+  const aprcl256Json = fs.readFileSync(path.join(certsDir, 'prime_256b_aprcl.json'), 'utf8');
+  const parsed = JSON.parse(aprcl256Json);
+  const totalChecks = parsed.checks.length;
+  const slices = 4;
+  const base = Math.floor(totalChecks / slices);
+  const rem = totalChecks % slices;
+  let cursor = 0;
+  let checkedSum = 0;
+  const t0 = performance.now();
+  for (let w = 0; w < slices; w++) {
+    const size = base + (w >= slices - rem ? 1 : 0);
+    const startIdx = cursor;
+    const endIdx = cursor + size;
+    cursor = endIdx;
+    const res = await verifyAprclChunkWasm(aprcl256Json, startIdx, endIdx, w === 0);
+    assert.equal(res.valid, true, `APR-CL chunk [${startIdx},${endIdx}) falhou: ${res.message}`);
+    assert.equal(res.checked, endIdx - startIdx, `Contagem inesperada no chunk APR-CL [${startIdx},${endIdx}): ${res.checked}`);
+    checkedSum += res.checked;
+  }
+  const dt = performance.now() - t0;
+  assert.equal(checkedSum, totalChecks, `Soma APR-CL (${checkedSum}) != total (${totalChecks})`);
+
+  const badAprcl = aprcl256Json.replace(/"root_h": (\d)(\d*)/, (_, d0, rest) => `"root_h": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
+  let aprclTamperRejected = false;
+  for (let w = 0; w < slices; w++) {
+    const startIdx = Math.floor((w * totalChecks) / slices);
+    const endIdx = Math.floor(((w + 1) * totalChecks) / slices);
+    const res = await verifyAprclChunkWasm(badAprcl, startIdx, endIdx, w === 0);
+    if (!res.valid) { aprclTamperRejected = true; break; }
+  }
+  assert.equal(aprclTamperRejected, true, 'verifyAprclChunkWasm deveria rejeitar adulteracao!');
+  const badRange = await verifyAprclChunkWasm(aprcl256Json, 10, 5, false);
+  assert.equal(badRange.valid, false, 'verifyAprclChunkWasm deveria rejeitar intervalo invertido!');
+  console.log(`  [OK] APR-CL verify particionado (${slices} fatias, ${checkedSum} somas): ${dt.toFixed(1)} ms + adulteracao/faixa rejeitadas`);
+}
+
+// 8. Regressoes de seguranca PoC4..PoC8 + bases duplicadas em phi-opt
+{
+  const ecpp128Json = fs.readFileSync(path.join(certsDir, 'prime_128b_ecpp.json'), 'utf8');
+  const ecpp128Obj = JSON.parse(ecpp128Json);
+
+  // PoC4: steps vazio com meta=0
+  const poc4 = JSON.stringify({ ...ecpp128Obj, steps: [], step_count: 0 });
+  const r4 = await verifyEcppChunkWasm(poc4, 0, 0, false);
+  assert.equal(r4.valid, false, `PoC4 deveria falhar: ${JSON.stringify(r4)}`);
+
+  // PoC5: intervalo invertido em certificado 1024b adulterado
+  const r5 = await verifyEcppChunkWasm(tampered, 99, 5, false);
+  assert.equal(r5.valid, false, `PoC5 deveria falhar: ${JSON.stringify(r5)}`);
+
+  // PoC6: chave duplicada "n": "91" apos "steps"
+  const poc6 = ecpp128Json
+    .replace(/"n": "\d+",\s*/, '')
+    .replace(/\}\s*$/, ',\n  "n": "91"\n}');
+  const r6 = await verifyCertificateWasm(poc6);
+  assert.equal(r6.valid, false, `PoC6 deveria falhar: ${JSON.stringify(r6)}`);
+
+  // PoC7: aprclFinalizeWasm com composto 60b e record forjado
+  const forgedRec = [{ p: 2, k: 1, q: 3, extra: false, root_h: null, primitive: true, u_neg_one: true }];
+  const r7 = await aprclFinalizeWasm({
+    n: (1000000007n * 1000000009n).toString(),
+    t: 2,
+    setup_ms: 0.1,
+    jacobi_ms: 0.1,
+    records: forgedRec,
+  });
+  assert.notEqual(r7.status, 'prime', `PoC7 nao pode retornar prime: ${JSON.stringify(r7)}`);
+
+  // PoC8: aprclFinalizeWasm com N=91 composto e record forjado
+  const r8 = await aprclFinalizeWasm({
+    n: '91',
+    t: 2,
+    setup_ms: 0.1,
+    jacobi_ms: 0.1,
+    records: forgedRec,
+  });
+  assert.notEqual(r8.status, 'prime', `PoC8 nao pode retornar prime: ${JSON.stringify(r8)}`);
+
+  // phi-opt com bases duplicadas ["2","2",...]
+  const phiRes = await proveCyclotomicWasm('2147483647', 'phi-opt');
+  const phiDup = phiRes.cert_json.replace('"bases": ["1", "2"', '"bases": ["2", "2"');
+  assert.notEqual(phiDup, phiRes.cert_json, 'Falha ao criar base duplicada em phi-opt');
+  const rDup = await verifyCertificateWasm(phiDup);
+  assert.equal(rDup.valid, false, `phi-opt com bases duplicadas deveria falhar: ${JSON.stringify(rDup)}`);
+
+  // Regressao do botao cert-tamper-btn nos 3 schemas (ecpp, aprcl, phi-opt)
+  const appSrc = fs.readFileSync(path.join(root, 'dist', 'app.mjs'), 'utf8');
+  const tamperBlock = appSrc.match(/\$\('cert-tamper-btn'\)\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{([\s\S]*?)\$\('cert-json-input'\)\.value = tampered;/);
+  assert.ok(tamperBlock, 'Bloco cert-tamper-btn nao encontrado em dist/app.mjs');
+  const applyTamper = new Function('cur', `${tamperBlock[1].replace(/const cur =[\s\S]*?return;\s*\}/, '')} return tampered;`);
+  for (const [label, src] of [
+    ['ecpp_1024', cert1024Json],
+    ['aprcl_256', fs.readFileSync(path.join(certsDir, 'prime_256b_aprcl.json'), 'utf8')],
+    ['phi_opt_M31', phiRes.cert_json],
+  ]) {
+    const tJson = applyTamper(src);
+    assert.notEqual(tJson, src, `Tamper nao modificou ${label}`);
+    const tv = await verifyCertificateWasm(tJson);
+    assert.equal(tv.valid, false, `Tamper deveria ser rejeitado em ${label}: ${JSON.stringify(tv)}`);
+  }
+  console.log('  [OK] Seguranca PoC4..PoC8 + bases duplicadas phi-opt + cert-tamper-btn (3 schemas)');
+}
+
+// 9. Regressoes web-ui: formatN O(L) (50k digitos < 50 ms) e QFT 15 sem undefined qubits
+{
+  const appSrc = fs.readFileSync(path.join(root, 'dist', 'app.mjs'), 'utf8');
+  const fmtMatch = appSrc.match(/function formatN\(n\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(fmtMatch, 'formatN nao encontrado em dist/app.mjs');
+  assert.equal(/\\B\(\?=/.test(fmtMatch[0]), false, 'formatN ainda usa regex O(L^2)');
+  const formatN = new Function('integers', `${fmtMatch[0]}; return formatN;`)(new Intl.NumberFormat('pt-BR'));
+  assert.equal(formatN('1022117'), '1.022.117');
+  const big50k = '1' + '0'.repeat(49998) + '7';
+  const t0 = performance.now();
+  const formatted = formatN(big50k);
+  const dt = performance.now() - t0;
+  assert.ok(dt < 50, `formatN(50k) lento demais: ${dt.toFixed(1)} ms`);
+  assert.equal(formatted.startsWith('10.000.') && formatted.endsWith('.007'), true);
+
+  for (let i = 0; i < 20; i++) {
+    const s = runShor(15n, { mode: 'quantico' });
+    assert.equal(s.status, 'factored');
+    if (s.modeUsed === 'quantico') {
+      assert.equal(typeof s.qubits, 'number', `QFT 15 sem qubits: ${JSON.stringify(s)}`);
+    } else {
+      assert.equal(s.reason, 'mdc_sorte', `Modo inesperado em N=15: ${JSON.stringify(s)}`);
+    }
+  }
+  console.log(`  [OK] formatN(50k)=${dt.toFixed(2)} ms + QFT 15 (20 runs sem undefined qubits)`);
+}
+
+// 10. Regressao de seguranca serve.mjs (URI invalida -> 400, traversal -> 403, headers)
+{
+  const proc = spawn(process.execPath, [path.join(root, 'serve.mjs')], { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const port = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timeout ao subir serve.mjs')), 5000);
+      proc.stdout.on('data', chunk => {
+        const m = chunk.toString().match(/http:\/\/127\.0\.0\.1:(\d+)/);
+        if (m) { clearTimeout(timer); resolve(Number(m[1])); }
+      });
+      proc.on('exit', code => { clearTimeout(timer); reject(new Error(`serve.mjs encerrou (${code})`)); });
+    });
+    const reqStatus = reqPath => new Promise((resolve, reject) => {
+      const req = http.request({ host: '127.0.0.1', port, path: reqPath, method: 'GET' }, res => {
+        res.resume();
+        res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    const ok = await reqStatus('/');
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers['x-content-type-options'], 'nosniff');
+    assert.equal(ok.headers['referrer-policy'], 'no-referrer');
+    const badUri = await reqStatus('/%E0%A4%A');
+    assert.equal(badUri.status, 400, `Esperado 400 para URI invalida, veio ${badUri.status}`);
+    const trav = await reqStatus('/../README.md');
+    assert.equal(trav.status, 403, `Esperado 403 para traversal, veio ${trav.status}`);
+    console.log(`  [OK] serve.mjs (porta ${port}): headers OK, /%E0%A4%A -> 400, /../README.md -> 403`);
+  } finally {
+    proc.kill();
+  }
 }
 
 console.log('checks/cyclotomic.mjs: TODAS AS ASSERCOES PASSARAM!');

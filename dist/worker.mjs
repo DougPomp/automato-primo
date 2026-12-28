@@ -13,8 +13,10 @@ import {
   aprclJacobiChunkWasm,
   aprclFinalizeWasm,
   verifyEcppChunkWasm,
+  verifyAprclChunkWasm,
   setWasmProgressHandler,
-} from './cyclotomic_wasm.mjs?v=22';
+  setWasmModule,
+} from './cyclotomic_wasm.mjs?v=23';
 import {
   runShor,
   recoverRsaFromFactors,
@@ -32,6 +34,12 @@ let activeAprclId = 0;
 
 self.onmessage = async ({ data }) => {
   const { id, task = 'primality', n: raw, method } = data;
+  if (data.wasmModule) {
+    setWasmModule(data.wasmModule);
+  }
+  if (task === 'init_wasm') {
+    return;
+  }
 
   if (task === 'siqs_stop') {
     if (activeSieveId === id) activeSieveId = 0;
@@ -84,6 +92,25 @@ self.onmessage = async ({ data }) => {
       self.postMessage({
         type: 'cert_chunk_verified',
         id,
+        kind: 'ecpp',
+        workerIndex: data.workerIndex ?? 0,
+        verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_verify_aprcl_chunk') {
+      const verification = await verifyAprclChunkWasm(
+        data.json,
+        data.startIdx,
+        data.endIdx,
+        Boolean(data.checkMetaAndStep5),
+      );
+      self.postMessage({
+        type: 'cert_chunk_verified',
+        id,
+        kind: 'aprcl',
         workerIndex: data.workerIndex ?? 0,
         verification,
         elapsed: performance.now() - started,

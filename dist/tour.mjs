@@ -136,7 +136,9 @@ export function initTourView() {
     $('animate-fold').hidden = tourStep !== 1;
 
     document.querySelectorAll('.tour-step-btn').forEach(btn => {
-      btn.classList.toggle('is-active', Number(btn.dataset.tourStep) === tourStep);
+      const isActive = Number(btn.dataset.tourStep) === tourStep;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
     });
     document.querySelectorAll('[data-tour-n]').forEach(btn => {
       btn.classList.toggle('is-active', BigInt(btn.dataset.tourN) === tourN);

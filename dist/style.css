@@ -351,16 +351,21 @@ dialog strong{color:#d7e9c5}
 }
 @media(max-width:740px){
  .wrap{width:calc(100% - 28px)}
+ .top-inner{min-height:52px;padding:6px 0;gap:8px}
  .capsule-nav{order:3;width:100%}
  .top-right{order:2}
  .local-status{display:none}
  .fields{grid-template-columns:1fr}
  .phenom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .phenom-head{flex-wrap:wrap;gap:4px}
+ .map .section-title,.orbit-panel .section-title{flex-wrap:wrap;gap:6px}
+ .map .n-tag,.orbit-panel .n-tag{max-width:100%;margin-left:0}
+ .rsa-box-head{flex-wrap:wrap;gap:4px}
  .flow-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
  .tour-steps-grid,.pipeline-grid{grid-template-columns:1fr}
  .rsa-fields,.shor-fields{grid-template-columns:1fr}
  .cell-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
- .nav-pill{padding:6px 11px;font-size:.78rem}
+ .nav-pill{padding:5px 10px;font-size:.76rem}
  .tour-nav-btns{grid-template-columns:1fr}
  .foot{font-size:.69rem}
 }

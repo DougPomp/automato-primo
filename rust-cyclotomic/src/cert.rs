@@ -165,116 +165,253 @@ pub fn write_poly_cert(cert: &PolyCertData, path: &Path) -> Result<(), String> {
     fs::write(path, s).map_err(|e| format!("Erro gravando certificado: {}", e))
 }
 
-pub(crate) fn extract_str_field(json: &str, key: &str) -> Result<String, String> {
-    let pat = format!("\"{}\"", key);
-    let pos = json
-        .find(&pat)
-        .ok_or_else(|| format!("Campo '{}' ausente no certificado.", key))?;
-    let rest = &json[pos + pat.len()..];
-    let colon = rest
-        .find(':')
-        .ok_or_else(|| format!("Sintaxe invalida apos '{}'.", key))?;
-    let after = rest[colon + 1..].trim_start();
-    if let Some(stripped) = after.strip_prefix('"') {
-        let end = stripped
-            .find('"')
-            .ok_or_else(|| format!("String nao terminada no campo '{}'.", key))?;
-        Ok(stripped[..end].to_string())
-    } else {
-        Err(format!("Campo '{}' nao eh uma string JSON.", key))
+fn skip_ws(s: &str, mut i: usize) -> usize {
+    let b = s.as_bytes();
+    while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\r' | b'\n') {
+        i += 1;
+    }
+    i
+}
+
+/// Avanca `i` (apontando para `'\"'`) ate o indice logo apos o fechamento `'\"'`.
+fn scan_json_string(s: &str, start: usize) -> Result<usize, String> {
+    let b = s.as_bytes();
+    if start >= b.len() || b[start] != b'"' {
+        return Err("Esperada string JSON.".to_string());
+    }
+    let mut i = start + 1;
+    while i < b.len() {
+        match b[i] {
+            b'\\' => {
+                i += 1;
+                if i >= b.len() {
+                    return Err("Escape incompleto em string JSON.".to_string());
+                }
+                i += 1;
+            }
+            b'"' => return Ok(i + 1),
+            _ => i += 1,
+        }
+    }
+    Err("String JSON nao terminada.".to_string())
+}
+
+/// Avanca sobre um valor JSON valido a partir de `start`, retornando o indice logo apos o valor.
+fn scan_json_value(s: &str, start: usize) -> Result<usize, String> {
+    let i = skip_ws(s, start);
+    let b = s.as_bytes();
+    if i >= b.len() {
+        return Err("Valor JSON ausente.".to_string());
+    }
+    match b[i] {
+        b'"' => scan_json_string(s, i),
+        b'{' | b'[' => {
+            let mut stack: Vec<u8> = Vec::with_capacity(8);
+            stack.push(if b[i] == b'{' { b'}' } else { b']' });
+            let mut j = i + 1;
+            while j < b.len() {
+                match b[j] {
+                    b'"' => j = scan_json_string(s, j)?,
+                    b'{' => {
+                        stack.push(b'}');
+                        j += 1;
+                    }
+                    b'[' => {
+                        stack.push(b']');
+                        j += 1;
+                    }
+                    b'}' | b']' => {
+                        if stack.pop() != Some(b[j]) {
+                            return Err("Delimitadores JSON desbalanceados.".to_string());
+                        }
+                        j += 1;
+                        if stack.is_empty() {
+                            return Ok(j);
+                        }
+                    }
+                    _ => j += 1,
+                }
+            }
+            Err("Objeto ou array JSON nao fechado.".to_string())
+        }
+        _ => {
+            let mut j = i;
+            while j < b.len()
+                && !matches!(b[j], b',' | b'}' | b']' | b' ' | b'\t' | b'\r' | b'\n')
+            {
+                j += 1;
+            }
+            if j == i {
+                return Err("Token JSON invalido.".to_string());
+            }
+            Ok(j)
+        }
     }
 }
 
-pub(crate) fn extract_raw_field(json: &str, key: &str) -> Result<String, String> {
-    let pat = format!("\"{}\"", key);
-    let pos = json
-        .find(&pat)
-        .ok_or_else(|| format!("Campo '{}' ausente no certificado.", key))?;
-    let rest = &json[pos + pat.len()..];
-    let colon = rest
-        .find(':')
-        .ok_or_else(|| format!("Sintaxe invalida apos '{}'.", key))?;
-    let after = rest[colon + 1..].trim_start();
-    let end = after
-        .find([',', '}', '\n', '\r'])
-        .unwrap_or(after.len());
-    Ok(after[..end].trim().to_string())
-}
-
-pub(crate) fn extract_array_section<'a>(json: &'a str, key: &str) -> Result<&'a str, String> {
-    let pat = format!("\"{}\"", key);
-    let pos = json
-        .find(&pat)
-        .ok_or_else(|| format!("Array '{}' ausente no certificado.", key))?;
-    let rest = &json[pos + pat.len()..];
-    let start = rest
-        .find('[')
-        .ok_or_else(|| format!("'[' ausente no array '{}'.", key))?;
-    let inner = &rest[start + 1..];
-    let mut depth = 1usize;
-    let mut in_str = false;
-    let mut esc = false;
-    for (i, ch) in inner.char_indices() {
-        if in_str {
-            if esc {
-                esc = false;
-            } else if ch == '\\' {
-                esc = true;
-            } else if ch == '"' {
-                in_str = false;
-            }
+/// Decodifica um literal string JSON (deve iniciar e terminar com `'\"'`).
+pub(crate) fn parse_json_str(raw: &str) -> Result<String, String> {
+    let t = raw.trim();
+    if !t.starts_with('"') || !t.ends_with('"') || t.len() < 2 {
+        return Err("Valor nao eh uma string JSON valida.".to_string());
+    }
+    if scan_json_string(t, 0)? != t.len() {
+        return Err("Conteudo extra apos string JSON.".to_string());
+    }
+    let inner = &t[1..t.len() - 1];
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(ch) = chars.next() {
+        if ch != '\\' {
+            out.push(ch);
             continue;
         }
-        match ch {
-            '"' => in_str = true,
-            '[' => depth += 1,
-            ']' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Ok(&inner[..i]);
+        match chars.next() {
+            Some('"') => out.push('"'),
+            Some('\\') => out.push('\\'),
+            Some('/') => out.push('/'),
+            Some('b') => out.push('\u{0008}'),
+            Some('f') => out.push('\u{000c}'),
+            Some('n') => out.push('\n'),
+            Some('r') => out.push('\r'),
+            Some('t') => out.push('\t'),
+            Some('u') => {
+                let mut code = 0u32;
+                for _ in 0..4 {
+                    let h = chars.next().ok_or("Escape \\uXXXX truncado.")?;
+                    let d = h.to_digit(16).ok_or("Hex invalido em \\uXXXX.")?;
+                    code = (code << 4) | d;
                 }
+                let c = char::from_u32(code).ok_or("Codepoint Unicode invalido.")?;
+                out.push(c);
             }
-            _ => {}
+            _ => return Err("Sequencia de escape JSON invalida.".to_string()),
         }
     }
-    Err(format!("']' ausente no array '{}'.", key))
+    Ok(out)
 }
 
-pub(crate) fn split_objects(section: &str) -> Vec<&str> {
-    let mut out = Vec::new();
-    let mut depth = 0usize;
-    let mut start = None;
-    for (i, ch) in section.char_indices() {
-        match ch {
-            '{' => {
-                if depth == 0 {
-                    start = Some(i);
-                }
-                depth += 1;
-            }
-            '}' => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    if let Some(s) = start {
-                        out.push(&section[s..=i]);
-                        start = None;
-                    }
-                }
-            }
-            _ => {}
-        }
+/// Faz parse estrito de um objeto JSON de nivel 0, rejeitando chaves duplicadas e lixo trailing.
+pub(crate) fn parse_json_object_fields(json: &str) -> Result<HashMap<String, &str>, String> {
+    let b = json.as_bytes();
+    let mut i = skip_ws(json, 0);
+    if i >= b.len() || b[i] != b'{' {
+        return Err("FALHA: objeto JSON esperado.".to_string());
     }
-    out
+    i = skip_ws(json, i + 1);
+    let mut fields: HashMap<String, &str> = HashMap::new();
+    if i < b.len() && b[i] == b'}' {
+        if skip_ws(json, i + 1) != b.len() {
+            return Err("FALHA: conteudo inesperado apos objeto JSON.".to_string());
+        }
+        return Ok(fields);
+    }
+    loop {
+        if i >= b.len() || b[i] != b'"' {
+            return Err("FALHA: chave string esperada no objeto JSON.".to_string());
+        }
+        let key_end = scan_json_string(json, i)?;
+        let key = parse_json_str(&json[i..key_end])?;
+        i = skip_ws(json, key_end);
+        if i >= b.len() || b[i] != b':' {
+            return Err(format!("FALHA: ':' esperado apos chave '{}'.", key));
+        }
+        let val_start = skip_ws(json, i + 1);
+        let val_end = scan_json_value(json, val_start)?;
+        if fields.insert(key.clone(), &json[val_start..val_end]).is_some() {
+            return Err(format!("FALHA: chave JSON duplicada '{}'.", key));
+        }
+        i = skip_ws(json, val_end);
+        if i >= b.len() {
+            return Err("FALHA: objeto JSON nao fechado.".to_string());
+        }
+        if b[i] == b',' {
+            i = skip_ws(json, i + 1);
+            continue;
+        }
+        if b[i] == b'}' {
+            if skip_ws(json, i + 1) != b.len() {
+                return Err("FALHA: conteudo inesperado apos objeto JSON.".to_string());
+            }
+            return Ok(fields);
+        }
+        return Err("FALHA: ',' ou '}' esperado no objeto JSON.".to_string());
+    }
+}
+
+/// Faz parse estrito de um array JSON de nivel 0, retornando os slices brutos de cada elemento.
+pub(crate) fn parse_json_array_items(raw: &str) -> Result<Vec<&str>, String> {
+    let b = raw.as_bytes();
+    let mut i = skip_ws(raw, 0);
+    if i >= b.len() || b[i] != b'[' {
+        return Err("FALHA: array JSON esperado.".to_string());
+    }
+    i = skip_ws(raw, i + 1);
+    let mut items = Vec::new();
+    if i < b.len() && b[i] == b']' {
+        if skip_ws(raw, i + 1) != b.len() {
+            return Err("FALHA: conteudo inesperado apos array JSON.".to_string());
+        }
+        return Ok(items);
+    }
+    loop {
+        let val_start = skip_ws(raw, i);
+        let val_end = scan_json_value(raw, val_start)?;
+        items.push(&raw[val_start..val_end]);
+        i = skip_ws(raw, val_end);
+        if i >= b.len() {
+            return Err("FALHA: array JSON nao fechado.".to_string());
+        }
+        if b[i] == b',' {
+            i = skip_ws(raw, i + 1);
+            continue;
+        }
+        if b[i] == b']' {
+            if skip_ws(raw, i + 1) != b.len() {
+                return Err("FALHA: conteudo inesperado apos array JSON.".to_string());
+            }
+            return Ok(items);
+        }
+        return Err("FALHA: ',' ou ']' esperado no array JSON.".to_string());
+    }
+}
+
+pub(crate) fn get_str_field(fields: &HashMap<String, &str>, key: &str) -> Result<String, String> {
+    let raw = fields
+        .get(key)
+        .ok_or_else(|| format!("Campo '{}' ausente no certificado.", key))?;
+    parse_json_str(raw).map_err(|_| format!("Campo '{}' nao eh uma string JSON.", key))
+}
+
+pub(crate) fn get_raw_field<'a>(
+    fields: &HashMap<String, &'a str>,
+    key: &str,
+) -> Result<&'a str, String> {
+    fields
+        .get(key)
+        .copied()
+        .ok_or_else(|| format!("Campo '{}' ausente no certificado.", key))
+}
+
+pub(crate) fn get_array_items<'a>(
+    fields: &HashMap<String, &'a str>,
+    key: &str,
+) -> Result<Vec<&'a str>, String> {
+    let raw = fields
+        .get(key)
+        .ok_or_else(|| format!("Array '{}' ausente no certificado.", key))?;
+    parse_json_array_items(raw)
 }
 
 /// Verifica independentemente um certificado JSON a partir de string em memoria.
 pub fn verify_certificate_str(json: &str, threads: usize) -> Result<String, String> {
-    let schema = extract_str_field(json, "schema")?;
+    let fields = parse_json_object_fields(json)?;
+    let schema = get_str_field(&fields, "schema")?;
     if schema != "automato-primo-cert-v1" {
         return Err(format!("Schema desconhecido: {}", schema));
     }
-    let method = extract_str_field(json, "method")?;
-    let n_str = extract_str_field(json, "n")?;
+    let method = get_str_field(&fields, "method")?;
+    let n_str = get_str_field(&fields, "n")?;
     let n = BigUint::from_str_dec(&n_str)?;
     if n < BigUint::from_u64(3) || n.is_even() {
         return Err("N invalido no certificado (deve ser impar >= 3).".to_string());
@@ -284,9 +421,9 @@ pub fn verify_certificate_str(json: &str, threads: usize) -> Result<String, Stri
     }
 
     match method.as_str() {
-        "aprcl" => verify_aprcl_cert(json, &n, threads),
-        "ecpp" => verify_ecpp_cert(json, &n, threads),
-        "phi-opt" | "phi-lenstra" | "aks" => verify_poly_cert(json, &n, &method),
+        "aprcl" => verify_aprcl_cert(&fields, &n, threads),
+        "ecpp" => verify_ecpp_cert(&fields, &n, threads),
+        "phi-opt" | "phi-lenstra" | "aks" => verify_poly_cert(&fields, &n, &method),
         other => Err(format!("Metodo desconhecido no certificado: {}", other)),
     }
 }
@@ -299,16 +436,17 @@ pub fn verify_certificate(path: &Path, threads: usize) -> Result<String, String>
 }
 
 fn parse_ecpp_step_obj(obj: &str) -> Result<EcppStep, String> {
-    let sn = BigUint::from_str_dec(&extract_str_field(obj, "n")?)?;
-    let d: i64 = extract_raw_field(obj, "d")?
+    let f = parse_json_object_fields(obj)?;
+    let sn = BigUint::from_str_dec(&get_str_field(&f, "n")?)?;
+    let d: i64 = get_raw_field(&f, "d")?
         .parse()
         .map_err(|_| "Campo 'd' invalido no passo ECPP.")?;
-    let m = BigUint::from_str_dec(&extract_str_field(obj, "m")?)?;
-    let q = BigUint::from_str_dec(&extract_str_field(obj, "q")?)?;
-    let a = BigUint::from_str_dec(&extract_str_field(obj, "a")?)?;
-    let b = BigUint::from_str_dec(&extract_str_field(obj, "b")?)?;
-    let px = BigUint::from_str_dec(&extract_str_field(obj, "px")?)?;
-    let py = BigUint::from_str_dec(&extract_str_field(obj, "py")?)?;
+    let m = BigUint::from_str_dec(&get_str_field(&f, "m")?)?;
+    let q = BigUint::from_str_dec(&get_str_field(&f, "q")?)?;
+    let a = BigUint::from_str_dec(&get_str_field(&f, "a")?)?;
+    let b = BigUint::from_str_dec(&get_str_field(&f, "b")?)?;
+    let px = BigUint::from_str_dec(&get_str_field(&f, "px")?)?;
+    let py = BigUint::from_str_dec(&get_str_field(&f, "py")?)?;
     Ok(EcppStep {
         n: sn,
         d,
@@ -331,37 +469,55 @@ pub(crate) fn verify_ecpp_chunk_str(
     end_idx: usize,
     check_meta_and_base: bool,
 ) -> Result<(usize, usize, usize, usize), String> {
-    let steps_sec = extract_array_section(json, "steps")?;
-    let objs = split_objects(steps_sec);
+    let fields = parse_json_object_fields(json)?;
+    let objs = get_array_items(&fields, "steps")?;
     let steps_total = objs.len();
 
+    if steps_total == 0 {
+        if !check_meta_and_base {
+            return Err("FALHA: certificado ECPP sem passos (intervalo vazio).".to_string());
+        }
+    } else if start_idx >= end_idx || end_idx > steps_total {
+        return Err(format!(
+            "FALHA: intervalo invalido [{}, {}) para {} passos ECPP.",
+            start_idx, end_idx, steps_total
+        ));
+    }
+
     let (n_bits, base_bits) = if check_meta_and_base {
-        let schema = extract_str_field(json, "schema")?;
+        let schema = get_str_field(&fields, "schema")?;
         if schema != "automato-primo-cert-v1" {
             return Err(format!("FALHA: schema desconhecido: {}", schema));
         }
-        let method = extract_str_field(json, "method")?;
+        let method = get_str_field(&fields, "method")?;
         if method != "ecpp" {
             return Err(format!("FALHA: metodo '{}' nao eh ecpp.", method));
         }
-        let n = BigUint::from_str_dec(&extract_str_field(json, "n")?)?;
+        let n = BigUint::from_str_dec(&get_str_field(&fields, "n")?)?;
         if n < BigUint::from_u64(3) || n.is_even() {
             return Err("FALHA: N invalido no certificado (deve ser impar >= 3).".to_string());
         }
         if let Some((b, e)) = n.is_perfect_power() {
             return Err(format!("FALHA: N eh potencia perfeita {}^{}!", b, e));
         }
-        let base_prime = BigUint::from_str_dec(&extract_str_field(json, "base_prime")?)?;
+        let base_prime = BigUint::from_str_dec(&get_str_field(&fields, "base_prime")?)?;
 
         if objs.is_empty() {
+            if base_prime.bit_len() > 128 {
+                return Err(format!(
+                    "FALHA: certificado ECPP vazio com base_prime > 128 bits ({} bits).",
+                    base_prime.bit_len()
+                ));
+            }
             if n != base_prime {
                 return Err("FALHA: certificado ECPP vazio com base_prime != N.".to_string());
             }
         } else {
             let mut prev_q: Option<BigUint> = None;
             for (i, obj) in objs.iter().enumerate() {
-                let sn = BigUint::from_str_dec(&extract_str_field(obj, "n")?)?;
-                let sq = BigUint::from_str_dec(&extract_str_field(obj, "q")?)?;
+                let sf = parse_json_object_fields(obj)?;
+                let sn = BigUint::from_str_dec(&get_str_field(&sf, "n")?)?;
+                let sq = BigUint::from_str_dec(&get_str_field(&sf, "q")?)?;
                 if i == 0 && sn != n {
                     return Err("FALHA: primeiro passo ECPP nao corresponde a N.".to_string());
                 }
@@ -395,12 +551,12 @@ pub(crate) fn verify_ecpp_chunk_str(
         }
         (n.bit_len(), base_prime.bit_len())
     } else {
-        let nb = extract_str_field(json, "n")
+        let nb = get_str_field(&fields, "n")
             .ok()
             .and_then(|s| BigUint::from_str_dec(&s).ok())
             .map(|v| v.bit_len())
             .unwrap_or(0);
-        let bb = extract_str_field(json, "base_prime")
+        let bb = get_str_field(&fields, "base_prime")
             .ok()
             .and_then(|s| BigUint::from_str_dec(&s).ok())
             .map(|v| v.bit_len())
@@ -408,31 +564,41 @@ pub(crate) fn verify_ecpp_chunk_str(
         (nb, bb)
     };
 
-    let s = start_idx.min(steps_total);
-    let e = end_idx.min(steps_total);
     let mut checked = 0usize;
-    for (idx, obj) in objs.iter().enumerate().take(e).skip(s) {
-        let step = parse_ecpp_step_obj(obj)?;
-        if let Err(err) = verify_ecpp_step(&step) {
-            return Err(format!("FALHA no passo ECPP {}: {}", idx, err));
+    if steps_total > 0 {
+        for (idx, obj) in objs.iter().enumerate().take(end_idx).skip(start_idx) {
+            let step = parse_ecpp_step_obj(obj)?;
+            if let Err(err) = verify_ecpp_step(&step) {
+                return Err(format!("FALHA no passo ECPP {}: {}", idx, err));
+            }
+            checked += 1;
         }
-        checked += 1;
     }
 
     Ok((checked, steps_total, n_bits, base_bits))
 }
 
-fn verify_ecpp_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, String> {
-    let base_str = extract_str_field(json, "base_prime")?;
+fn verify_ecpp_cert(
+    fields: &HashMap<String, &str>,
+    n: &BigUint,
+    threads: usize,
+) -> Result<String, String> {
+    let base_str = get_str_field(fields, "base_prime")?;
     let base_prime = BigUint::from_str_dec(&base_str)?;
-    let steps_sec = extract_array_section(json, "steps")?;
-    let mut steps = Vec::new();
-    for obj in split_objects(steps_sec) {
+    let step_items = get_array_items(fields, "steps")?;
+    let mut steps = Vec::with_capacity(step_items.len());
+    for obj in step_items {
         steps.push(parse_ecpp_step_obj(obj)?);
     }
 
     // Valida ligacoes da cadeia Goldwasser-Kilian
     if steps.is_empty() {
+        if base_prime.bit_len() > 128 {
+            return Err(format!(
+                "FALHA: certificado ECPP vazio com base_prime > 128 bits ({} bits).",
+                base_prime.bit_len()
+            ));
+        }
         if *n != base_prime {
             return Err("FALHA: certificado ECPP vazio com base_prime != N.".to_string());
         }
@@ -492,8 +658,183 @@ fn verify_ecpp_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, S
     }
 }
 
-fn verify_aprcl_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, String> {
-    let t: u64 = extract_raw_field(json, "t")?
+fn parse_aprcl_check_entry(obj: &str) -> Result<(u64, u32, u64, bool, String, bool), String> {
+    let f = parse_json_object_fields(obj)?;
+    let p: u64 = get_raw_field(&f, "p")?.parse().map_err(|_| "p invalido")?;
+    let k: u32 = get_raw_field(&f, "k")?.parse().map_err(|_| "k invalido")?;
+    let q: u64 = get_raw_field(&f, "q")?.parse().map_err(|_| "q invalido")?;
+    let extra = match get_raw_field(&f, "extra")? {
+        "true" => true,
+        "false" => false,
+        _ => return Err("Campo 'extra' invalido.".to_string()),
+    };
+    let claimed_h_raw = get_raw_field(&f, "root_h")?.to_string();
+    let claimed_prim = match get_raw_field(&f, "primitive")? {
+        "true" => true,
+        "false" => false,
+        _ => return Err("Campo 'primitive' invalido.".to_string()),
+    };
+
+    if !is_small_prime(p) || !is_small_prime(q) || k == 0 {
+        return Err(format!("FALHA: parametros invalidos (p={}, k={}, q={}).", p, k, q));
+    }
+    let pk = p.checked_pow(k).ok_or("FALHA: overflow em p^k.")?;
+    if (q - 1) % pk != 0 || ((q - 1) / pk) % p == 0 {
+        return Err(format!(
+            "FALHA: {}^{} nao divide exatamente q-1={}.",
+            p,
+            k,
+            q - 1
+        ));
+    }
+    Ok((p, k, q, extra, claimed_h_raw, claimed_prim))
+}
+
+/// Valida o intervalo `[start_idx, end_idx)` das somas de Jacobi de um certificado APR-CL.
+/// Quando `check_meta_and_step5` eh `true`, valida tambem schema, metodo, N, e(t)^2 > N,
+/// MDC(t*e(t), N) == 1, cobertura completa de odd_qs, lp[p] == true para todo p|t e Passo 5.
+/// Retorna `(checked, checks_total, n_bits, t, e_bits)`.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn verify_aprcl_chunk_str(
+    json: &str,
+    start_idx: usize,
+    end_idx: usize,
+    check_meta_and_step5: bool,
+) -> Result<(usize, usize, usize, u64, usize), String> {
+    let fields = parse_json_object_fields(json)?;
+    let n = BigUint::from_str_dec(&get_str_field(&fields, "n")?)?;
+    if n < BigUint::from_u64(3) || n.is_even() {
+        return Err("FALHA: N invalido no certificado (deve ser impar >= 3).".to_string());
+    }
+    if let Some((b, e)) = n.is_perfect_power() {
+        return Err(format!("FALHA: N eh potencia perfeita {}^{}!", b, e));
+    }
+    let t: u64 = get_raw_field(&fields, "t")?
+        .parse()
+        .map_err(|_| "FALHA: campo 't' invalido.".to_string())?;
+    let (e, odd_qs) = compute_e_and_primes(t);
+    let check_items = get_array_items(&fields, "checks")?;
+    let checks_total = check_items.len();
+
+    if checks_total == 0 {
+        return Err("FALHA: certificado APR-CL sem checks.".to_string());
+    }
+    if start_idx >= end_idx || end_idx > checks_total {
+        return Err(format!(
+            "FALHA: intervalo invalido [{}, {}) para {} checks APR-CL.",
+            start_idx, end_idx, checks_total
+        ));
+    }
+
+    if check_meta_and_step5 {
+        let schema = get_str_field(&fields, "schema")?;
+        if schema != "automato-primo-cert-v1" {
+            return Err(format!("FALHA: schema desconhecido: {}", schema));
+        }
+        let method = get_str_field(&fields, "method")?;
+        if method != "aprcl" {
+            return Err(format!("FALHA: metodo '{}' nao eh aprcl.", method));
+        }
+        if e.sqr() <= n {
+            return Err(format!(
+                "FALHA: e(t)^2 nao supera N para t={} (e tem {} bits, N tem {} bits).",
+                t,
+                e.bit_len(),
+                n.bit_len()
+            ));
+        }
+        let te = BigUint::from_u64(t).mul(&e);
+        let g = BigUint::gcd(&te, &n);
+        if !g.is_one() {
+            return Err(format!("FALHA: MDC(t*e(t), N) = {} != 1.", g));
+        }
+
+        let p_factors_of_t: Vec<u64> = prime_factors_u64(t).into_iter().map(|(p, _)| p).collect();
+        let mut lp: HashMap<u64, bool> = HashMap::new();
+        for &p in &p_factors_of_t {
+            let fast_ok = p >= 3
+                && !n
+                    .mod_pow(&BigUint::from_u64(p - 1), &BigUint::from_u64(p * p))
+                    .is_one();
+            lp.insert(p, fast_ok);
+        }
+
+        let mut seen_pairs: HashMap<(u64, u32, u64), bool> = HashMap::new();
+        for obj in &check_items {
+            let (p, k, q, _extra, _claimed_h, claimed_prim) = parse_aprcl_check_entry(obj)?;
+            if seen_pairs.insert((p, k, q), claimed_prim).is_some() {
+                return Err(format!(
+                    "FALHA: par duplicado (p={}, k={}, q={}) no certificado APR-CL.",
+                    p, k, q
+                ));
+            }
+            if claimed_prim {
+                if let Some(entry) = lp.get_mut(&p) {
+                    *entry = true;
+                }
+            }
+        }
+        for &q in &odd_qs {
+            for (p, k) in prime_factors_u64(q - 1) {
+                if !seen_pairs.contains_key(&(p, k, q)) {
+                    return Err(format!(
+                        "FALHA: par obrigatorio (p={}, k={}, q={}) ausente do certificado.",
+                        p, k, q
+                    ));
+                }
+            }
+        }
+        for &p in &p_factors_of_t {
+            if !*lp.get(&p).unwrap_or(&false) {
+                return Err(format!(
+                    "FALHA: condicao lp[{}] nao satisfeita pelos testes do certificado.",
+                    p
+                ));
+            }
+        }
+    }
+
+    let ctx = MontCtx::new(&n);
+    let mut checked = 0usize;
+    for obj in check_items.iter().take(end_idx).skip(start_idx) {
+        let (p, k, q, extra, claimed_h_raw, claimed_prim) = parse_aprcl_check_entry(obj)?;
+        let rec = run_jacobi_check(&n, &ctx, p, k, q, extra).map_err(|e_res| {
+            format!("FALHA ao reexecutar Jacobi ({},{},{}): {:?}", p, k, q, e_res)
+        })?;
+        let actual_h_raw = match rec.root_h {
+            Some(h) => h.to_string(),
+            None => "null".to_string(),
+        };
+        if actual_h_raw != claimed_h_raw {
+            return Err(format!(
+                "FALHA: root_h divergente em ({},{},{}): certificado={}, calculado={}.",
+                p, k, q, claimed_h_raw, actual_h_raw
+            ));
+        }
+        if rec.primitive != claimed_prim {
+            return Err(format!(
+                "FALHA: primitive divergente em ({},{},{}).",
+                p, k, q
+            ));
+        }
+        checked += 1;
+    }
+
+    if check_meta_and_step5 {
+        if let Some((i, f)) = verify_trial_powers_parallel(&n, t, &e, 1) {
+            return Err(format!("FALHA: N^{} mod e(t) = {} divide N!", i, f));
+        }
+    }
+
+    Ok((checked, checks_total, n.bit_len(), t, e.bit_len()))
+}
+
+fn verify_aprcl_cert(
+    fields: &HashMap<String, &str>,
+    n: &BigUint,
+    threads: usize,
+) -> Result<String, String> {
+    let t: u64 = get_raw_field(fields, "t")?
         .parse()
         .map_err(|_| "Campo 't' invalido.".to_string())?;
     let (e, odd_qs) = compute_e_and_primes(t);
@@ -521,29 +862,10 @@ fn verify_aprcl_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, 
     }
 
     // Parseia todas as entradas antes de reexecutar em paralelo (LPT: maiores graus primeiro)
-    let checks_sec = extract_array_section(json, "checks")?;
-    let mut tasks: Vec<(u64, u32, u64, bool, String, bool)> = Vec::new();
-    for obj in split_objects(checks_sec) {
-        let p: u64 = extract_raw_field(obj, "p")?.parse().map_err(|_| "p invalido")?;
-        let k: u32 = extract_raw_field(obj, "k")?.parse().map_err(|_| "k invalido")?;
-        let q: u64 = extract_raw_field(obj, "q")?.parse().map_err(|_| "q invalido")?;
-        let extra = extract_raw_field(obj, "extra")? == "true";
-        let claimed_h_raw = extract_raw_field(obj, "root_h")?;
-        let claimed_prim = extract_raw_field(obj, "primitive")? == "true";
-
-        if !is_small_prime(p) || !is_small_prime(q) || k == 0 {
-            return Err(format!("FALHA: parametros invalidos (p={}, k={}, q={}).", p, k, q));
-        }
-        let pk = p.pow(k);
-        if (q - 1) % pk != 0 || ((q - 1) / pk) % p == 0 {
-            return Err(format!(
-                "FALHA: {}^{} nao divide exatamente q-1={}.",
-                p,
-                k,
-                q - 1
-            ));
-        }
-        tasks.push((p, k, q, extra, claimed_h_raw, claimed_prim));
+    let check_items = get_array_items(fields, "checks")?;
+    let mut tasks: Vec<(u64, u32, u64, bool, String, bool)> = Vec::with_capacity(check_items.len());
+    for obj in check_items {
+        tasks.push(parse_aprcl_check_entry(obj)?);
     }
 
     tasks.sort_by(|a, b| ring_degree(b.0, b.1).cmp(&ring_degree(a.0, a.1)));
@@ -620,7 +942,12 @@ fn verify_aprcl_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, 
                 *entry = true;
             }
         }
-        checked_pairs.insert((p, k, q), true);
+        if checked_pairs.insert((p, k, q), true).is_some() {
+            return Err(format!(
+                "FALHA: par duplicado (p={}, k={}, q={}) no certificado APR-CL.",
+                p, k, q
+            ));
+        }
     }
 
     // Garante que TODOS os pares obrigatorios (p^k || q-1, q) para q | e(t) foram conferidos
@@ -660,17 +987,21 @@ fn verify_aprcl_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, 
     ))
 }
 
-fn verify_poly_cert(json: &str, n: &BigUint, method: &str) -> Result<String, String> {
-    let r: u64 = extract_raw_field(json, "r")?
+fn verify_poly_cert(
+    fields: &HashMap<String, &str>,
+    n: &BigUint,
+    method: &str,
+) -> Result<String, String> {
+    let r: u64 = get_raw_field(fields, "r")?
         .parse()
         .map_err(|_| "Campo 'r' invalido.")?;
-    let order_t: u64 = extract_raw_field(json, "order_t")?
+    let order_t: u64 = get_raw_field(fields, "order_t")?
         .parse()
         .map_err(|_| "Campo 'order_t' invalido.")?;
-    let ell: u64 = extract_raw_field(json, "ell")?
+    let ell: u64 = get_raw_field(fields, "ell")?
         .parse()
         .map_err(|_| "Campo 'ell' invalido.")?;
-    let reciprocal = extract_raw_field(json, "reciprocal_pairs")? == "true";
+    let reciprocal = get_raw_field(fields, "reciprocal_pairs")? == "true";
 
     let actual_ord = order_mod_r(n, r);
     if actual_ord != order_t || actual_ord == 0 {
@@ -719,15 +1050,20 @@ fn verify_poly_cert(json: &str, n: &BigUint, method: &str) -> Result<String, Str
         }
     }
 
-    // Reexecuta as congruencias polinomiais de todas as bases
-    let bases_sec = extract_array_section(json, "bases")?;
-    let mut bases = Vec::new();
-    for raw in bases_sec.split(',') {
-        let trimmed = raw.trim().trim_matches('"');
-        if trimmed.is_empty() {
-            continue;
+    // Reexecuta as congruencias polinomiais de todas as bases (exigindo unicidade!)
+    let base_items = get_array_items(fields, "bases")?;
+    let mut bases = Vec::with_capacity(base_items.len());
+    let mut seen_bases = std::collections::HashSet::with_capacity(base_items.len());
+    for raw in base_items {
+        let b_str = parse_json_str(raw)?;
+        let b = BigUint::from_str_dec(&b_str)?;
+        if !seen_bases.insert(b.clone()) {
+            return Err(format!(
+                "FALHA: base duplicada '{}' no certificado {}.",
+                b, method
+            ));
         }
-        bases.push(BigUint::from_str_dec(trimmed)?);
+        bases.push(b);
     }
 
     // Confere cobertura de bases reciprocas ou diretas

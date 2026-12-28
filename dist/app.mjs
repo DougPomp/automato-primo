@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs?v=22';
+import { initTourView } from './tour.mjs?v=23';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -12,6 +12,7 @@ import {
 } from './shor.mjs';
 import { fastDecide } from './fast.mjs';
 import { detectWebGpu, createWebGpuSiqsDriver } from './webgpu_sieve.mjs';
+import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=23';
 
 const $ = id => document.getElementById(id);
 const form = $('test-form');
@@ -38,6 +39,10 @@ const statusIcon = { prime: 'prime', composite: 'composite', running: 'clock' };
 const presetButtons = [...document.querySelectorAll('[data-example]')];
 
 let workerPool = [];
+const workerHasWasm = new WeakSet();
+let sharedWasmModule = null;
+let sharedWasmModulePromise = null;
+let webGpuInitStarted = false;
 let activeJob = null;
 let clock = null;
 let nextRunId = 0;
@@ -56,10 +61,26 @@ let lastFrameMs = performance.now();
 
 const tourController = initTourView();
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function formatN(n) {
-  const s = String(n);
-  if (s.length <= 28) return integers.format(BigInt(s));
-  return s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const raw = String(n);
+  const neg = raw.startsWith('-');
+  const s = neg ? raw.slice(1) : raw;
+  if (s.length <= 28) return integers.format(BigInt(raw));
+  const first = s.length % 3 || 3;
+  const parts = [s.slice(0, first)];
+  for (let i = first; i < s.length; i += 3) {
+    parts.push(s.slice(i, i + 3));
+  }
+  return (neg ? '-' : '') + parts.join('.');
 }
 
 function formatShort(n) {
@@ -82,13 +103,45 @@ function parseInteger(text) {
   return BigInt(value.replaceAll('.', '')).toString();
 }
 
-/* ==================== WEBGPU DETECTION ==================== */
+async function ensureSharedWasmModule() {
+  if (sharedWasmModule) return sharedWasmModule;
+  if (!sharedWasmModulePromise) {
+    sharedWasmModulePromise = loadCyclotomicModule().then(mod => {
+      sharedWasmModule = mod;
+      return mod;
+    }).catch(err => {
+      sharedWasmModulePromise = null;
+      throw err;
+    });
+  }
+  return sharedWasmModulePromise;
+}
+
+function postWasmTask(worker, msg) {
+  if (sharedWasmModule && !workerHasWasm.has(worker)) {
+    workerHasWasm.add(worker);
+    worker.postMessage({ ...msg, wasmModule: sharedWasmModule });
+  } else {
+    worker.postMessage(msg);
+  }
+}
+
+/* ==================== WEBGPU DETECTION (LAZY) ==================== */
 async function initHardwareStatus() {
-  gpuInfo = await detectWebGpu();
   const cb = $('shor-webgpu');
   const badge = $('gpu-badge');
   const topStatus = $('hw-status');
   const topText = $('hw-status-text');
+  const onLost = (lostInfo) => {
+    cb.checked = false;
+    cb.disabled = true;
+    badge.textContent = 'CPU Wasm SIMD (GPU perdida)';
+    badge.classList.remove('is-gpu');
+    badge.title = lostInfo?.message || 'Dispositivo WebGPU perdido.';
+    topStatus.classList.remove('has-gpu');
+    topText.textContent = 'Execução local';
+  };
+  gpuInfo = await detectWebGpu(onLost);
   if (gpuInfo.supported) {
     cb.disabled = false;
     cb.checked = true;
@@ -125,6 +178,10 @@ function switchTab(tab) {
     startPrimality();
   }
   if (tab === 'shor') {
+    if (!webGpuInitStarted) {
+      webGpuInitStarted = true;
+      initHardwareStatus();
+    }
     requestAnimationFrame(() => drawShorVisual(lastShorVisual));
   }
 }
@@ -304,6 +361,7 @@ function handleWorkerMessage(worker, { data }) {
   if (data.type === 'orbit_hit' && activeJob.orbit) {
     const job = activeJob;
     stopParallelSignals(job.id);
+    destroyWorker();
     const shorResult = formatOrbitShorResult(job.n, data.hit, [], job.orbit.workers);
     let rsaRecovery = null;
     if (job.rsa?.e) {
@@ -455,7 +513,7 @@ function handleWorkerMessage(worker, { data }) {
     $('result-description').textContent = initMsg;
     const pool = ensureWorkerPool(workers);
     for (let w = 0; w < workers; w++) {
-      pool[w].postMessage({
+      postWasmTask(pool[w], {
         id: job.id,
         task: 'wasm_aprcl_jacobi_chunk',
         workerIndex: w,
@@ -517,7 +575,7 @@ function handleWorkerMessage(worker, { data }) {
       $('lab-progress-pct').textContent = '99%';
       $('lab-progress-bar').style.width = '99%';
       $('result-description').textContent = 'Finalizando prova APR-CL (Passo 4 e Passo 5)…';
-      workerPool[0].postMessage({
+      postWasmTask(workerPool[0], {
         id: job.id,
         task: 'wasm_aprcl_finalize',
         n: ap.plan.n,
@@ -562,7 +620,7 @@ function handleWorkerMessage(worker, { data }) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=22', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=23', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -740,9 +798,9 @@ function paintLabStageCards(stages, activeIdx = -1, pct4 = 100) {
       : '';
     const desc = isCurrent ? 'Executando esta etapa agora…' : (isPending ? 'Na fila do pipeline…' : st.body);
     return `<div class="pipe-card ${isCurrent ? 'is-running' : (shown === 'hit' ? 'is-hit' : '')} ${isPending ? 'is-pending' : ''}">
-      <div class="pipe-head"><span class="pipe-num">${st.num}</span><span class="pipe-badge ${shown}">${badge}</span></div>
-      <strong>${st.name}</strong>
-      <p>${desc}</p>${bar}
+      <div class="pipe-head"><span class="pipe-num">${escapeHtml(st.num)}</span><span class="pipe-badge ${escapeHtml(shown)}">${escapeHtml(badge)}</span></div>
+      <strong>${escapeHtml(st.name)}</strong>
+      <p>${escapeHtml(desc)}</p>${bar}
     </div>`;
   }).join('');
 }
@@ -1057,7 +1115,11 @@ function startPrimality() {
     input.focus();
     return;
   }
-  abortActive();
+  if (activeJob) abortActive();
+  else {
+    labReplay = null;
+    hideCertExportBar();
+  }
   clearError();
   hideCertExportBar();
   syncPresets(n);
@@ -1075,10 +1137,14 @@ function startPrimality() {
     if (activeJob?.kind === 'primality') $('duration').textContent = duration(performance.now() - activeJob.started);
   }, 400);
   try {
-    if (method === 'aprcl') {
-      ensureWorker().postMessage({ id, task: 'wasm_aprcl_plan', n, method });
-    } else if (['ecpp', 'phi-opt'].includes(method)) {
-      ensureWorker().postMessage({ id, task: 'wasm_prove', n, method });
+    if (method === 'aprcl' || method === 'ecpp' || method === 'phi-opt') {
+      ensureSharedWasmModule().then(() => {
+        if (!activeJob || activeJob.id !== id) return;
+        const task = method === 'aprcl' ? 'wasm_aprcl_plan' : 'wasm_prove';
+        postWasmTask(ensureWorker(), { id, task, n, method });
+      }).catch(() => {
+        if (activeJob?.id === id) stopActive('error', 'Falha ao carregar o módulo WebAssembly.', true);
+      });
     } else if (['ciclotomico', 'reciprocos', 'aks', 'sinais'].includes(method)) {
       ensureWorker().postMessage({ id, task: 'poly_prepare', n, method });
     } else {
@@ -1183,6 +1249,22 @@ function handleCertWorkerMessage(worker, { data }) {
       return;
     }
     certState.checked += v.checked ?? 0;
+    if (certState.kind === 'aprcl') {
+      certState.checksTotal = v.checks_total ?? certState.checksTotal;
+      certState.bits = v.bits ?? certState.bits;
+      certState.t = v.t ?? certState.t;
+      certState.eBits = v.e_bits ?? certState.eBits;
+      if (v.message && data.workerIndex === 0) certState.baseMessage = v.message;
+      certState.remaining--;
+      if (certState.remaining <= 0) {
+        const workersCount = certState.workers;
+        const msg = (certState.checksTotal > 0 && certState.bits > 0)
+          ? `Certificado APR-CL VÁLIDO: N (${certState.bits} bits), t=${certState.t}, e(t)=${certState.eBits} bits, ${certState.checksTotal} somas de Jacobi auditadas em ${workersCount} núcleos.`
+          : (certState.baseMessage || `Certificado APR-CL VÁLIDO: ${certState.checked} somas auditadas em ${workersCount} núcleos.`);
+        finishCertAuditSuccess({ valid: true, message: msg }, performance.now() - certStarted, workersCount);
+      }
+      return;
+    }
     certState.stepsTotal = v.steps_total ?? certState.stepsTotal;
     certState.bits = v.bits ?? certState.bits;
     certState.baseBits = v.base_bits ?? certState.baseBits;
@@ -1200,7 +1282,7 @@ function handleCertWorkerMessage(worker, { data }) {
 
 function ensureCertWorkers(count = 1) {
   while (certWorkers.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=22', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=23', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleCertWorkerMessage(worker, event));
     const onFail = () => {
       if (!certWorkers.includes(worker)) return;
@@ -1271,86 +1353,124 @@ function runCertAudit(rawJson = null) {
   let parsed = null;
   try { parsed = JSON.parse(json); } catch {}
   const isParallelEcpp = parsed && parsed.method === 'ecpp' && Array.isArray(parsed.steps) && parsed.steps.length >= 6;
-  if (isParallelEcpp) {
-    const totalSteps = parsed.steps.length;
-    const workers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8, totalSteps));
+  const isParallelAprcl = parsed && parsed.method === 'aprcl' && Array.isArray(parsed.checks) && parsed.checks.length >= 16;
+
+  if (isParallelEcpp || isParallelAprcl) {
+    const isAprcl = Boolean(isParallelAprcl);
+    const totalItems = isAprcl ? parsed.checks.length : parsed.steps.length;
+    const workers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8, totalItems));
+    const itemLabel = isAprcl ? 'somas' : 'passos';
     certState = {
       id,
+      kind: isAprcl ? 'aprcl' : 'ecpp',
       workers,
       remaining: workers,
       checked: 0,
-      stepsTotal: totalSteps,
+      stepsTotal: isAprcl ? 0 : totalItems,
+      checksTotal: isAprcl ? totalItems : 0,
       bits: 0,
       baseBits: 0,
+      t: 0,
+      eBits: 0,
       baseMessage: '',
     };
-    $('cert-status-note').textContent = `Auditando ${totalSteps} passos em ${workers} núcleos Wasm…`;
+    $('cert-status-note').textContent = `Auditando ${totalItems} ${itemLabel} em ${workers} núcleos Wasm…`;
     certClock = setInterval(() => {
       if (certState?.id === id) {
         $('cert-status-note').textContent = `Auditando (${workers} núcleos)… ${duration(performance.now() - certStarted)}`;
       }
     }, 150);
-    try {
+    ensureSharedWasmModule().then(() => {
+      if (certRunId !== id || !certState) return;
       const pool = ensureCertWorkers(workers);
-      const base = Math.floor(totalSteps / workers);
-      const rem = totalSteps % workers;
+      const base = Math.floor(totalItems / workers);
+      const rem = totalItems % workers;
       let cursor = 0;
       for (let w = 0; w < workers; w++) {
-        // Give worker 0 a smaller slice because it also runs the APR-CL base check
+        // Give worker 0 a smaller slice because it also runs the base/step5 check
         const size = base + (w >= workers - rem ? 1 : 0);
         const startIdx = cursor;
         const endIdx = cursor + size;
         cursor = endIdx;
-        pool[w].postMessage({
-          id,
-          task: 'wasm_verify_ecpp_chunk',
-          workerIndex: w,
-          json,
-          startIdx,
-          endIdx,
-          checkMetaAndBase: w === 0 ? 1 : 0,
-        });
+        if (isAprcl) {
+          postWasmTask(pool[w], {
+            id,
+            task: 'wasm_verify_aprcl_chunk',
+            workerIndex: w,
+            json,
+            startIdx,
+            endIdx,
+            checkMetaAndStep5: w === 0 ? 1 : 0,
+          });
+        } else {
+          postWasmTask(pool[w], {
+            id,
+            task: 'wasm_verify_ecpp_chunk',
+            workerIndex: w,
+            json,
+            startIdx,
+            endIdx,
+            checkMetaAndBase: w === 0 ? 1 : 0,
+          });
+        }
       }
-    } catch {
-      finishCertAuditError('O navegador não conseguiu iniciar os Workers do Auditor.');
-    }
+    }).catch(() => {
+      if (certRunId === id) finishCertAuditError('Falha ao carregar o módulo WebAssembly do Auditor.');
+    });
     return;
   }
 
-  certState = { id, workers: 1, remaining: 1 };
+  certState = { id, kind: 'single', workers: 1, remaining: 1 };
   $('cert-status-note').textContent = 'Auditando em Rust Wasm…';
   certClock = setInterval(() => {
     if (certState?.id === id) {
       $('cert-status-note').textContent = `Auditando… ${duration(performance.now() - certStarted)}`;
     }
   }, 150);
-  try {
-    ensureCertWorkers(1)[0].postMessage({ id, task: 'wasm_verify', json });
-  } catch {
-    finishCertAuditError('O navegador não conseguiu iniciar o Worker do Auditor.');
-  }
+  ensureSharedWasmModule().then(() => {
+    if (certRunId !== id || !certState) return;
+    postWasmTask(ensureCertWorkers(1)[0], { id, task: 'wasm_verify', json });
+  }).catch(() => {
+    if (certRunId === id) finishCertAuditError('Falha ao carregar o módulo WebAssembly do Auditor.');
+  });
 }
 
+let presetReqId = 0;
+let presetAbort = null;
+
 async function loadCertPreset(url, btn = null) {
+  const reqId = ++presetReqId;
+  if (presetAbort) {
+    try { presetAbort.abort(); } catch {}
+  }
+  presetAbort = new AbortController();
   document.querySelectorAll('[data-cert-url]').forEach(el => el.classList.toggle('is-active', el === btn));
   $('cert-status-note').textContent = 'Carregando certificado…';
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: presetAbort.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
+    if (reqId !== presetReqId) return;
     $('cert-json-input').value = text;
     runCertAudit(text);
   } catch (err) {
+    if (err?.name === 'AbortError' || reqId !== presetReqId) return;
     $('cert-status-note').textContent = `Falha ao carregar: ${err.message}`;
   }
 }
 
+const MAX_CERT_BYTES = 20 * 1024 * 1024;
 document.querySelectorAll('[data-cert-url]').forEach(btn => {
   btn.addEventListener('click', () => loadCertPreset(btn.dataset.certUrl, btn));
 });
 $('cert-file-input')?.addEventListener('change', async e => {
   const file = e.target.files?.[0];
   if (!file) return;
+  if (file.size > MAX_CERT_BYTES) {
+    $('cert-status-note').textContent = `Arquivo muito grande (${(file.size / (1024 * 1024)).toFixed(1)} MB). Limite: 20 MB.`;
+    e.target.value = '';
+    return;
+  }
   const text = await file.text();
   $('cert-json-input').value = text;
   document.querySelectorAll('[data-cert-url]').forEach(el => el.classList.remove('is-active'));
@@ -1367,7 +1487,8 @@ $('cert-tamper-btn')?.addEventListener('click', () => {
   const flip = (_, k, d0, rest) => `"${k}": "${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`;
   let tampered = cur.replace(/"(px)": "(\d)(\d*)"/, flip);
   if (tampered === cur) tampered = cur.replace(/"root_h": (\d)(\d*)/, (_, d0, rest) => `"root_h": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
-  if (tampered === cur) tampered = cur.replace(/"bases": \["(\d)(\d*)"/, (_, d0, rest) => `"bases": ["${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`);
+  if (tampered === cur) tampered = cur.replace(/"order_t": (\d)(\d*)/, (_, d0, rest) => `"order_t": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
+  if (tampered === cur) tampered = cur.replace(/"ell": (\d)(\d*)/, (_, d0, rest) => `"ell": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
   if (tampered === cur) tampered = cur.replace(/"n": "(\d)(\d+)"/, (_, d0, rest) => `"n": "${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`);
   $('cert-json-input').value = tampered;
   runCertAudit(tampered);
@@ -1480,7 +1601,9 @@ function setScenario(name, loadIdx = 0) {
   $('scenario-desc').innerHTML = sc.desc;
   $('shor-honesty-note').innerHTML = sc.honesty;
   document.querySelectorAll('.scen-tab').forEach(btn => {
-    btn.classList.toggle('is-active', btn.dataset.scenario === name);
+    const isActive = btn.dataset.scenario === name;
+    btn.classList.toggle('is-active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
   });
   const wrap = $('scenario-presets');
   wrap.replaceChildren();
@@ -1671,8 +1794,10 @@ function showShorResult(result) {
     shorPanel('prime', result.n, 'Cadeado quebrado', result.details, 'unlock');
     $('shor-factors').textContent = `p = ${formatShort(result.factors[0])}\nq = ${formatShort(result.factors[1])}`;
     $('shor-factors').hidden = false;
-    const modeName = result.modeUsed === 'quantico'
-      ? `QFT Quântica · ${result.qubits} qubits`
+    const modeName = result.reason === 'mdc_sorte'
+      ? `Triagem Shor · MDC de sorte (a = ${formatShort(result.a)})`
+      : result.modeUsed === 'quantico'
+        ? `QFT Quântica · ${result.qubits ?? '?'} qubits`
       : result.modeUsed === 'orbita_automato'
         ? `${result.orbitMeta?.label ?? 'Órbita R_D'} (${result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'})`
         : result.modeUsed === 'mpqs'
@@ -1853,6 +1978,8 @@ function startShor() {
       { kind: 'williams_seed', seed: 13 },
       { kind: 'williams_seed', seed: 17 },
       { kind: 'williams_seed', seed: 19 },
+      { kind: 'williams_seed', seed: 23 },
+      { kind: 'williams_seed', seed: 29 },
     ];
     const usedWorkers = Math.min(cores, orbitSpecs.length);
     activeJob = {
@@ -1939,7 +2066,6 @@ methodSelect.value = 'rapido';
 updateHint();
 updateShorHint();
 showHistory();
-initHardwareStatus();
 setScenario('orbit', 2); // Abre no preset Órbita 1024b (pronto para quebrar em ms)
 if (location.hash === '#laboratorio') {
   switchTab('primality');

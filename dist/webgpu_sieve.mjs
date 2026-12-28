@@ -112,7 +112,9 @@ fn main(
 }
 `;
 
-export async function detectWebGpu() {
+const pipelineCache = new WeakMap();
+
+export async function detectWebGpu(onLost = null) {
   if (typeof navigator === 'undefined' || !('gpu' in navigator) || !navigator.gpu) {
     return { supported: false, name: null, device: null, reason: 'Navegador sem suporte a WebGPU.' };
   }
@@ -131,7 +133,21 @@ export async function detectWebGpu() {
       try { info = await adapter.requestAdapterInfo(); } catch {}
     }
     const name = info?.description || info?.device || info?.vendor || 'GPU WebGPU';
-    return { supported: true, name: String(name).trim() || 'GPU WebGPU', device, reason: null };
+    const gpuInfo = { supported: true, name: String(name).trim() || 'GPU WebGPU', device, reason: null };
+    if (device.lost && typeof device.lost.then === 'function') {
+      device.lost.then(lostInfo => {
+        if (gpuInfo.device === device) {
+          gpuInfo.supported = false;
+          gpuInfo.device = null;
+          gpuInfo.reason = lostInfo?.message || 'Dispositivo WebGPU perdido.';
+          pipelineCache.delete(device);
+          if (typeof onLost === 'function') {
+            try { onLost(lostInfo, gpuInfo); } catch {}
+          }
+        }
+      });
+    }
+    return gpuInfo;
   } catch (err) {
     return { supported: false, name: null, device: null, reason: err?.message || 'Falha ao inicializar WebGPU.' };
   }
@@ -143,6 +159,9 @@ export function createWebGpuSiqsDriver(gpuInfo, ctx, workerIndex = 999) {
   }
   const device = gpuInfo.device;
   const { len, sieveEnd, biasByte, P, LOG, s } = ctx;
+  if (len > (1 << 20)) {
+    throw new RangeError(`Comprimento da peneira (${len}) excede o empacotamento de 20 bits do shader WebGPU.`);
+  }
   const cut = Math.max(1, 128 - (biasByte & 0xff));
   const numTiles = Math.ceil(len / TILE_SIZE);
   const batchPolys = Math.min(16, 1 << Math.min(4, Math.max(1, s - 1)));
@@ -155,11 +174,15 @@ export function createWebGpuSiqsDriver(gpuInfo, ctx, workerIndex = 999) {
     logsU32[i] = LOG[i] >>> 0;
   }
 
-  const shaderModule = device.createShaderModule({ code: WGSL_SIEVE_SHADER });
-  const pipeline = device.createComputePipeline({
-    layout: 'auto',
-    compute: { module: shaderModule, entryPoint: 'main' },
-  });
+  let pipeline = pipelineCache.get(device);
+  if (!pipeline) {
+    const shaderModule = device.createShaderModule({ code: WGSL_SIEVE_SHADER });
+    pipeline = device.createComputePipeline({
+      layout: 'auto',
+      compute: { module: shaderModule, entryPoint: 'main' },
+    });
+    pipelineCache.set(device, pipeline);
+  }
 
   const paramsBuf = device.createBuffer({
     size: 32,
@@ -226,6 +249,7 @@ export function createWebGpuSiqsDriver(gpuInfo, ctx, workerIndex = 999) {
   const scratchExp = new Uint32Array(256);
   const zeroU32 = new Uint32Array([0]);
   let destroyed = false;
+  let warnedOverflow = false;
 
   async function nextBatch() {
     if (destroyed) return { polys: 0, fulls: [], partials: [], partials2: [] };
@@ -253,6 +277,11 @@ export function createWebGpuSiqsDriver(gpuInfo, ctx, workerIndex = 999) {
     }
     const rawCount = new Uint32Array(readCountBuf.getMappedRange())[0];
     readCountBuf.unmap();
+    const hitOverflow = rawCount > MAX_HITS;
+    if (hitOverflow && !warnedOverflow) {
+      warnedOverflow = true;
+      console.warn(`[WebGPU SIQS] Buffer MAX_HITS (${MAX_HITS}) excedido: ${rawCount} candidatos; excedentes descartados.`);
+    }
     const count = Math.min(MAX_HITS, rawCount);
 
     const fulls = [];
@@ -262,7 +291,7 @@ export function createWebGpuSiqsDriver(gpuInfo, ctx, workerIndex = 999) {
       await readHitsBuf.mapAsync(GPUMapMode.READ);
       if (destroyed) {
         try { readHitsBuf.unmap(); } catch {}
-        return { polys: 0, fulls: [], partials: [], partials2: [] };
+        return { polys: 0, fulls: [], partials: [], partials2: [], hitOverflow: false };
       }
       const hitSlice = new Uint32Array(readHitsBuf.getMappedRange(0, count * 4)).slice();
       readHitsBuf.unmap();
@@ -280,7 +309,7 @@ export function createWebGpuSiqsDriver(gpuInfo, ctx, workerIndex = 999) {
         else partials2.push(res.data);
       }
     }
-    return { polys: batchPolys, fulls, partials, partials2 };
+    return { polys: batchPolys, fulls, partials, partials2, hitOverflow };
   }
 
   function destroy() {

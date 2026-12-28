@@ -19,7 +19,18 @@ const types = {
 };
 
 const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    });
+    res.end('Bad request');
+    return;
+  }
   let file;
   let allowedRoot = root;
   if (urlPath === '/Apresentacao_Automato_Primo.pdf') {
@@ -41,20 +52,31 @@ const server = http.createServer((req, res) => {
     const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
     file = path.resolve(root, rel);
   }
-  if (!file.startsWith(allowedRoot)) {
-    res.writeHead(403);
-    res.end();
+  const relToRoot = path.relative(allowedRoot, file);
+  if (relToRoot.startsWith('..') || path.isAbsolute(relToRoot)) {
+    res.writeHead(403, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+    });
+    res.end('Forbidden');
     return;
   }
   fs.readFile(file, (err, data) => {
     if (err) {
-      res.writeHead(404);
+      res.writeHead(404, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      });
       res.end('Not found');
       return;
     }
     res.writeHead(200, {
       'Content-Type': types[path.extname(file)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
     });
     res.end(data);
   });
@@ -62,10 +84,10 @@ const server = http.createServer((req, res) => {
 
 server.on('error', err => {
   if (err.code === 'EADDRINUSE') {
-    server.listen(0, () => console.log(`Servidor ativo em http://localhost:${server.address().port}`));
+    server.listen(0, '127.0.0.1', () => console.log(`Servidor ativo em http://127.0.0.1:${server.address().port}`));
   } else {
     throw err;
   }
 });
 
-server.listen(4173, () => console.log(`Servidor ativo em http://localhost:${server.address().port}`));
+server.listen(4173, '127.0.0.1', () => console.log(`Servidor ativo em http://127.0.0.1:${server.address().port}`));

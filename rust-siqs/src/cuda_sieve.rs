@@ -37,9 +37,35 @@ pub const BKT_CAP: usize = 40_960;
 extern "system" {
     fn LoadLibraryA(name: *const u8) -> *mut c_void;
     fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
+    fn FreeLibrary(module: *mut c_void) -> i32;
+}
+
+struct LibGuard(*mut c_void);
+
+impl LibGuard {
+    fn as_ptr(&self) -> *mut c_void {
+        self.0
+    }
+
+    fn into_raw(self) -> *mut c_void {
+        let ptr = self.0;
+        std::mem::forget(self);
+        ptr
+    }
+}
+
+impl Drop for LibGuard {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            unsafe {
+                FreeLibrary(self.0);
+            }
+        }
+    }
 }
 
 struct CudaDriver {
+    cu_module_unload: unsafe extern "C" fn(CUmodule) -> CUresult,
     cu_ctx_destroy: unsafe extern "C" fn(CUcontext) -> CUresult,
     cu_mem_free: unsafe extern "C" fn(CUdeviceptr) -> CUresult,
     cu_memcpy_htod: unsafe extern "C" fn(CUdeviceptr, *const c_void, usize) -> CUresult,
@@ -59,6 +85,8 @@ struct CudaDriver {
 
 pub struct CudaSiqsEngine {
     drv: CudaDriver,
+    lib: *mut c_void,
+    module: CUmodule,
     ctx: CUcontext,
     fn_init: CUfunction,
     fn_sieve_extract: CUfunction,
@@ -1914,23 +1942,30 @@ const _: () = assert!(SIQS_PTX_MODULE.is_ascii());
 impl CudaSiqsEngine {
     pub fn try_init_info() -> Option<(String, i32, i32, i32)> {
         unsafe {
-            let lib = LoadLibraryA(b"nvcuda.dll\0".as_ptr());
-            if lib.is_null() { return None; }
-            let cu_init: unsafe extern "C" fn(u32) -> CUresult = load_sym(lib, b"cuInit\0", b"")?;
-            let cu_device_get: unsafe extern "C" fn(*mut CUdevice, i32) -> CUresult = load_sym(lib, b"cuDeviceGet\0", b"")?;
-            let cu_device_get_name: unsafe extern "C" fn(*mut u8, i32, CUdevice) -> CUresult = load_sym(lib, b"cuDeviceGetName\0", b"")?;
-            let cu_device_get_attr: unsafe extern "C" fn(*mut i32, i32, CUdevice) -> CUresult = load_sym(lib, b"cuDeviceGetAttribute\0", b"")?;
+            let raw_lib = LoadLibraryA(c"nvcuda.dll".as_ptr() as *const u8);
+            if raw_lib.is_null() { return None; }
+            let lib = LibGuard(raw_lib);
+            let cu_init: unsafe extern "C" fn(u32) -> CUresult = load_sym(lib.as_ptr(), c"cuInit".to_bytes_with_nul(), b"")?;
+            let cu_device_get: unsafe extern "C" fn(*mut CUdevice, i32) -> CUresult = load_sym(lib.as_ptr(), c"cuDeviceGet".to_bytes_with_nul(), b"")?;
+            let cu_device_get_name: unsafe extern "C" fn(*mut u8, i32, CUdevice) -> CUresult = load_sym(lib.as_ptr(), c"cuDeviceGetName".to_bytes_with_nul(), b"")?;
+            let cu_device_get_attr: unsafe extern "C" fn(*mut i32, i32, CUdevice) -> CUresult = load_sym(lib.as_ptr(), c"cuDeviceGetAttribute".to_bytes_with_nul(), b"")?;
             if cu_init(0) != CUDA_SUCCESS { return None; }
             let mut dev = 0;
             if cu_device_get(&mut dev, 0) != CUDA_SUCCESS { return None; }
             let mut name_buf = [0u8; 128];
-            let _ = cu_device_get_name(name_buf.as_mut_ptr(), 128, dev);
-            let name_len = name_buf.iter().position(|&b| b == 0).unwrap_or(128);
-            let name = String::from_utf8_lossy(&name_buf[..name_len]).to_string();
+            let name = if cu_device_get_name(name_buf.as_mut_ptr(), 128, dev) == CUDA_SUCCESS {
+                let name_len = name_buf.iter().position(|&b| b == 0).unwrap_or(128);
+                String::from_utf8_lossy(&name_buf[..name_len]).to_string()
+            } else {
+                "NVIDIA CUDA GPU".to_string()
+            };
             let (mut sms, mut maj, mut min) = (0, 0, 0);
-            let _ = cu_device_get_attr(&mut sms, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev);
-            let _ = cu_device_get_attr(&mut maj, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev);
-            let _ = cu_device_get_attr(&mut min, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, dev);
+            if cu_device_get_attr(&mut sms, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev) != CUDA_SUCCESS
+                || cu_device_get_attr(&mut maj, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev) != CUDA_SUCCESS
+                || cu_device_get_attr(&mut min, CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, dev) != CUDA_SUCCESS
+            {
+                return None;
+            }
             if maj < 7 { return None; }
             Some((name, sms, maj, min))
         }
@@ -1953,42 +1988,45 @@ impl CudaSiqsEngine {
         max_cof: u128,
     ) -> Result<Self, String> {
         unsafe {
-            let lib = LoadLibraryA(b"nvcuda.dll\0".as_ptr());
-            if lib.is_null() {
+            let raw_lib = LoadLibraryA(c"nvcuda.dll".as_ptr() as *const u8);
+            if raw_lib.is_null() {
                 return Err("nvcuda.dll não encontrada".to_string());
             }
+            let lib = LibGuard(raw_lib);
 
             let cu_init: unsafe extern "C" fn(u32) -> CUresult =
-                load_sym(lib, b"cuInit\0", b"").ok_or("cuInit ausente")?;
+                load_sym(lib.as_ptr(), b"cuInit\0", b"").ok_or("cuInit ausente")?;
             let cu_device_get: unsafe extern "C" fn(*mut CUdevice, i32) -> CUresult =
-                load_sym(lib, b"cuDeviceGet\0", b"").ok_or("cuDeviceGet ausente")?;
+                load_sym(lib.as_ptr(), b"cuDeviceGet\0", b"").ok_or("cuDeviceGet ausente")?;
             let cu_device_get_attr: unsafe extern "C" fn(*mut i32, i32, CUdevice) -> CUresult =
-                load_sym(lib, b"cuDeviceGetAttribute\0", b"").ok_or("cuDeviceGetAttribute ausente")?;
+                load_sym(lib.as_ptr(), b"cuDeviceGetAttribute\0", b"").ok_or("cuDeviceGetAttribute ausente")?;
             let cu_ctx_create: unsafe extern "C" fn(*mut CUcontext, u32, CUdevice) -> CUresult =
-                load_sym(lib, b"cuCtxCreate_v2\0", b"cuCtxCreate\0").ok_or("cuCtxCreate ausente")?;
+                load_sym(lib.as_ptr(), b"cuCtxCreate_v2\0", b"cuCtxCreate\0").ok_or("cuCtxCreate ausente")?;
             let cu_ctx_destroy: unsafe extern "C" fn(CUcontext) -> CUresult =
-                load_sym(lib, b"cuCtxDestroy_v2\0", b"cuCtxDestroy\0").ok_or("cuCtxDestroy ausente")?;
+                load_sym(lib.as_ptr(), b"cuCtxDestroy_v2\0", b"cuCtxDestroy\0").ok_or("cuCtxDestroy ausente")?;
             let cu_module_load_data_ex: unsafe extern "C" fn(*mut CUmodule, *const u8, u32, *mut i32, *mut *mut c_void) -> CUresult =
-                load_sym(lib, b"cuModuleLoadDataEx\0", b"").ok_or("cuModuleLoadDataEx ausente")?;
+                load_sym(lib.as_ptr(), b"cuModuleLoadDataEx\0", b"").ok_or("cuModuleLoadDataEx ausente")?;
+            let cu_module_unload: unsafe extern "C" fn(CUmodule) -> CUresult =
+                load_sym(lib.as_ptr(), b"cuModuleUnload\0", b"").ok_or("cuModuleUnload ausente")?;
             let cu_module_get_function: unsafe extern "C" fn(*mut CUfunction, CUmodule, *const u8) -> CUresult =
-                load_sym(lib, b"cuModuleGetFunction\0", b"").ok_or("cuModuleGetFunction ausente")?;
+                load_sym(lib.as_ptr(), b"cuModuleGetFunction\0", b"").ok_or("cuModuleGetFunction ausente")?;
             let cu_func_set_attr: Option<unsafe extern "C" fn(CUfunction, i32, i32) -> CUresult> =
-                load_sym(lib, b"cuFuncSetAttribute\0", b"");
+                load_sym(lib.as_ptr(), b"cuFuncSetAttribute\0", b"");
             let cu_mem_alloc: unsafe extern "C" fn(*mut CUdeviceptr, usize) -> CUresult =
-                load_sym(lib, b"cuMemAlloc_v2\0", b"cuMemAlloc\0").ok_or("cuMemAlloc ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemAlloc_v2\0", b"cuMemAlloc\0").ok_or("cuMemAlloc ausente")?;
             let cu_mem_free: unsafe extern "C" fn(CUdeviceptr) -> CUresult =
-                load_sym(lib, b"cuMemFree_v2\0", b"cuMemFree\0").ok_or("cuMemFree ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemFree_v2\0", b"cuMemFree\0").ok_or("cuMemFree ausente")?;
             let cu_memcpy_htod: unsafe extern "C" fn(CUdeviceptr, *const c_void, usize) -> CUresult =
-                load_sym(lib, b"cuMemcpyHtoD_v2\0", b"cuMemcpyHtoD\0").ok_or("cuMemcpyHtoD ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemcpyHtoD_v2\0", b"cuMemcpyHtoD\0").ok_or("cuMemcpyHtoD ausente")?;
             let cu_memcpy_dtoh: unsafe extern "C" fn(*mut c_void, CUdeviceptr, usize) -> CUresult =
-                load_sym(lib, b"cuMemcpyDtoH_v2\0", b"cuMemcpyDtoH\0").ok_or("cuMemcpyDtoH ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemcpyDtoH_v2\0", b"cuMemcpyDtoH\0").ok_or("cuMemcpyDtoH ausente")?;
             let cu_memset_d32: unsafe extern "C" fn(CUdeviceptr, u32, usize) -> CUresult =
-                load_sym(lib, b"cuMemsetD32_v2\0", b"cuMemsetD32\0").ok_or("cuMemsetD32 ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemsetD32_v2\0", b"cuMemsetD32\0").ok_or("cuMemsetD32 ausente")?;
             let cu_launch_kernel: unsafe extern "C" fn(
                 CUfunction, u32, u32, u32, u32, u32, u32, u32, usize, *mut *mut c_void, *mut *mut c_void
-            ) -> CUresult = load_sym(lib, b"cuLaunchKernel\0", b"").ok_or("cuLaunchKernel ausente")?;
+            ) -> CUresult = load_sym(lib.as_ptr(), b"cuLaunchKernel\0", b"").ok_or("cuLaunchKernel ausente")?;
             let cu_ctx_synchronize: unsafe extern "C" fn() -> CUresult =
-                load_sym(lib, b"cuCtxSynchronize\0", b"").ok_or("cuCtxSynchronize ausente")?;
+                load_sym(lib.as_ptr(), b"cuCtxSynchronize\0", b"").ok_or("cuCtxSynchronize ausente")?;
 
             let rc = cu_init(0);
             if rc != CUDA_SUCCESS {
@@ -1999,7 +2037,10 @@ impl CudaSiqsEngine {
                 return Err("Nenhuma GPU CUDA encontrada".to_string());
             }
             let mut sms: i32 = 40;
-            let _ = cu_device_get_attr(&mut sms, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev);
+            let mut sms_q: i32 = 0;
+            if cu_device_get_attr(&mut sms_q, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev) == CUDA_SUCCESS && sms_q > 0 {
+                sms = sms_q;
+            }
 
             let mut ctx: CUcontext = 0;
             let rc_ctx = cu_ctx_create(&mut ctx, 0, dev);
@@ -2031,10 +2072,11 @@ impl CudaSiqsEngine {
             let mut fn_init: CUfunction = 0;
             let mut fn_sieve_extract: CUfunction = 0;
             let mut fn_cofactor: CUfunction = 0;
-            if cu_module_get_function(&mut fn_init, module, b"siqs_init_families\0".as_ptr()) != CUDA_SUCCESS
-                || cu_module_get_function(&mut fn_sieve_extract, module, b"siqs_sieve_gray_extract\0".as_ptr()) != CUDA_SUCCESS
-                || cu_module_get_function(&mut fn_cofactor, module, b"siqs_cofactor_filter\0".as_ptr()) != CUDA_SUCCESS
+            if cu_module_get_function(&mut fn_init, module, c"siqs_init_families".as_ptr() as *const u8) != CUDA_SUCCESS
+                || cu_module_get_function(&mut fn_sieve_extract, module, c"siqs_sieve_gray_extract".as_ptr() as *const u8) != CUDA_SUCCESS
+                || cu_module_get_function(&mut fn_cofactor, module, c"siqs_cofactor_filter".as_ptr() as *const u8) != CUDA_SUCCESS
             {
+                let _ = cu_module_unload(module);
                 let _ = cu_ctx_destroy(ctx);
                 return Err("cuModuleGetFunction falhou".to_string());
             }
@@ -2067,7 +2109,7 @@ impl CudaSiqsEngine {
             b_bucket = b_bucket.clamp(b_small, sieve_end);
 
             let worker_ctas = (sms.max(16) * 2).min(128) as usize;
-            let num_chunks = ((s_len + 32767) / 32768).clamp(1, 16);
+            let num_chunks = s_len.div_ceil(32768).clamp(1, 16);
             let cta_bkt_elems = num_chunks * BKT_CAP;
             let max_hits = 786_432usize;
             let max_rels = 49_152usize;
@@ -2096,17 +2138,40 @@ impl CudaSiqsEngine {
                 || cu_mem_alloc(&mut d_rel_out, max_rels * REL_OUT_STRIDE * 4) != CUDA_SUCCESS
                 || cu_mem_alloc(&mut d_rel_cnt, 4) != CUDA_SUCCESS
             {
+                for ptr in [
+                    d_primes, d_fastmod, d_roots, d_logs, d_limbs, d_chosen,
+                    d_soln1, d_soln2, d_bainv, d_work_s1, d_work_s2, d_buckets,
+                    d_grp_cnt, d_hits, d_hit_cnt, d_divs_out, d_rel_out, d_rel_cnt,
+                ] {
+                    if ptr != 0 {
+                        let _ = cu_mem_free(ptr);
+                    }
+                }
+                let _ = cu_module_unload(module);
                 let _ = cu_ctx_destroy(ctx);
                 return Err("Falha ao alocar VRAM na GPU".to_string());
             }
 
-            let _ = cu_memcpy_htod(d_primes, primes_all.as_ptr() as *const c_void, f_total * 4);
-            let _ = cu_memcpy_htod(d_fastmod, fastmod_host.as_ptr() as *const c_void, sieve_end * 8);
-            let _ = cu_memcpy_htod(d_roots, roots.as_ptr() as *const c_void, sieve_end * 4);
-            let _ = cu_memcpy_htod(d_logs, logs_u32.as_ptr() as *const c_void, sieve_end * 4);
+            let rc_h1 = cu_memcpy_htod(d_primes, primes_all.as_ptr() as *const c_void, f_total * 4);
+            let rc_h2 = cu_memcpy_htod(d_fastmod, fastmod_host.as_ptr() as *const c_void, sieve_end * 8);
+            let rc_h3 = cu_memcpy_htod(d_roots, roots.as_ptr() as *const c_void, sieve_end * 4);
+            let rc_h4 = cu_memcpy_htod(d_logs, logs_u32.as_ptr() as *const c_void, sieve_end * 4);
+            if rc_h1 != CUDA_SUCCESS || rc_h2 != CUDA_SUCCESS || rc_h3 != CUDA_SUCCESS || rc_h4 != CUDA_SUCCESS {
+                for ptr in [
+                    d_primes, d_fastmod, d_roots, d_logs, d_limbs, d_chosen,
+                    d_soln1, d_soln2, d_bainv, d_work_s1, d_work_s2, d_buckets,
+                    d_grp_cnt, d_hits, d_hit_cnt, d_divs_out, d_rel_out, d_rel_cnt,
+                ] {
+                    let _ = cu_mem_free(ptr);
+                }
+                let _ = cu_module_unload(module);
+                let _ = cu_ctx_destroy(ctx);
+                return Err(format!("cuMemcpyHtoD inicial falhou ({rc_h1}, {rc_h2}, {rc_h3}, {rc_h4})"));
+            }
 
             Ok(Self {
                 drv: CudaDriver {
+                    cu_module_unload,
                     cu_ctx_destroy,
                     cu_mem_free,
                     cu_memcpy_htod,
@@ -2115,6 +2180,8 @@ impl CudaSiqsEngine {
                     cu_launch_kernel,
                     cu_ctx_synchronize,
                 },
+                lib: lib.into_raw(),
+                module,
                 ctx,
                 fn_init,
                 fn_sieve_extract,
@@ -2295,7 +2362,10 @@ impl CudaSiqsEngine {
             }
 
             let mut cnt: u32 = 0;
-            let _ = (self.drv.cu_memcpy_dtoh)(&mut cnt as *mut u32 as *mut c_void, self.d_hit_cnt, 4);
+            let rc_cnt = (self.drv.cu_memcpy_dtoh)(&mut cnt as *mut u32 as *mut c_void, self.d_hit_cnt, 4);
+            if rc_cnt != CUDA_SUCCESS {
+                return Err(format!("cuMemcpyDtoH(hit_cnt) falhou ({rc_cnt})"));
+            }
             let valid = (cnt as usize).min(self.max_hits);
             if valid == 0 {
                 out_rels.clear();
@@ -2328,7 +2398,7 @@ impl CudaSiqsEngine {
             let mut a_pshift = poly_shift;
             let mut a_maxrels = self.max_rels as u32;
 
-            let grid3 = ((valid + 127) / 128) as u32;
+            let grid3 = valid.div_ceil(128) as u32;
             let mut params3: [*mut c_void; 25] = [
                 &mut p_primes as *mut _ as *mut c_void,
                 &mut p_limbs as *mut _ as *mut c_void,
@@ -2372,15 +2442,21 @@ impl CudaSiqsEngine {
             }
 
             let mut rel_cnt: u32 = 0;
-            let _ = (self.drv.cu_memcpy_dtoh)(&mut rel_cnt as *mut u32 as *mut c_void, self.d_rel_cnt, 4);
+            let rc_rcnt = (self.drv.cu_memcpy_dtoh)(&mut rel_cnt as *mut u32 as *mut c_void, self.d_rel_cnt, 4);
+            if rc_rcnt != CUDA_SUCCESS {
+                return Err(format!("cuMemcpyDtoH(rel_cnt) falhou ({rc_rcnt})"));
+            }
             let valid_rels = (rel_cnt as usize).min(self.max_rels);
             out_rels.resize(valid_rels * REL_OUT_STRIDE, 0);
             if valid_rels > 0 {
-                let _ = (self.drv.cu_memcpy_dtoh)(
+                let rc_rout = (self.drv.cu_memcpy_dtoh)(
                     out_rels.as_mut_ptr() as *mut c_void,
                     self.d_rel_out,
                     valid_rels * REL_OUT_STRIDE * 4,
                 );
+                if rc_rout != CUDA_SUCCESS {
+                    return Err(format!("cuMemcpyDtoH(rel_out) falhou ({rc_rout})"));
+                }
             }
             Ok((total_polys as usize, valid_rels))
         }
@@ -2408,7 +2484,15 @@ impl Drop for CudaSiqsEngine {
             let _ = (self.drv.cu_mem_free)(self.d_divs_out);
             let _ = (self.drv.cu_mem_free)(self.d_rel_out);
             let _ = (self.drv.cu_mem_free)(self.d_rel_cnt);
-            let _ = (self.drv.cu_ctx_destroy)(self.ctx);
+            if self.module != 0 {
+                let _ = (self.drv.cu_module_unload)(self.module);
+            }
+            if self.ctx != 0 {
+                let _ = (self.drv.cu_ctx_destroy)(self.ctx);
+            }
+            if !self.lib.is_null() {
+                FreeLibrary(self.lib);
+            }
         }
     }
 }
@@ -2705,6 +2789,8 @@ AUTO_EXIT:
 
 pub struct CudaAutomatoEngine {
     drv: CudaDriver,
+    lib: *mut c_void,
+    module: CUmodule,
     ctx: CUcontext,
     fn_cyclo: CUfunction,
     d_bases: CUdeviceptr,
@@ -2716,41 +2802,44 @@ pub struct CudaAutomatoEngine {
 impl CudaAutomatoEngine {
     pub fn try_new(num_bases: usize) -> Result<Self, String> {
         unsafe {
-            let lib = LoadLibraryA(b"nvcuda.dll\0".as_ptr());
-            if lib.is_null() {
+            let raw_lib = LoadLibraryA(c"nvcuda.dll".as_ptr() as *const u8);
+            if raw_lib.is_null() {
                 return Err("nvcuda.dll não encontrada".to_string());
             }
+            let lib = LibGuard(raw_lib);
             let cu_init: unsafe extern "C" fn(u32) -> CUresult =
-                load_sym(lib, b"cuInit\0", b"").ok_or("cuInit ausente")?;
+                load_sym(lib.as_ptr(), b"cuInit\0", b"").ok_or("cuInit ausente")?;
             let cu_device_get: unsafe extern "C" fn(*mut CUdevice, i32) -> CUresult =
-                load_sym(lib, b"cuDeviceGet\0", b"").ok_or("cuDeviceGet ausente")?;
+                load_sym(lib.as_ptr(), b"cuDeviceGet\0", b"").ok_or("cuDeviceGet ausente")?;
             let cu_device_get_name: Option<unsafe extern "C" fn(*mut u8, i32, CUdevice) -> CUresult> =
-                load_sym(lib, b"cuDeviceGetName\0", b"");
+                load_sym(lib.as_ptr(), b"cuDeviceGetName\0", b"");
             let cu_device_get_attr: unsafe extern "C" fn(*mut i32, i32, CUdevice) -> CUresult =
-                load_sym(lib, b"cuDeviceGetAttribute\0", b"").ok_or("cuDeviceGetAttribute ausente")?;
+                load_sym(lib.as_ptr(), b"cuDeviceGetAttribute\0", b"").ok_or("cuDeviceGetAttribute ausente")?;
             let cu_ctx_create: unsafe extern "C" fn(*mut CUcontext, u32, CUdevice) -> CUresult =
-                load_sym(lib, b"cuCtxCreate_v2\0", b"cuCtxCreate\0").ok_or("cuCtxCreate ausente")?;
+                load_sym(lib.as_ptr(), b"cuCtxCreate_v2\0", b"cuCtxCreate\0").ok_or("cuCtxCreate ausente")?;
             let cu_ctx_destroy: unsafe extern "C" fn(CUcontext) -> CUresult =
-                load_sym(lib, b"cuCtxDestroy_v2\0", b"cuCtxDestroy\0").ok_or("cuCtxDestroy ausente")?;
+                load_sym(lib.as_ptr(), b"cuCtxDestroy_v2\0", b"cuCtxDestroy\0").ok_or("cuCtxDestroy ausente")?;
             let cu_module_load_data_ex: unsafe extern "C" fn(*mut CUmodule, *const u8, u32, *mut i32, *mut *mut c_void) -> CUresult =
-                load_sym(lib, b"cuModuleLoadDataEx\0", b"").ok_or("cuModuleLoadDataEx ausente")?;
+                load_sym(lib.as_ptr(), b"cuModuleLoadDataEx\0", b"").ok_or("cuModuleLoadDataEx ausente")?;
+            let cu_module_unload: unsafe extern "C" fn(CUmodule) -> CUresult =
+                load_sym(lib.as_ptr(), b"cuModuleUnload\0", b"").ok_or("cuModuleUnload ausente")?;
             let cu_module_get_function: unsafe extern "C" fn(*mut CUfunction, CUmodule, *const u8) -> CUresult =
-                load_sym(lib, b"cuModuleGetFunction\0", b"").ok_or("cuModuleGetFunction ausente")?;
+                load_sym(lib.as_ptr(), b"cuModuleGetFunction\0", b"").ok_or("cuModuleGetFunction ausente")?;
             let cu_mem_alloc: unsafe extern "C" fn(*mut CUdeviceptr, usize) -> CUresult =
-                load_sym(lib, b"cuMemAlloc_v2\0", b"cuMemAlloc\0").ok_or("cuMemAlloc ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemAlloc_v2\0", b"cuMemAlloc\0").ok_or("cuMemAlloc ausente")?;
             let cu_mem_free: unsafe extern "C" fn(CUdeviceptr) -> CUresult =
-                load_sym(lib, b"cuMemFree_v2\0", b"cuMemFree\0").ok_or("cuMemFree ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemFree_v2\0", b"cuMemFree\0").ok_or("cuMemFree ausente")?;
             let cu_memcpy_htod: unsafe extern "C" fn(CUdeviceptr, *const c_void, usize) -> CUresult =
-                load_sym(lib, b"cuMemcpyHtoD_v2\0", b"cuMemcpyHtoD\0").ok_or("cuMemcpyHtoD ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemcpyHtoD_v2\0", b"cuMemcpyHtoD\0").ok_or("cuMemcpyHtoD ausente")?;
             let cu_memcpy_dtoh: unsafe extern "C" fn(*mut c_void, CUdeviceptr, usize) -> CUresult =
-                load_sym(lib, b"cuMemcpyDtoH_v2\0", b"cuMemcpyDtoH\0").ok_or("cuMemcpyDtoH ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemcpyDtoH_v2\0", b"cuMemcpyDtoH\0").ok_or("cuMemcpyDtoH ausente")?;
             let cu_memset_d32: unsafe extern "C" fn(CUdeviceptr, u32, usize) -> CUresult =
-                load_sym(lib, b"cuMemsetD32_v2\0", b"cuMemsetD32\0").ok_or("cuMemsetD32 ausente")?;
+                load_sym(lib.as_ptr(), b"cuMemsetD32_v2\0", b"cuMemsetD32\0").ok_or("cuMemsetD32 ausente")?;
             let cu_launch_kernel: unsafe extern "C" fn(
                 CUfunction, u32, u32, u32, u32, u32, u32, u32, usize, *mut *mut c_void, *mut *mut c_void
-            ) -> CUresult = load_sym(lib, b"cuLaunchKernel\0", b"").ok_or("cuLaunchKernel ausente")?;
+            ) -> CUresult = load_sym(lib.as_ptr(), b"cuLaunchKernel\0", b"").ok_or("cuLaunchKernel ausente")?;
             let cu_ctx_synchronize: unsafe extern "C" fn() -> CUresult =
-                load_sym(lib, b"cuCtxSynchronize\0", b"").ok_or("cuCtxSynchronize ausente")?;
+                load_sym(lib.as_ptr(), b"cuCtxSynchronize\0", b"").ok_or("cuCtxSynchronize ausente")?;
 
             if cu_init(0) != CUDA_SUCCESS {
                 return Err("cuInit falhou".to_string());
@@ -2760,7 +2849,10 @@ impl CudaAutomatoEngine {
                 return Err("Nenhuma GPU CUDA encontrada".to_string());
             }
             let mut sm_count: i32 = 40;
-            let _ = cu_device_get_attr(&mut sm_count, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev);
+            let mut sms_q: i32 = 0;
+            if cu_device_get_attr(&mut sms_q, CU_DEVICE_ATTRIBUTE_MULTIPROCESSOR_COUNT, dev) == CUDA_SUCCESS && sms_q > 0 {
+                sm_count = sms_q;
+            }
             let mut name_buf = [0u8; 128];
             let device_name = if let Some(get_name) = cu_device_get_name {
                 if get_name(name_buf.as_mut_ptr(), 128, dev) == CUDA_SUCCESS {
@@ -2791,7 +2883,8 @@ impl CudaAutomatoEngine {
             }
 
             let mut fn_cyclo: CUfunction = 0;
-            if cu_module_get_function(&mut fn_cyclo, module, b"automato_cyclotomic_u64\0".as_ptr()) != CUDA_SUCCESS {
+            if cu_module_get_function(&mut fn_cyclo, module, c"automato_cyclotomic_u64".as_ptr() as *const u8) != CUDA_SUCCESS {
+                let _ = cu_module_unload(module);
                 let _ = cu_ctx_destroy(ctx);
                 return Err("cuModuleGetFunction(automato_cyclotomic_u64) falhou".to_string());
             }
@@ -2801,12 +2894,20 @@ impl CudaAutomatoEngine {
             if cu_mem_alloc(&mut d_bases, num_bases.max(1) * 8) != CUDA_SUCCESS
                 || cu_mem_alloc(&mut d_defect, 8) != CUDA_SUCCESS
             {
+                if d_bases != 0 {
+                    let _ = cu_mem_free(d_bases);
+                }
+                if d_defect != 0 {
+                    let _ = cu_mem_free(d_defect);
+                }
+                let _ = cu_module_unload(module);
                 let _ = cu_ctx_destroy(ctx);
                 return Err("Falha ao alocar VRAM para CudaAutomatoEngine".to_string());
             }
 
             Ok(Self {
                 drv: CudaDriver {
+                    cu_module_unload,
                     cu_ctx_destroy,
                     cu_mem_free,
                     cu_memcpy_htod,
@@ -2815,6 +2916,8 @@ impl CudaAutomatoEngine {
                     cu_launch_kernel,
                     cu_ctx_synchronize,
                 },
+                lib: lib.into_raw(),
+                module,
                 ctx,
                 fn_cyclo,
                 d_bases,
@@ -2868,7 +2971,7 @@ impl CudaAutomatoEngine {
                 &mut p_nbases as *mut _ as *mut c_void,
             ];
 
-            let grid = (num_bases + 7) / 8;
+            let grid = num_bases.div_ceil(8);
             let rc = (self.drv.cu_launch_kernel)(
                 self.fn_cyclo,
                 grid, 1, 1,
@@ -2885,7 +2988,10 @@ impl CudaAutomatoEngine {
             }
 
             let mut out: u64 = u64::MAX;
-            let _ = (self.drv.cu_memcpy_dtoh)(&mut out as *mut u64 as *mut c_void, self.d_defect, 8);
+            let rc_out = (self.drv.cu_memcpy_dtoh)(&mut out as *mut u64 as *mut c_void, self.d_defect, 8);
+            if rc_out != CUDA_SUCCESS {
+                return Err(format!("cuMemcpyDtoH(defect) falhou ({rc_out})"));
+            }
             if out == u64::MAX {
                 Ok(None)
             } else {
@@ -2900,7 +3006,15 @@ impl Drop for CudaAutomatoEngine {
         unsafe {
             let _ = (self.drv.cu_mem_free)(self.d_bases);
             let _ = (self.drv.cu_mem_free)(self.d_defect);
-            let _ = (self.drv.cu_ctx_destroy)(self.ctx);
+            if self.module != 0 {
+                let _ = (self.drv.cu_module_unload)(self.module);
+            }
+            if self.ctx != 0 {
+                let _ = (self.drv.cu_ctx_destroy)(self.ctx);
+            }
+            if !self.lib.is_null() {
+                FreeLibrary(self.lib);
+            }
         }
     }
 }

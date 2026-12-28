@@ -112,7 +112,7 @@ Este relatório documenta a implementação do zero, a análise empírica de gar
 
 ## 6. Validação e Integridade (`cargo test --release`)
 
-**`6/6` testes lib + `16/16` testes bin aprovados** (zero avisos de compilação):
+**`13/13` testes lib + `17/17` testes bin aprovados** (zero avisos de compilação; inclui testes `PoC4–PoC8`, bases duplicadas em `phi-opt`, `wasm_verify_aprcl_chunk` e integridade binária de `hilbert_table.rs`):
 - `test_orbits_silent_on_real_primes`: Camada 0 (`r=8` com base `2+√2` + `R_D`) confirmada silenciosa em primos reais de `31b` até `1.024b` (e também verificada em `2.048b` via CLI).
 - `test_mul_low_redc_karatsuba_and_barrett`: levantamento de Hensel (`(-N^{-1})·N ≡ -1 mod 2^{64k}`), `redc_wide_karatsuba` vs `schoolbook` em `k = 24, 32, 48, 64` e `BarrettCtx` em `k = 19, 27, 35`.
 - `test_karatsuba_raw_limbs`, `test_wide_arithmetic_edge_4096b`, `test_scratch_karatsuba_all_ring_families`, `test_parallel_step5_detects_factor`, `test_bench_redc_and_barrett_thresholds`.
@@ -121,25 +121,32 @@ Este relatório documenta a implementação do zero, a análise empírica de gar
 
 ---
 
-## 7. Evolução `v8.0` — WebAssembly Multi-Worker Sem `SharedArrayBuffer`
+## 7. Evolução `v8.0` → `v8.1.0` — WebAssembly Multi-Worker, Hardening & Tabela Binária
 
-Na `v8.0`, o mesmo núcleo `rust-cyclotomic` foi exposto via ABI WebAssembly minimalista (`src/lib.rs` + `src/platform.rs`) com `env.now_ms()` real, `env.on_progress(done, total)` e 4 novos exports particionados (`wasm_aprcl_plan`, `wasm_aprcl_jacobi_chunk`, `wasm_aprcl_finalize`, `wasm_verify_ecpp_chunk`), permitindo paralelismo LPT entre Web Workers sem exigir `COOP`/`COEP` nem `SharedArrayBuffer`.
+Na `v8.0.0`, o núcleo `rust-cyclotomic` foi exposto via ABI WebAssembly minimalista (`src/lib.rs` + `src/platform.rs`) com `env.now_ms()` real, `env.on_progress(done, total)` e exports particionados sem exigir `COOP`/`COEP` nem `SharedArrayBuffer`. Na **`v8.1.0`**, o motor recebeu:
+- **Parser JSON estrito** (consciente de profundidade, rejeita chaves duplicadas, `PoC4–PoC8` e bases duplicadas em `phi-opt`);
+- **Novo export paralelo `wasm_verify_aprcl_chunk`** (11 exports Wasm totais);
+- **`hilbert_table.rs` binária compacta (`59.376 B`)**, cache `OnceLock` da triagem `250.000`, remoção do `ec_mul` duplicado em `find_valid_curve_step` e remoção de `rem_u64` morto em `jacobi_symbol`;
+- **`WebAssembly.Module` compilado 1 única vez** no host e compartilhado entre todos os Workers (`1` fetch vs `22` na `v8.0.0`).
 
-### 7.1 Comparativo `[profile.wasm-release]`: `opt-level = 3` vs `opt-level = "s"` (Node v24)
+### 7.1 Evolução de Tamanho do `.wasm` (`[profile.wasm-release]`)
 
-| Perfil | Tamanho `.wasm` | APR-CL `256b` | APR-CL `1.024b` (pipeline) | ECPP `1.024b` verify (4 fatias) |
+| Versão / Perfil | Tamanho `.wasm` | gzip-9 | brotli-11 | Delta |
 |---|---:|---:|---:|---:|
-| `opt-level = 3` | `693.586 B` | `66,62 ms` | `12.450,62 ms` | `668,36 ms` |
-| **`opt-level = "s"` (adotado)** | **`542.914 B` (`530,2 KB`)** | **`61,26 ms`** | **`11.079,31 ms`** | **`506,61 ms`** |
+| Inicial (`v8.0` pre-opt) | `640.680 B` (`625,7 KB`) | — | — | base |
+| `v8.0.0` (`opt-level = 3`) | `693.586 B` (`677,3 KB`) | — | — | `+8,3%` |
+| `v8.0.0` (`opt-level = "s"`) | `542.914 B` (`530,2 KB`) | `225.284 B` | `187.603 B` | `-15,3%` |
+| **`v8.1.0` (`opt-level = "s"` + Hilbert binária)** | **`463.949 B` (`453,1 KB`)** | **`209.925 B`** | **`180.344 B`** | **`-27,6%` (`-78.965 B` vs `v8.0.0`)** |
 
-*(Economia de **`-97.766 B`** frente ao `.wasm` anterior de `640.680 B` e **`-21,7%`** frente a `opt-level = 3`, sendo simultaneamente mais rápido em `10–24%` no motor V8.)*
+### 7.2 Medições Reais E2E no Navegador (`v8.1.0`, `Chromium` 16 núcleos lógicos)
 
-### 7.2 Medições Reais E2E no Navegador (`Chromium`, 16 núcleos lógicos)
-
-- **`APR-CL` `2¹⁰²⁴ − 105` (12 Web Workers Wasm):** **`2,3 s`** (`setup=1.20ms jacobi=1945.6ms lp=0.000ms step5=245.7ms`) — **~5,7×** mais rápido que os `13,2 s` single-thread anteriores, com progresso ao vivo (`0/185 → 180/185 → 99%`). *(Nota: `lp=0.000ms` reflete clamping de timer `<10 µs` do Chromium; em Node mede `0.002 ms`.)*
-- **`ECPP` `2²⁵⁶ − 189` (triagem `250.000`):** **`1,1 s`** (`1.062,00 ms`, 6 etapas, base 47b APR-CL); auditoria local em **`89 ms` (6 Workers)**.
-- **Auditor Independente `prime_1024b_ecpp.json` (`39,6 KB`, 34 passos):** **`198 ms` em 8 Web Workers** (`1024 bits → base APR-CL 48 bits`); adulteração de 1 dígito rejeitada em **`17 ms`** (`FALHA no passo ECPP 0`).
-- **Suíte Node (`checks/cyclotomic.mjs`, exit 0):** `-7 → outside`, `APR-CL 1.024b` particionado 4 fatias (`12.162,5 ms` / 185 ticks), `256b` (`49,7 ms` / 55 ticks), `ECPP 128b` (`45,2 ms`), `ECPP 256b` (`1.055,4 ms`), `phi-opt 31b` (`967,4 ms`), `ECPP 1.024b verify` 4 fatias (`610,7 ms`).
+- **Carregamento Wasm:** **`1` único fetch** de `cyclotomic.wasm` (`453,1 KB`, `0` erros/warnings no load inicial).
+- **`APR-CL` `2¹⁰²⁴ − 105` (12 Web Workers Wasm):** **`2,6 s`** (`setup=1.20ms jacobi=2238.2ms lp=0.000ms step5=249.5ms`, `18,84 KB JSON`; vs `13,2 s` em 1T anterior). *(Nota: `lp=0.000ms` reflete clamping de timer `<10 µs` do Chromium; em Node mede `0.001 ms`.)*
+- **`ECPP` `2²⁵⁶ − 189` (triagem `250.000` `OnceLock`):** **`331 ms`** (`323,80 ms`, 9 etapas, base 56b APR-CL, `3,12 KB JSON` — **`~3,3×` mais rápido** que `1,1 s` da `v8.0.0`).
+- **Auditor Independente `prime_1024b_ecpp.json` (`39,6 KB`, 34 passos):** **`258 ms` em 8 Web Workers**; adulteração de 1 dígito rejeitada em **`18 ms`** (`FALHA no passo ECPP 0`).
+- **Auditor Independente `prime_256b_aprcl.json` (`55` somas, paralelo):** **`75 ms` em 8 Web Workers**; adulteração rejeitada em **`13 ms`** (`root_h divergente`).
+- **`M₃₁ phi-opt`:** `✓ VÁLIDO` em **`138 ms`**; adulteração (`order_t`) rejeitada em **`13 ms`** (`ord_23(N) = 22 != 32`).
+- **Binário nativo:** `automato-primo-cyclotomic.exe` **`972.919 B`** (`-117.821 B` vs `1.090.740 B` da `v8.0.0`).
 - **Captura da interface:** [`capturas_interface/automato_v8_wasm_auditor.png`](capturas_interface/automato_v8_wasm_auditor.png).
 
 ---
@@ -159,4 +166,4 @@ cargo test --release --manifest-path "C:\Users\Doug\Documents\Automato-Primo\rus
 
 ---
 
-> **Links relacionados:** [`../rust-cyclotomic/README.md`](../rust-cyclotomic/README.md) · [`teoria_aneis_orbitas_automato_primo.md`](teoria_aneis_orbitas_automato_primo.md) · [`../README.md`](../README.md)
+> **Links relacionados:** [Releases (binário `automato-primo-cyclotomic.exe`)](https://github.com/DougPomp/automato-primo/releases) · [`../rust-cyclotomic/README.md`](../rust-cyclotomic/README.md) · [`teoria_aneis_orbitas_automato_primo.md`](teoria_aneis_orbitas_automato_primo.md) · [`../README.md`](../README.md)

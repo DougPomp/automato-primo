@@ -665,9 +665,18 @@ fn build_reciprocal_plan(
         bases.push(base.clone());
         known.insert(base);
         known.insert(partner);
-        if known.len() as u64 >= ell + 1 {
+        if known.len() as u64 > ell {
             break;
         }
+    }
+    if (known.len() as u64) <= ell {
+        return Err(PolyResult::Outside {
+            details: format!(
+                "Cobertura reciproca insuficiente: {} <= ell={}.",
+                known.len(),
+                ell
+            ),
+        });
     }
     Ok((bases, known.len()))
 }

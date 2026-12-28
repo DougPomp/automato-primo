@@ -1506,11 +1506,16 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
           if (gx === 0n) { pos = endPos; continue; }
 
           let eLen = 0;
-          if (gx < 0n) { scratchExp[eLen++] = 1; gx = -gx; }
+          let expOverflow = false;
+          const pushExp = val => {
+            if (eLen >= scratchExp.length) { expOverflow = true; return; }
+            scratchExp[eLen++] = val;
+          };
+          if (gx < 0n) { pushExp(1); gx = -gx; }
           {
             let cnt = 0;
             while ((gx & 1n) === 0n) { gx >>= 1n; cnt++; }
-            if (cnt > 0) scratchExp[eLen++] = (1 << 10) | cnt;
+            if (cnt > 0) pushExp((1 << 10) | cnt);
           }
 
           for (let j = 0; j < s; j++) {
@@ -1520,24 +1525,24 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
               const pB = PBIG[pIdx];
               while (gx % pB === 0n) { gx /= pB; cnt++; }
             }
-            scratchExp[eLen++] = (pIdx << 10) | cnt;
+            pushExp((pIdx << 10) | cnt);
           }
           for (let cur = pos; cur < endPos && gx > 1n; cur++) {
             const pIdx = out[cur];
             const pB = PBIG[pIdx];
             let cnt = 0;
             do { gx /= pB; cnt++; } while (gx % pB === 0n);
-            scratchExp[eLen++] = (pIdx << 10) | cnt;
+            pushExp((pIdx << 10) | cnt);
           }
           for (let i = sieveEnd; i < FTotal && gx > 1n; i++) {
             const pB = PBIG[i];
             let cnt = 0;
             while (gx % pB === 0n) { gx /= pB; cnt++; }
-            if (cnt > 0) scratchExp[eLen++] = (i << 10) | cnt;
+            if (cnt > 0) pushExp((i << 10) | cnt);
           }
           pos = endPos;
 
-          if (gx > lpBound2) continue;
+          if (expOverflow || gx > lpBound2) continue;
           const exp = scratchExp.slice(0, eLen);
           const lhs = mod(axPlusB, n);
 
@@ -1632,8 +1637,13 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
           if (gx === 0n) continue;
 
           let eLen = 0;
+          let expOverflow = false;
+          const pushExp = val => {
+            if (eLen >= scratchExp.length) { expOverflow = true; return; }
+            scratchExp[eLen++] = val;
+          };
           if (gx < 0n) {
-            scratchExp[eLen++] = 1;
+            pushExp(1);
             gx = -gx;
           }
           {
@@ -1642,7 +1652,7 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
               gx >>= 1n;
               cnt++;
             }
-            if (cnt > 0) scratchExp[eLen++] = (1 << 10) | cnt;
+            if (cnt > 0) pushExp((1 << 10) | cnt);
           }
           for (let i = 2; i < sieveEnd; i++) {
             if (inA[i]) {
@@ -1654,7 +1664,7 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
                   cnt++;
                 }
               }
-              scratchExp[eLen++] = (i << 10) | cnt;
+              pushExp((i << 10) | cnt);
             } else if (gx > 1n) {
               const rem = idx % P[i];
               if (rem !== soln1[i] && rem !== soln2[i]) continue;
@@ -1664,7 +1674,7 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
                 gx /= pB;
                 cnt++;
               } while (gx % pB === 0n);
-              scratchExp[eLen++] = (i << 10) | cnt;
+              pushExp((i << 10) | cnt);
             }
           }
           for (let i = sieveEnd; i < FTotal && gx > 1n; i++) {
@@ -1674,10 +1684,10 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
               gx /= pB;
               cnt++;
             }
-            if (cnt > 0) scratchExp[eLen++] = (i << 10) | cnt;
+            if (cnt > 0) pushExp((i << 10) | cnt);
           }
 
-          if (gx > lpBound2) continue;
+          if (expOverflow || gx > lpBound2) continue;
           const exp = scratchExp.slice(0, eLen);
           const lhs = mod(axPlusB, n);
 
@@ -1718,14 +1728,19 @@ export function trialDivideSiqsHit(ctx, polyMeta, idx, scratchExp = new Uint32Ar
   if (gx === 0n) return null;
 
   let eLen = 0;
+  let expOverflow = false;
+  const pushExp = val => {
+    if (eLen >= scratchExp.length) { expOverflow = true; return; }
+    scratchExp[eLen++] = val;
+  };
   if (gx < 0n) {
-    scratchExp[eLen++] = 1;
+    pushExp(1);
     gx = -gx;
   }
   {
     let cnt = 0;
     while ((gx & 1n) === 0n) { gx >>= 1n; cnt++; }
-    if (cnt > 0) scratchExp[eLen++] = (1 << 10) | cnt;
+    if (cnt > 0) pushExp((1 << 10) | cnt);
   }
   for (let j = 0; j < chosen.length; j++) {
     const pIdx = chosen[j];
@@ -1734,7 +1749,7 @@ export function trialDivideSiqsHit(ctx, polyMeta, idx, scratchExp = new Uint32Ar
       const pB = PBIG[pIdx];
       while (gx % pB === 0n) { gx /= pB; cnt++; }
     }
-    scratchExp[eLen++] = (pIdx << 10) | cnt;
+    pushExp((pIdx << 10) | cnt);
   }
   for (let i = 2; i < sieveEnd && gx > 1n; i++) {
     if (inA[i]) continue;
@@ -1743,16 +1758,16 @@ export function trialDivideSiqsHit(ctx, polyMeta, idx, scratchExp = new Uint32Ar
     const pB = PBIG[i];
     let cnt = 0;
     do { gx /= pB; cnt++; } while (gx % pB === 0n);
-    scratchExp[eLen++] = (i << 10) | cnt;
+    pushExp((i << 10) | cnt);
   }
   for (let i = sieveEnd; i < FTotal && gx > 1n; i++) {
     const pB = PBIG[i];
     let cnt = 0;
     while (gx % pB === 0n) { gx /= pB; cnt++; }
-    if (cnt > 0) scratchExp[eLen++] = (i << 10) | cnt;
+    if (cnt > 0) pushExp((i << 10) | cnt);
   }
 
-  if (gx > lpBound2) return null;
+  if (expOverflow || gx > lpBound2) return null;
   const exp = scratchExp.slice(0, eLen);
   const lhs = mod(axPlusB, n);
   if (gx === 1n) return { kind: 'full', data: { lhs, exp } };
@@ -1890,9 +1905,17 @@ export function createSiqsAggregator(ctx) {
         ufParent.set(cur, cur);
         return cur;
       }
-      if (p === cur) return cur;
+      if (p === cur) break;
       cur = p;
     }
+    const root = cur;
+    cur = v;
+    while (cur !== root) {
+      const p = ufParent.get(cur);
+      ufParent.set(cur, root);
+      cur = p;
+    }
+    return root;
   }
 
   function pushRelation(lhs, exp) {
@@ -2361,7 +2384,7 @@ export function runShor(nInput, options = {}, progress = () => {}) {
       return {
         status: 'factored',
         reason: 'mdc_sorte',
-        modeUsed: effectiveMode,
+        modeUsed: 'classico',
         n: String(n),
         a: String(a),
         factors: [String(f1), String(f2)],

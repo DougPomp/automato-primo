@@ -1,32 +1,32 @@
 # Autômato Primo
 
 [![Demo Online](https://img.shields.io/badge/Demo_Online-GitHub_Pages-84cc16?style=for-the-badge)](https://dougpomp.github.io/automato-primo/)
-[![Web UI v8.0](https://img.shields.io/badge/Web_UI-v8.0_Rust_Wasm_%2B_WebGPU-10b981?style=for-the-badge)](https://dougpomp.github.io/automato-primo/)
+[![Web UI v8.1](https://img.shields.io/badge/Web_UI-v8.1_Rust_Wasm_%2B_WebGPU-10b981?style=for-the-badge)](https://dougpomp.github.io/automato-primo/)
 [![Slides Foco Autômato Primo](https://img.shields.io/badge/Slides_Aut%C3%B4mato_Primo-15_P%C3%A1ginas_PDF-22c55e?style=for-the-badge)](Apresentacao_Foco_Automato_Primo.pdf)
 [![Apresentação Geral](https://img.shields.io/badge/Slides_Gerais-14_P%C3%A1ginas_PDF-0ea5e9?style=for-the-badge)](Apresentacao_Automato_Primo.pdf)
 [![Certificador Ciclotômico](https://img.shields.io/badge/APR--CL_4096b_%2B_ECPP_1024b-Rust_Zero--Crate-06b6d4?style=for-the-badge)](#2-certificador-determinístico-ciclotômico--ecpp-em-rust-puro-rust-cyclotomic--v3--ecpp)
 [![Motor Nativo](https://img.shields.io/badge/SIQS_v6_%2B_--automato-Rust_%2B_CUDA_PTX-f59e0b?style=for-the-badge)](#3-motor-nativo-rust--cuda-ptx-rust-siqs--siqs-v6)
-[![Release v8.0.0](https://img.shields.io/badge/Release_Bin%C3%A1rio-v8.0.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v8.0.0)
+[![Release v8.1.0](https://img.shields.io/badge/Release_Bin%C3%A1rio-v8.1.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v8.1.0)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
 
-**Dinâmica de Anéis e Órbitas de Frobenius (Escada Ortogonal `r=8 × R_D`, MDC no Defeito, Anel Ciclotômico `Φᵣ(X)` paralelo em Web Workers + CUDA PTX), certificador determinístico incondicional em Rust puro [`rust-cyclotomic/`](rust-cyclotomic/) (**APR-CL até 4.096 bits + ECPP até 1.024 bits** nativo e **`dist/cyclotomic.wasm` de `530,2 KB` direto no navegador em múltiplos Web Workers sem `SharedArrayBuffer`**), interface Web `v8.0` com **Auditor Independente de Certificados JSON**, Tour animado em 4 etapas, Laboratório em cascata e SIQS híbrido (`WebGPU WGSL + WebAssembly SIMD`), além do motor nativo GPU CUDA PTX + CPU AVX2 (`SIQS v6`).**
+**Dinâmica de Anéis e Órbitas de Frobenius (Escada Ortogonal `r=8 × R_D`, MDC no Defeito, Anel Ciclotômico `Φᵣ(X)` paralelo em Web Workers + CUDA PTX), certificador determinístico incondicional em Rust puro [`rust-cyclotomic/`](rust-cyclotomic/) (**APR-CL até 4.096 bits + ECPP até 1.024 bits** nativo e **`dist/cyclotomic.wasm` de `453,1 KB` direto no navegador em múltiplos Web Workers sem `SharedArrayBuffer`**, compilado uma única vez e compartilhado via `postMessage`), interface Web `v8.1` com **Auditor Independente paralelo de Certificados JSON (`ECPP` e `APR-CL`)**, Tour animado em 4 etapas, Laboratório em cascata e SIQS híbrido (`WebGPU WGSL + WebAssembly SIMD`), além do motor nativo GPU CUDA PTX + CPU AVX2 (`SIQS v6`).**
 
 > ### 🌐 [Abrir Demonstração Funcional Online (GitHub Pages)](https://dougpomp.github.io/automato-primo/)
 > Explore o **Tour Interativo (`Como Funciona`)**, certifique primos de **31 até 1.024+ bits** via **APR-CL / ECPP / `phi-opt` em Rust WebAssembly** direto no navegador (zero servidor!), audite certificados JSON com **detecção de adulteração de 1 dígito**, gere chaves RSA com **Salt 4B** e ataque chaves públicas de **15 até 2.048 bits (`p+1` suave)** com **WebGPU + Web Workers Wasm SIMD** — sem instalar nada.
 
-### 📸 Galeria da Interface Web `v8.0`
+### 📸 Galeria da Interface Web `v8.1`
 
-| Laboratório `v8.0` · APR-CL Paralelo & Auditor ECPP `1.024b` (`198 ms`) | Tour Interativo · `Como Funciona` (Etapa 3) |
+| Laboratório `v8.1` · APR-CL Paralelo, ECPP `331 ms` & Auditor `1.024b` | Tour Interativo · `Como Funciona` (Etapa 3) |
 | :---: | :---: |
-| ![Laboratório v8.0 — APR-CL paralelo em 12 workers e Auditor Independente ECPP 1.024b em 8 workers](artefatos/capturas_interface/automato_v8_wasm_auditor.png) | ![Tour Interativo v8.0 — Dupla Órbita r=8 × R_D e Extrator MDC](artefatos/capturas_interface/automato_tour_v7.png) |
+| ![Laboratório v8.1 — APR-CL paralelo em 12 workers, ECPP 256b em 331 ms e Auditor Independente ECPP 1.024b em 8 workers](artefatos/capturas_interface/automato_v8_wasm_auditor.png) | ![Tour Interativo v8.1 — Dupla Órbita r=8 × R_D e Extrator MDC](artefatos/capturas_interface/automato_tour_v7.png) |
 
 | Laboratório · Fator Oculto via MDC (`1.022.117`) | Laboratório · Primo `M₃₁` em `Φ₈₉` (16 núcleos) |
 | :---: | :---: |
-| ![Laboratório v8.0 — 48 células zeradas e extração MDC = 1.013](artefatos/capturas_interface/automato_lab_mdc.png) | ![Laboratório v8.0 — M31 certificado em Ciclotômico Φ_89 com 16 Web Workers](artefatos/capturas_interface/automato_orbitas_primo.png) |
+| ![Laboratório v8.1 — 48 células zeradas e extração MDC = 1.013](artefatos/capturas_interface/automato_lab_mdc.png) | ![Laboratório v8.1 — M31 certificado em Ciclotômico Φ_89 com 16 Web Workers](artefatos/capturas_interface/automato_orbitas_primo.png) |
 
 | RSA & Shor · `Órbita 1024b` (`53 ms`) + WebGPU |
 | :---: |
-| ![RSA & Shor v8.0 — Órbita 1024b quebrada em 53 ms com Salt 4B e controle WebGPU](artefatos/capturas_interface/automato_rsa1024_orbita.png) |
+| ![RSA & Shor v8.1 — Órbita 1024b quebrada em 53 ms com Salt 4B e controle WebGPU](artefatos/capturas_interface/automato_rsa1024_orbita.png) |
 
 ### 📑 Apresentações Científicas & Teoria Formal (`16:9` PDF & Web)
 - **Apresentação Foco Exclusivo no Autômato Primo (Anéis & Órbitas · `15` Slides):**
@@ -61,13 +61,13 @@ Leia os termos completos em [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md) e [
 
 ## Arquitetura em Três Frentes
 
-### 1. Aplicação Web Interativa `v8.0` (`dist/` + `checks/`)
+### 1. Aplicação Web Interativa `v8.1` (`dist/` + `checks/`)
 - **Topo único & Tour Interativo (`dist/tour.mjs`)**:
-  - Navegação em cápsula flutuante (`Como Funciona` · `Laboratório` · `RSA & Shor`) + badge ao vivo de GPU (`WebGPU` / `Execução local`);
+  - Navegação em cápsula flutuante (`Como Funciona` · `Laboratório` · `RSA & Shor`) + badge ao vivo de GPU (`WebGPU` lazy-init / `Execução local`);
   - 4 animações contínuas lentas com auto-play (`9 s`/etapa), controle manual de dobramento (`0% → 100%`) e navegação focada em `Etapa anterior` / `Próxima etapa`.
-- **Certificação Determinística Rust WebAssembly Multi-Worker (`dist/cyclotomic.wasm` · `530,2 KB` / `542.914 B` + `dist/cyclotomic_wasm.mjs`)**:
-  - O mesmo núcleo *zero-crate* de `rust-cyclotomic/` compilado para **`wasm32-unknown-unknown`** (`opt-level = "s"`, sem `wasm-bindgen`, sem `SharedArrayBuffer`, zero servidor) com escalonamento **LPT multi-worker**: **`APR-CL v3`** (certifica `2¹⁰²⁴ − 105` em **`2,3 s` em 12 Web Workers** — **~5,7×** mais rápido que `13,2 s` single-thread — com barra de progresso ao vivo e `env.now_ms()` real), **`ECPP`** com 420 polinômios de Hilbert e triagem até **`250.000`** (`2²⁵⁶ − 189` em **`1,1 s`** / `1.062 ms`, auditoria em **`89 ms`** com 6 núcleos) e **`phi-opt`** (`M₃₁` em **`~967 ms`**);
-  - **Auditor Independente de Certificados JSON (`--verify` local paralelo)**: valida certificados `128b–1.024b` (`prime_1024b_ecpp.json` de `39,6 KB`, 34 passos, em **`198 ms` com 8 Web Workers**!) com cadeia visual de curvas CM, upload `.json`, download/cópia e botão **Simular Adulteração (1 dígito)** rejeitado instantaneamente (**`17 ms`**).
+- **Certificação Determinística Rust WebAssembly Multi-Worker (`dist/cyclotomic.wasm` · `453,1 KB` / `463.949 B` + `dist/cyclotomic_wasm.mjs`)**:
+  - O mesmo núcleo *zero-crate* de `rust-cyclotomic/` compilado para **`wasm32-unknown-unknown`** (`opt-level = "s"`, tabela de Hilbert **binária** de `59,4 KB`, sem `wasm-bindgen`, sem `SharedArrayBuffer`, zero servidor) com **`WebAssembly.Module` compilado 1 única vez** e compartilhado entre todos os Workers via `postMessage` (**`1` fetch** vs `22` na `v8.0.0`): **`APR-CL v3`** (certifica `2¹⁰²⁴ − 105` em **`2,6 s` em 12 Web Workers** com barra de progresso ao vivo e `env.now_ms()` real), **`ECPP`** com 420 polinômios de Hilbert, triagem `250.000` em cache `OnceLock` e sem `ec_mul` duplicado (`2²⁵⁶ − 189` em **`331 ms`**, **~3,3×** mais rápido que `1,1 s` da `v8.0.0`) e **`phi-opt`** (`M₃₁` em **`~1,17 s` Node / `1,5 s` browser**);
+  - **Auditor Independente de Certificados JSON (`--verify` local paralelo em `ECPP` e `APR-CL`)**: parser JSON estrito (rejeita chaves duplicadas, `PoC4–PoC8` e bases duplicadas em `phi-opt`); valida `prime_1024b_ecpp.json` (`39,6 KB`, 34 passos) em **`258 ms` (8 Web Workers)**, `prime_256b_aprcl.json` (`55` somas) em **`75 ms` (8 Web Workers)** e `M₃₁ phi-opt` em **`138 ms`**; **Simular Adulteração (1 dígito)** rejeitado nos **3 formatos** (`13–18 ms`).
 - **Laboratório em Cascata de 4 Camadas (`dist/engine.mjs`, `dist/fast.mjs`, `dist/mapa.mjs`)**:
   - Replay didático sincronizado (`Janela de Pascal 1..48` → `r = 8` → `R_D` → `MR64 / GRH / APR-CL / ECPP / Φᵣ`), toggle **Animação didática** e botão **Pular animação**;
   - 6 cartões de exemplo guiados por fenômeno (`35`, `1.022.117`, `162.401`, `M₃₁` `phi-opt`, `2²⁵⁶ − 189` `ECPP`, `2¹⁰²⁴ − 105` `APR-CL`) + prova polinomial JS **Ciclotômico $\Phi_r$ + Recíprocos (Lenstra)** distribuída em até 16 *Web Workers*.
@@ -82,8 +82,8 @@ Implementação *zero-crate* (`100% std`, sem dependências externas) dedicada e
 - **Camada 0 (`src/orbits.rs`):** escada ortogonal `r = 8` (base `2 + √2` em $\mathbb{Z}_N[\sqrt{2}]$) + $R_D$ (Selfridge) + extração MDC no defeito (`0,018–0,058 ms` em compostos e Carmichael `561`, `162.401`, `172.947.529`; silenciosa em primos reais de `31` até `2.048` bits);
 - **Pilar A (`src/aks_cyclotomic.rs`):** `aks`, `phi-lenstra` e `phi-opt` com primo irrestrito $r \le 4.099$, pares recíprocos e **cota combinatória assimétrica** explorando $p < \sqrt{N}$ ($2^{31}-1$ em **`510,2 ms`**, **17,2×** mais rápido que AKS clássico `8,80 s`; $2^{64}-59$ incondicional em **`55,37 s`**);
 - **Pilar B (`src/aprcl.rs`):** **APR-CL v3** por Somas de Jacobi em $\mathbb{Z}_N[\zeta_{p^k}]$ até **4.096 bits (1.234 dígitos decimais)** com arena `CycScratch` *zero-alloc*, Karatsuba em dois níveis, *Lazy Montgomery*, janela deslizante 5-bit, escalonamento LPT, Passo 5 paralelo com `BarrettCtx` (**1,72×–3,79×** mais rápido que `MontCtx + from_mont_into`) + CRT e telemetria por fase;
-- **Pilar C (`src/ecpp.rs` + `src/hilbert_table.rs` + `src/cert.rs`):** **ECPP** (Atkin–Morain / Goldwasser–Kilian) com **420 polinômios de classe de Hilbert verificados** ($h(D) \in \{1..8\}$, erro máximo $8,98 \times 10^{-215}$), triagem `u64` expandida até **`250.000`**, pré-filtro Pollard `p-1` (`B1 = 1.500`), Pollard rho adaptativo (`12.000` iterações para `bits ≥ 768`) e backtracking; gera certificados JSON $O(\log N)$ auditáveis em milissegundos (**19,7×** mais rápido que APR-CL em `1.024 bits` nativo; **`198 ms`** em 8 Web Workers no navegador);
-- **Validação:** **`6/6` testes lib + `16/16` testes bin Rust aprovados** (zero warnings) e **15 certificados JSON** auditados em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/). Veja [`rust-cyclotomic/README.md`](rust-cyclotomic/README.md) e [`artefatos/relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md).
+- **Pilar C (`src/ecpp.rs` + `src/hilbert_table.rs` + `src/cert.rs`):** **ECPP** (Atkin–Morain / Goldwasser–Kilian) com **420 polinômios de classe de Hilbert em tabela binária compacta** (`59.376 B`, $h(D) \in \{1..8\}$, erro máximo $8,98 \times 10^{-215}$), triagem `u64` até **`250.000`** com cache `OnceLock`, pré-filtro Pollard `p-1` (`B1 = 1.500`), Pollard rho adaptativo (`12.000` iterações para `bits ≥ 768`), twists ampliados e parser JSON estrito sem ambiguidade de profundidade;
+- **Validação:** **`13/13` testes lib + `17/17` testes bin Rust aprovados** (zero warnings, incluindo `PoC4–PoC8` e bases duplicadas em `phi-opt`) e **15 certificados JSON** auditados em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/). Veja [`rust-cyclotomic/README.md`](rust-cyclotomic/README.md) e [`artefatos/relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md).
 
 ### 3. Motor Nativo Rust + CUDA PTX (`rust-siqs/` · `SIQS v6`)
 Implementação *zero-crate* (`100% std` do Rust, carregando `nvcuda.dll` dinamicamente sem precisar instalar o CUDA Toolkit):
@@ -133,8 +133,8 @@ Detalhes técnicos completos em [`artefatos/relatorio_evolucao_siqs_v1_a_v6.md`]
 
 ## Como Baixar e Executar Localmente
 
-### Opção 1 — Binários Prontinhos & Apresentações (Release `v8.0.0`)
-Baixe `automato-primo-cyclotomic.exe` (Windows x64 *zero-crate* — `APR-CL v3` até 4.096b, `ECPP` com 420 polinômios de Hilbert até 1.024b e auditoria `--verify`), `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2, unificando `--automato`, pré-golpe em Órbita $R_D$ até 2048 bits e `SIQS v6`) e as apresentações [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) / [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) na página de [**Releases (`v8.0.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v8.0.0).
+### Opção 1 — Binários Prontinhos, Apresentações & Checksums (Release `v8.1.0`)
+Baixe `automato-primo-cyclotomic.exe` (Windows x64 *zero-crate*, `972.919 B` — `APR-CL v3` até 4.096b, `ECPP` com 420 polinômios de Hilbert binários até 1.024b e auditoria `--verify`), `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2 com checagem CPUID em runtime, `874.949 B`), `Apresentacao_Foco_Automato_Primo.pdf`, `Apresentacao_Automato_Primo.pdf` e `SHA256SUMS.txt` na página de [**Releases (`v8.1.0`)**](https://github.com/DougPomp/automato-primo/releases/tag/v8.1.0).
 
 ```powershell
 # Certificar primalidade determinística ou extrair fator em anéis (--automato) em GPU/CPU:
@@ -154,7 +154,7 @@ Baixe `automato-primo-cyclotomic.exe` (Windows x64 *zero-crate* — `APR-CL v3` 
 .\automato-primo-siqs.exe --bits 300
 ```
 
-### Opção 2 — Compilar o Motor Rust e Rodar a Demo Web `v8.0` Localmente
+### Opção 2 — Compilar o Motor Rust e Rodar a Demo Web `v8.1` Localmente
 ```powershell
 git clone https://github.com/DougPomp/automato-primo.git
 cd automato-primo
@@ -172,7 +172,7 @@ node serve.mjs
 cd rust-siqs
 cargo build --release
 
-# Compilar e testar o certificador determinístico ciclotômico & ECPP (16/16 testes, zero crates):
+# Compilar e testar o certificador determinístico ciclotômico & ECPP (13 lib + 17 bin, zero crates):
 cd ..\rust-cyclotomic
 cargo test --release
 cargo build --release
@@ -183,17 +183,17 @@ cargo build --release
 
 ## Estrutura do Repositório
 
-- [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) — Apresentação científica focada no **Autômato Primo: Anéis & Órbitas** (`15` páginas `16:9` com capturas `v7.0`, GPU/Workers e `rust-cyclotomic` APR-CL 4.096b + ECPP 1.024b).
-- [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica geral do ecossistema (`14` páginas `16:9`, Pascal + Kronecker + SIQS `v6` + RSA-100 + WebGPU `v7.0` + `rust-cyclotomic`).
-- [`dist/`](dist/) — Aplicação Web estática `v8.0` servida no GitHub Pages:
-  - `index.html`, `style.css`, `app.mjs`, `worker.mjs` — interface em 3 abas, cascata animada em 4 camadas, Auditor de Certificados JSON e pool paralelo;
-  - `cyclotomic.wasm` (`530,2 KB` / `542.914 B`, `opt-level = "s"`) + `cyclotomic_wasm.mjs` + `certs/` — motor determinístico `rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer` (`APR-CL`, `ECPP`, `phi-opt`, `--verify` paralelo) e 5 certificados de demonstração;
+- [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) — Apresentação científica focada no **Autômato Primo: Anéis & Órbitas** (`15` páginas `16:9` com capturas `v7.0`/`v8.1`, GPU/Workers e `rust-cyclotomic` APR-CL 4.096b + ECPP 1.024b em Wasm multi-worker).
+- [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica geral do ecossistema (`14` páginas `16:9`, Pascal + Kronecker + SIQS `v6` + RSA-100 + WebGPU + `rust-cyclotomic` Wasm `v8.1`).
+- [`dist/`](dist/) — Aplicação Web estática `v8.1` servida no GitHub Pages:
+  - `index.html`, `style.css`, `app.mjs`, `worker.mjs` — interface em 3 abas, cascata animada em 4 camadas, Auditor de Certificados JSON (`ECPP` + `APR-CL` paralelos) e pool reutilizável com `WebAssembly.Module` compartilhado;
+  - `cyclotomic.wasm` (`453,1 KB` / `463.949 B`, `opt-level = "s"` + `hilbert_table` binária) + `cyclotomic_wasm.mjs` + `certs/` — motor determinístico `rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer` (`11` exports: `APR-CL`, `ECPP`, `phi-opt`, `--verify` paralelo) e 5 certificados de demonstração;
   - `tour.mjs` — Tour Interativo (`Como Funciona`) com 4 animações contínuas lentas;
   - `webgpu_sieve.mjs` — *compute shader* WGSL para peneira SIQS híbrida na GPU;
   - `wasm_sieve.mjs`, `shor.mjs`, `engine.mjs`, `fast.mjs`, `mapa.mjs` — núcleos exatos em `BigInt` e WebAssembly SIMD.
 - [`checks/`](checks/) — Suíte automatizada de verificação matemática (`cyclotomic.mjs`, `math.mjs`, `fast.mjs`, `shor.mjs` — `28.371` asserções JS + testes Wasm `31b–1.024b`).
-- [`rust-cyclotomic/`](rust-cyclotomic/) — Certificador determinístico *zero-crate* em Rust puro (`APR-CL v3` até **4.096 bits** + `ECPP` com 420 polinômios de Hilbert até **1.024 bits**, `6/6` testes lib + `16/16` bin e **15 certificados JSON** em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/)).
+- [`rust-cyclotomic/`](rust-cyclotomic/) — Certificador determinístico *zero-crate* em Rust puro (`APR-CL v3` até **4.096 bits** + `ECPP` com 420 polinômios de Hilbert binários até **1.024 bits**, `13/13` testes lib + `17/17` bin e **15 certificados JSON** em [`rust-cyclotomic/certs/`](rust-cyclotomic/certs/)).
 - [`rust-siqs/`](rust-siqs/) — Motor nativo *zero-crate* com módulo `--automato` (`automato_cyclotomic_u64` PTX) + SIQS `v6` em Rust + PTX (`src/main.rs`, `src/cuda_sieve.rs`).
 - [`artefatos/`](artefatos/) — Teoria formal ([`teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)), relatório ciclotômico ([`relatorio_certificacao_ciclotomica_rust.md`](artefatos/relatorio_certificacao_ciclotomica_rust.md)), slides editáveis ([`apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html) e [`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, capturas `v7.0`/`v8.0` ([`artefatos/capturas_interface/`](artefatos/capturas_interface/)) e scripts comparativos de benchmark.
-- [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — Pipeline automático de publicação da demo web, capturas e slides no GitHub Pages.
+- [`.github/workflows/`](.github/workflows/) — CI automático (`ci.yml`: Rust `cargo test --release` + `wasm32` + `rust-siqs` + Node 24 `checks/*.mjs`) e deploy endurecido no GitHub Pages (`pages.yml`, actions pinadas por SHA).
 - [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md), [`NOTICE`](NOTICE) — Termos de licenciamento não-comercial e reserva integral de patentes.

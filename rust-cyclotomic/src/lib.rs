@@ -12,20 +12,21 @@ mod hilbert_table;
 mod orbits;
 mod platform;
 
-use aks_cyclotomic::{prove_polynomial, PolyMode, PolyResult};
+use aks_cyclotomic::{is_small_prime, prove_polynomial, PolyMode, PolyResult};
 use aprcl::{
-    compute_e_and_primes, finalize_aprcl, plan_aprcl, prove_aprcl, run_jacobi_check, AprclPlan,
-    AprclResult, JacobiCheckRecord,
+    compute_e_and_primes, finalize_aprcl, plan_aprcl, prime_factors_u64, prove_aprcl,
+    run_jacobi_check, AprclPlan, AprclResult, JacobiCheckRecord,
 };
 use bigint::{BigUint, MontCtx};
 use cert::{
-    extract_array_section, extract_raw_field, extract_str_field, format_aprcl_cert,
-    format_ecpp_cert, format_poly_cert, split_objects, verify_certificate_str,
-    verify_ecpp_chunk_str,
+    format_aprcl_cert, format_ecpp_cert, format_poly_cert, get_array_items, get_raw_field,
+    get_str_field, parse_json_array_items, parse_json_object_fields, verify_aprcl_chunk_str,
+    verify_certificate_str, verify_ecpp_chunk_str,
 };
 use ecpp::{prove_ecpp, EcppResult};
 use orbits::{observe_orbits, OrbitOutcome};
 use std::cell::RefCell;
+use std::collections::HashSet;
 
 thread_local! {
     static RESULT_BUF: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -129,24 +130,26 @@ fn format_jacobi_record(r: &JacobiCheckRecord) -> String {
     )
 }
 
-fn parse_tasks_array(section: &str) -> Result<Vec<(u64, u32, u64)>, String> {
-    let mut out = Vec::new();
-    let mut rest = section;
-    while let Some(start) = rest.find('[') {
-        let after = &rest[start + 1..];
-        let end = after
-            .find(']')
-            .ok_or_else(|| "']' ausente em item de tasks.".to_string())?;
-        let item = &after[..end];
-        let parts: Vec<&str> = item.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+fn parse_tasks_items(items: &[&str]) -> Result<Vec<(u64, u32, u64)>, String> {
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let parts = parse_json_array_items(item)?;
         if parts.len() != 3 {
-            return Err(format!("Task invalida (esperado [p,k,q]): [{}]", item));
+            return Err(format!("Task invalida (esperado [p,k,q]): {}", item));
         }
-        let p: u64 = parts[0].parse().map_err(|_| "Campo 'p' invalido em task.".to_string())?;
-        let k: u32 = parts[1].parse().map_err(|_| "Campo 'k' invalido em task.".to_string())?;
-        let q: u64 = parts[2].parse().map_err(|_| "Campo 'q' invalido em task.".to_string())?;
+        let p: u64 = parts[0]
+            .trim()
+            .parse()
+            .map_err(|_| "Campo 'p' invalido em task.".to_string())?;
+        let k: u32 = parts[1]
+            .trim()
+            .parse()
+            .map_err(|_| "Campo 'k' invalido em task.".to_string())?;
+        let q: u64 = parts[2]
+            .trim()
+            .parse()
+            .map_err(|_| "Campo 'q' invalido em task.".to_string())?;
         out.push((p, k, q));
-        rest = &after[end + 1..];
     }
     Ok(out)
 }
@@ -477,7 +480,7 @@ pub unsafe extern "C" fn wasm_aprcl_jacobi_chunk(req_ptr: *const u8, req_len: us
             return 1;
         }
     };
-    let n = match extract_str_field(req, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+    let fields = match parse_json_object_fields(req) {
         Ok(v) => v,
         Err(e) => {
             set_result(format!(
@@ -487,7 +490,17 @@ pub unsafe extern "C" fn wasm_aprcl_jacobi_chunk(req_ptr: *const u8, req_len: us
             return 1;
         }
     };
-    let tasks = match extract_array_section(req, "tasks").and_then(parse_tasks_array) {
+    let n = match get_str_field(&fields, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!(
+                "{{\"composite\":false,\"error\":\"{}\"}}",
+                json_escape(&e)
+            ));
+            return 1;
+        }
+    };
+    let tasks = match get_array_items(&fields, "tasks").and_then(|it| parse_tasks_items(&it)) {
         Ok(v) => v,
         Err(e) => {
             set_result(format!(
@@ -554,14 +567,43 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
             return 1;
         }
     };
-    let n = match extract_str_field(req, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+    let fields = match parse_json_object_fields(req) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format_envelope("error", "parse_json", &e, None, "aprcl", None));
+            return 1;
+        }
+    };
+    let n = match get_str_field(&fields, "n").and_then(|s| BigUint::from_str_dec(&s)) {
         Ok(v) => v,
         Err(e) => {
             set_result(format_envelope("error", "parse_n", &e, None, "aprcl", None));
             return 1;
         }
     };
-    let t: u64 = match extract_raw_field(req, "t").and_then(|s| {
+    if n < BigUint::from_u64(3) || n.is_even() {
+        set_result(format_envelope(
+            "error",
+            "invalid_n",
+            "N invalido em wasm_aprcl_finalize (deve ser impar >= 3).",
+            None,
+            "aprcl",
+            None,
+        ));
+        return 1;
+    }
+    if let Some((base, exp)) = n.is_perfect_power() {
+        set_result(format_envelope(
+            "composite",
+            "potencia_perfeita",
+            &format!("N = {}^{}", base, exp),
+            Some(base.to_str_dec()),
+            "aprcl",
+            None,
+        ));
+        return 0;
+    }
+    let t: u64 = match get_raw_field(&fields, "t").and_then(|s| {
         s.parse::<u64>()
             .map_err(|_| "Campo 't' invalido.".to_string())
     }) {
@@ -571,24 +613,54 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
             return 1;
         }
     };
-    let setup_ms: f64 = extract_raw_field(req, "setup_ms")
+    let (e, odd_qs) = compute_e_and_primes(t);
+    if e.sqr() <= n {
+        set_result(format_envelope(
+            "error",
+            "invalid_t",
+            &format!(
+                "FALHA: e(t)^2 nao supera N para t={} (e tem {} bits, N tem {} bits).",
+                t,
+                e.bit_len(),
+                n.bit_len()
+            ),
+            None,
+            "aprcl",
+            None,
+        ));
+        return 1;
+    }
+    let te = BigUint::from_u64(t).mul(&e);
+    let g = BigUint::gcd(&te, &n);
+    if !g.is_one() {
+        set_result(format_envelope(
+            "error",
+            "invalid_te_gcd",
+            &format!("FALHA: MDC(t*e(t), N) = {} != 1.", g),
+            None,
+            "aprcl",
+            None,
+        ));
+        return 1;
+    }
+    let setup_ms: f64 = get_raw_field(&fields, "setup_ms")
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v >= 0.0)
         .unwrap_or(0.0);
-    let jacobi_ms: f64 = extract_raw_field(req, "jacobi_ms")
+    let jacobi_ms: f64 = get_raw_field(&fields, "jacobi_ms")
         .ok()
         .and_then(|s| s.parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v >= 0.0)
         .unwrap_or(0.0);
 
-    let records_sec = match extract_array_section(req, "records") {
+    let record_items = match get_array_items(&fields, "records") {
         Ok(s) => s,
-        Err(e) => {
+        Err(err) => {
             set_result(format_envelope(
                 "error",
                 "parse_records",
-                &e,
+                &err,
                 None,
                 "aprcl",
                 None,
@@ -596,20 +668,36 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
             return 1;
         }
     };
-    let mut records = Vec::new();
-    for obj in split_objects(records_sec) {
+    let mut records = Vec::with_capacity(record_items.len());
+    let mut seen_pairs: HashSet<(u64, u32, u64)> = HashSet::with_capacity(record_items.len());
+    for obj in record_items {
         let parsed = (|| -> Result<JacobiCheckRecord, String> {
-            let p: u64 = extract_raw_field(obj, "p")?
+            let rf = parse_json_object_fields(obj)?;
+            let p: u64 = get_raw_field(&rf, "p")?
                 .parse()
                 .map_err(|_| "Campo 'p' invalido em record.".to_string())?;
-            let k: u32 = extract_raw_field(obj, "k")?
+            let k: u32 = get_raw_field(&rf, "k")?
                 .parse()
                 .map_err(|_| "Campo 'k' invalido em record.".to_string())?;
-            let q: u64 = extract_raw_field(obj, "q")?
+            let q: u64 = get_raw_field(&rf, "q")?
                 .parse()
                 .map_err(|_| "Campo 'q' invalido em record.".to_string())?;
-            let is_extra_lp = extract_raw_field(obj, "extra").unwrap_or_else(|_| "false".to_string()) == "true";
-            let root_h_raw = extract_raw_field(obj, "root_h")?;
+            if !is_small_prime(p) || !is_small_prime(q) || k == 0 {
+                return Err(format!("Parametros invalidos em record ({},{},{}).", p, k, q));
+            }
+            let pk = p.checked_pow(k).ok_or("Overflow em p^k.")?;
+            if (q - 1) % pk != 0 || ((q - 1) / pk) % p == 0 {
+                return Err(format!("{}^{} nao divide exatamente q-1={}.", p, k, q - 1));
+            }
+            if !seen_pairs.insert((p, k, q)) {
+                return Err(format!("Record duplicado ({},{},{}).", p, k, q));
+            }
+            let is_extra_lp = match rf.get("extra").copied().unwrap_or("false") {
+                "true" => true,
+                "false" => false,
+                _ => return Err("Campo 'extra' invalido em record.".to_string()),
+            };
+            let root_h_raw = get_raw_field(&rf, "root_h")?;
             let root_h = if root_h_raw == "null" {
                 None
             } else {
@@ -619,14 +707,38 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
                         .map_err(|_| "Campo 'root_h' invalido em record.".to_string())?,
                 )
             };
-            let primitive = extract_raw_field(obj, "primitive")? == "true";
-            let u_raw = extract_raw_field(obj, "u_neg_one").unwrap_or_else(|_| "null".to_string());
-            let u_neg_one = match u_raw.as_str() {
+            let primitive = match get_raw_field(&rf, "primitive")? {
+                "true" => true,
+                "false" => false,
+                _ => return Err("Campo 'primitive' invalido em record.".to_string()),
+            };
+            let u_raw = rf.get("u_neg_one").copied().unwrap_or("null");
+            let u_neg_one = match u_raw {
                 "true" => Some(true),
                 "false" => Some(false),
                 "null" => None,
                 _ => return Err("Campo 'u_neg_one' invalido em record.".to_string()),
             };
+            if primitive {
+                if p == 2 && k == 1 && ((n.limbs[0] & 3) != 1 || u_neg_one != Some(true)) {
+                    return Err(format!(
+                        "Record inconsistente: primitive=true para (2,1,{}) exige N≡1(mod 4) e u_neg_one=true.",
+                        q
+                    ));
+                }
+                if p == 2 && k >= 2 && u_neg_one != Some(true) {
+                    return Err(format!(
+                        "Record inconsistente: primitive=true para (2,{},{}) exige u_neg_one=true.",
+                        k, q
+                    ));
+                }
+                if p > 2 && root_h.is_some_and(|h| (h as u64) % p == 0) {
+                    return Err(format!(
+                        "Record inconsistente: primitive=true para ({},{},{}) com root_h multiplo de p.",
+                        p, k, q
+                    ));
+                }
+            }
             Ok(JacobiCheckRecord {
                 p,
                 k,
@@ -639,11 +751,11 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
         })();
         match parsed {
             Ok(rec) => records.push(rec),
-            Err(e) => {
+            Err(err) => {
                 set_result(format_envelope(
                     "error",
                     "parse_record",
-                    &e,
+                    &err,
                     None,
                     "aprcl",
                     None,
@@ -653,7 +765,26 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
         }
     }
 
-    let (e, odd_qs) = compute_e_and_primes(t);
+    // Garante cobertura completa de todos os pares obrigatorios (p^k || q-1, q) para q | e(t)
+    for &q in &odd_qs {
+        for (p, k) in prime_factors_u64(q - 1) {
+            if !seen_pairs.contains(&(p, k, q)) {
+                set_result(format_envelope(
+                    "error",
+                    "missing_record",
+                    &format!(
+                        "FALHA: par obrigatorio (p={}, k={}, q={}) ausente em wasm_aprcl_finalize.",
+                        p, k, q
+                    ),
+                    None,
+                    "aprcl",
+                    None,
+                ));
+                return 1;
+            }
+        }
+    }
+
     let res = finalize_aprcl(&n, t, &e, &odd_qs, setup_ms, jacobi_ms, records, 1);
     set_result(aprcl_result_to_envelope(res));
     0
@@ -676,6 +807,58 @@ pub unsafe extern "C" fn wasm_verify(json_ptr: *const u8, json_len: usize) -> i3
             set_result(format!(
                 "{{\"valid\":true,\"message\":\"{}\"}}",
                 json_escape(&msg)
+            ));
+            0
+        }
+        Err(err) => {
+            set_result(format!(
+                "{{\"valid\":false,\"message\":\"{}\"}}",
+                json_escape(&err)
+            ));
+            1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_verify_aprcl_chunk(
+    json_ptr: *const u8,
+    json_len: usize,
+    start_idx: usize,
+    end_idx: usize,
+    check_meta_and_step5: i32,
+) -> i32 {
+    let json = match read_utf8(json_ptr, json_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format!(
+                "{{\"valid\":false,\"message\":\"FALHA: {}\"}}",
+                json_escape(&e)
+            ));
+            return 1;
+        }
+    };
+    match verify_aprcl_chunk_str(json, start_idx, end_idx, check_meta_and_step5 != 0) {
+        Ok((checked, checks_total, n_bits, t, e_bits)) => {
+            let msg = if check_meta_and_step5 != 0 {
+                format!(
+                    "VALIDO [APR-CL]: N ({} bits) certificado com t={}, e(t)={} bits (chunk {} de {} somas + Passo 5 validados).",
+                    n_bits, t, e_bits, checked, checks_total
+                )
+            } else {
+                format!(
+                    "VALIDO [APR-CL chunk]: {} de {} somas verificadas.",
+                    checked, checks_total
+                )
+            };
+            set_result(format!(
+                "{{\"valid\":true,\"message\":\"{}\",\"checked\":{},\"checks_total\":{},\"bits\":{},\"t\":{},\"e_bits\":{}}}",
+                json_escape(&msg),
+                checked,
+                checks_total,
+                n_bits,
+                t,
+                e_bits
             ));
             0
         }
@@ -737,5 +920,139 @@ pub unsafe extern "C" fn wasm_verify_ecpp_chunk(
             ));
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod abi_security_tests {
+    use super::*;
+
+    fn call_finalize_str(req: &str) -> (i32, String) {
+        let bytes = req.as_bytes();
+        let rc = unsafe { wasm_aprcl_finalize(bytes.as_ptr(), bytes.len()) };
+        let out = RESULT_BUF.with(|buf| String::from_utf8(buf.borrow().clone()).unwrap());
+        (rc, out)
+    }
+
+    #[test]
+    fn test_poc4_poc5_ecpp_chunk_rejections() {
+        // PoC4: steps vazio com check_meta_and_base = false
+        let empty = r#"{"schema":"fake","method":"ecpp","steps":[]}"#;
+        assert!(verify_ecpp_chunk_str(empty, 0, 10, false).is_err());
+
+        // PoC5: intervalo invertido / fora de faixa
+        let cert_json = include_str!("../certs/prime_1024b_ecpp.json");
+        assert!(verify_ecpp_chunk_str(cert_json, 99, 5, false).is_err());
+        assert!(verify_ecpp_chunk_str(cert_json, 0, 999, false).is_err());
+        assert!(verify_ecpp_chunk_str(cert_json, 10, 10, false).is_err());
+        // Intervalo valido passa
+        assert!(verify_ecpp_chunk_str(cert_json, 0, 1, true).is_ok());
+    }
+
+    #[test]
+    fn test_poc6_json_top_level_and_duplicates() {
+        let cert_128 = include_str!("../certs/prime_128b_ecpp.json");
+        let parsed = parse_json_object_fields(cert_128).unwrap();
+        let steps_raw = *parsed.get("steps").unwrap();
+        let base_raw = *parsed.get("base_prime").unwrap();
+        // PoC6: "n": "91" no nivel raiz APOS "steps" deve ser rejeitado
+        let reordered = format!(
+            "{{\"schema\":\"automato-primo-cert-v1\",\"method\":\"ecpp\",\"steps\":{},\"base_prime\":{},\"n\":\"91\"}}",
+            steps_raw, base_raw
+        );
+        assert!(verify_certificate_str(&reordered, 1).is_err());
+
+        // Chaves duplicadas devem ser rejeitadas
+        let dup = r#"{"schema":"automato-primo-cert-v1","schema":"automato-primo-cert-v1","method":"ecpp"}"#;
+        assert!(parse_json_object_fields(dup).is_err());
+    }
+
+    #[test]
+    fn test_poc7_poc8_aprcl_finalize_hardening() {
+        // PoC7: composto 60b com t=2 e record forjado primitive:true
+        let comp60 = (1000000007u64 as u128 * 1000000009u64 as u128).to_string();
+        let req7 = format!(
+            "{{\"n\":\"{}\",\"t\":2,\"setup_ms\":0.1,\"jacobi_ms\":0.1,\"records\":[{{\"p\":2,\"k\":1,\"q\":3,\"extra\":false,\"root_h\":null,\"primitive\":true,\"u_neg_one\":true}}]}}",
+            comp60
+        );
+        let (rc7, out7) = call_finalize_str(&req7);
+        assert_eq!(rc7, 1, "PoC7 deveria falhar: {}", out7);
+
+        // PoC8: n=91 com t=2 e record forjado
+        let req8 = r#"{"n":"91","t":2,"setup_ms":0.1,"jacobi_ms":0.1,"records":[{"p":2,"k":1,"q":3,"extra":false,"root_h":null,"primitive":true,"u_neg_one":true}]}"#;
+        let (rc8, out8) = call_finalize_str(req8);
+        assert_eq!(rc8, 1, "PoC8 deveria falhar: {}", out8);
+
+        // Par obrigatorio faltando (t=2520 em 256b com records=[])
+        let p256 = "115792089237316195423570985008687907853269984665640564039457584007913129639747";
+        let req_miss = format!(
+            "{{\"n\":\"{}\",\"t\":2520,\"setup_ms\":0.1,\"jacobi_ms\":0.1,\"records\":[]}}",
+            p256
+        );
+        let (rc_m, out_m) = call_finalize_str(&req_miss);
+        assert_eq!(rc_m, 1, "records vazio deveria falhar: {}", out_m);
+    }
+
+    #[test]
+    fn test_phi_opt_duplicate_bases_rejected() {
+        let n = BigUint::from_str_dec("2147483647").unwrap();
+        let cert = match prove_polynomial(&n, PolyMode::PhiOpt, 4) {
+            PolyResult::Prime { cert: Some(c), .. } => c,
+            other => panic!("Esperava primo phi-opt: {:?}", other),
+        };
+        let json = format_poly_cert(&cert);
+        assert!(verify_certificate_str(&json, 1).is_ok());
+        // Duplica primeira base "1" -> "2"
+        let dup = json.replacen("\"bases\": [\"1\", \"2\"", "\"bases\": [\"2\", \"2\"", 1);
+        assert_ne!(dup, json);
+        assert!(verify_certificate_str(&dup, 1).is_err());
+    }
+
+    #[test]
+    fn test_aprcl_verify_chunk_partitioned_and_tamper() {
+        let json = include_str!("../certs/prime_256b_aprcl.json");
+        let fields = parse_json_object_fields(json).unwrap();
+        let total = get_array_items(&fields, "checks").unwrap().len();
+        assert!(total >= 16);
+        let step = total.div_ceil(4);
+        let mut checked_sum = 0usize;
+        for i in 0..4 {
+            let s = i * step;
+            let e = ((i + 1) * step).min(total);
+            let (chk, tot, bits, _t, _eb) =
+                verify_aprcl_chunk_str(json, s, e, i == 0).expect("chunk valido");
+            assert_eq!(tot, total);
+            assert_eq!(bits, 256);
+            checked_sum += chk;
+        }
+        assert_eq!(checked_sum, total);
+
+        // Intervalos invalidos
+        assert!(verify_aprcl_chunk_str(json, 10, 5, false).is_err());
+        assert!(verify_aprcl_chunk_str(json, 0, total + 1, false).is_err());
+
+        // Adulteracao de 1 check eh rejeitada pelo chunk que o contem
+        let bad = json.replacen("\"root_h\": 3", "\"root_h\": 4", 1);
+        let mut rejected = false;
+        for i in 0..4 {
+            let s = i * step;
+            let e = ((i + 1) * step).min(total);
+            if verify_aprcl_chunk_str(&bad, s, e, i == 0).is_err() {
+                rejected = true;
+                break;
+            }
+        }
+        assert!(rejected, "Adulteracao APR-CL deveria ser rejeitada!");
+    }
+
+    #[test]
+    fn test_ecpp_empty_large_base_rejected() {
+        let p256 = "115792089237316195423570985008687907853269984665640564039457584007913129639747";
+        let empty_big = format!(
+            "{{\"schema\":\"automato-primo-cert-v1\",\"method\":\"ecpp\",\"n\":\"{}\",\"base_prime\":\"{}\",\"steps\":[]}}",
+            p256, p256
+        );
+        assert!(verify_ecpp_chunk_str(&empty_big, 0, 0, true).is_err());
+        assert!(verify_certificate_str(&empty_big, 1).is_err());
     }
 }

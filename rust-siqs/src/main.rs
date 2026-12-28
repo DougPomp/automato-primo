@@ -362,7 +362,7 @@ impl BigU {
         for i in 0..LIMBS {
             q_out[i] = (q32[i * 2] as u64) | ((q32[i * 2 + 1] as u64) << 32);
         }
-        let r_words = (n_len + 1) / 2;
+        let r_words = n_len.div_ceil(2);
         for i in 0..r_words.min(LIMBS) {
             let hi = if i * 2 + 1 < n_len { u[i * 2 + 1] as u64 } else { 0 };
             r_out[i] = (u[i * 2] as u64) | (hi << 32);
@@ -416,7 +416,7 @@ impl BigU {
         if self.cmp_val(&Self::from_u64(2)) == std::cmp::Ordering::Less {
             return *self;
         }
-        let half_bits = (self.bit_len() + 1) / 2;
+        let half_bits = self.bit_len().div_ceil(2);
         let mut x = Self::ZERO;
         x.0[half_bits >> 6] = 1u64 << (half_bits & 63);
         loop {
@@ -605,7 +605,7 @@ impl SmallGx {
         loop {
             if self.top == 1 {
                 let w0 = self.w[0];
-                if w0 < dv || w0 % dv != 0 {
+                if w0 < dv || !w0.is_multiple_of(dv) {
                     return cnt;
                 }
                 self.w[0] = w0 / dv;
@@ -1564,7 +1564,7 @@ fn build_ctx(n: BigU) -> SiqsCtx {
     } else {
         131072
     };
-    let s_len = 2 * m_half;
+    let s_len: usize = 2 * m_half;
     let use_2lp = bits >= 220;
     let use_3lp = bits >= 290;
 
@@ -1595,10 +1595,10 @@ fn build_ctx(n: BigU) -> SiqsCtx {
     let mut p_i32_padded = vec![i32::MAX; stride];
     let mut fastmod_m = vec![0u64; sieve_end];
 
-    let lim8 = (s_len + 7) / 8;
-    let lim4 = (s_len + 3) / 4;
-    let lim3 = (s_len + 2) / 3;
-    let lim2 = (s_len + 1) / 2;
+    let lim8 = s_len.div_ceil(8);
+    let lim4 = s_len.div_ceil(4);
+    let lim3 = s_len.div_ceil(3);
+    let lim2 = s_len.div_ceil(2);
     let lim1 = s_len;
 
     let (mut b_l1, mut b8, mut b4, mut b3, mut b2, mut b1) =
@@ -1625,11 +1625,11 @@ fn build_ctx(n: BigU) -> SiqsCtx {
     let mut rem_k = best_k;
     let mut d = 3u64;
     while d <= rem_k {
-        if rem_k % d == 0 {
+        if rem_k.is_multiple_of(d) {
             p_vec.push(d as u32);
             r_vec.push(0);
             log_vec.push(1);
-            while rem_k % d == 0 { rem_k /= d; }
+            while rem_k.is_multiple_of(d) { rem_k /= d; }
         }
         d += 2;
     }
@@ -1755,6 +1755,13 @@ unsafe fn gray_update_avx2(
     stride: usize,
     neg: bool,
 ) {
+    assert!(stride.is_multiple_of(8));
+    assert!(
+        soln1.len() >= stride
+            && soln2.len() >= stride
+            && p_padded.len() >= stride
+            && bainv_row.len() >= stride
+    );
     let s1_ptr = soln1.as_mut_ptr();
     let s2_ptr = soln2.as_mut_ptr();
     let p_ptr = p_padded.as_ptr();
@@ -1798,6 +1805,102 @@ unsafe fn gray_update_avx2(
     }
 }
 
+#[inline]
+fn gray_update_scalar(
+    soln1: &mut [i32],
+    soln2: &mut [i32],
+    p_padded: &[i32],
+    bainv_row: &[i32],
+    stride: usize,
+    neg: bool,
+) {
+    if neg {
+        for i in 0..stride {
+            let vp = p_padded[i];
+            let vd = bainv_row[i];
+            let sum1 = soln1[i].wrapping_add(vd);
+            soln1[i] = if sum1 >= vp { sum1.wrapping_sub(vp) } else { sum1 };
+            let sum2 = soln2[i].wrapping_add(vd);
+            soln2[i] = if sum2 >= vp { sum2.wrapping_sub(vp) } else { sum2 };
+        }
+    } else {
+        for i in 0..stride {
+            let vp = p_padded[i];
+            let vd = bainv_row[i];
+            let diff1 = soln1[i].wrapping_sub(vd);
+            soln1[i] = if diff1 < 0 { diff1.wrapping_add(vp) } else { diff1 };
+            let diff2 = soln2[i].wrapping_sub(vd);
+            soln2[i] = if diff2 < 0 { diff2.wrapping_add(vp) } else { diff2 };
+        }
+    }
+}
+
+#[inline]
+fn gray_update(
+    soln1: &mut [i32],
+    soln2: &mut [i32],
+    p_padded: &[i32],
+    bainv_row: &[i32],
+    stride: usize,
+    neg: bool,
+) {
+    assert!(stride.is_multiple_of(8));
+    assert!(
+        soln1.len() >= stride
+            && soln2.len() >= stride
+            && p_padded.len() >= stride
+            && bainv_row.len() >= stride
+    );
+    #[cfg(target_arch = "x86_64")]
+    {
+        if std::is_x86_feature_detected!("avx2") {
+            unsafe {
+                gray_update_avx2(soln1, soln2, p_padded, bainv_row, stride, neg);
+            }
+            return;
+        }
+    }
+    gray_update_scalar(soln1, soln2, p_padded, bainv_row, stride, neg);
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+#[inline]
+unsafe fn extract_sieve_hits_avx2(sieve: &[u8], s_len: usize, hit_indices: &mut Vec<usize>) {
+    assert!(sieve.len() >= s_len);
+    assert!(s_len.is_multiple_of(32));
+    let s_ptr = sieve.as_ptr();
+    for off in (0..s_len).step_by(32) {
+        let v = _mm256_loadu_si256(s_ptr.add(off) as *const __m256i);
+        let mut mask = _mm256_movemask_epi8(v) as u32;
+        while mask != 0 {
+            let bit = mask.trailing_zeros() as usize;
+            mask &= mask - 1;
+            hit_indices.push(off + bit);
+        }
+    }
+}
+
+#[inline]
+fn extract_sieve_hits(sieve: &[u8], s_len: usize, hit_indices: &mut Vec<usize>) {
+    assert!(sieve.len() >= s_len);
+    hit_indices.clear();
+    #[cfg(target_arch = "x86_64")]
+    {
+        if s_len.is_multiple_of(32) && std::is_x86_feature_detected!("avx2") {
+            unsafe {
+                extract_sieve_hits_avx2(sieve, s_len, hit_indices);
+            }
+            return;
+        }
+    }
+    for (off, &b) in sieve[..s_len].iter().enumerate() {
+        if (b & 0x80) != 0 {
+            hit_indices.push(off);
+        }
+    }
+}
+
 #[inline(always)]
 unsafe fn add_at(ptr: *mut u8, off: usize, lp: u8) {
     let c = ptr.add(off);
@@ -1807,6 +1910,13 @@ unsafe fn add_at(ptr: *mut u8, off: usize, lp: u8) {
 #[inline(always)]
 unsafe fn run_banded_sieve(ctx: &SiqsCtx, sieve: &mut [u8], soln1: &[i32], soln2: &[i32]) {
     let s_len = ctx.len;
+    assert!(sieve.len() >= s_len);
+    assert!(soln1.len() >= ctx.sieve_end && soln2.len() >= ctx.sieve_end);
+    assert!(
+        ctx.p.len() >= ctx.sieve_end
+            && ctx.logp.len() >= ctx.sieve_end
+            && ctx.fastmod_m.len() >= ctx.sieve_end
+    );
     let ptr = sieve.as_mut_ptr();
 
     // L1-Cache 32 KB Blocked Sieve for high-frequency small primes (p < 4096)
@@ -1816,12 +1926,12 @@ unsafe fn run_banded_sieve(ctx: &SiqsCtx, sieve: &mut [u8], soln1: &[i32], soln2
         sieve[blk_start..blk_end].fill(ctx.bias_byte);
         for i in SIEVE_START_IDX..ctx.b_l1 {
             let mut x1 = *soln1.get_unchecked(i) as usize;
-            if x1 >= s_len {
+            let mut x2 = *soln2.get_unchecked(i) as usize;
+            if x1 >= s_len || x2 >= s_len {
                 continue;
             }
             let p = *ctx.p.get_unchecked(i) as usize;
             let lp = *ctx.logp.get_unchecked(i);
-            let mut x2 = *soln2.get_unchecked(i) as usize;
             if blk_start > 0 {
                 if x1 < blk_start {
                     let rem = fast_rem_u32((blk_start - 1 - x1) as u32, p as u32, *ctx.fastmod_m.get_unchecked(i)) as usize;
@@ -2108,29 +2218,15 @@ fn worker_loop(ctx: &SiqsCtx, worker_idx: usize, stop: &AtomicBool, tx: mpsc::Se
                     c_abs = nc; c_neg = nc_neg;
                 }
 
-                #[cfg(target_arch = "x86_64")]
-                unsafe {
-                    gray_update_avx2(&mut soln1, &mut soln2, &ctx.p_i32_padded, &bainv[row..row + stride], stride, neg);
-                }
+                gray_update(&mut soln1, &mut soln2, &ctx.p_i32_padded, &bainv[row..row + stride], stride, neg);
                 for &c_idx in &chosen { soln1[c_idx] = sentinel; soln2[c_idx] = sentinel; }
             }
             batch_polys += 1;
 
             unsafe {
                 run_banded_sieve(ctx, &mut sieve, &soln1, &soln2);
-                hit_indices.clear();
-                let s_ptr = sieve.as_ptr();
-                #[cfg(target_arch = "x86_64")]
-                for off in (0..s_len).step_by(32) {
-                    let v = _mm256_loadu_si256(s_ptr.add(off) as *const __m256i);
-                    let mut mask = _mm256_movemask_epi8(v) as u32;
-                    while mask != 0 {
-                        let bit = mask.trailing_zeros() as usize;
-                        mask &= mask - 1;
-                        hit_indices.push(off + bit);
-                    }
-                }
             }
+            extract_sieve_hits(&sieve, s_len, &mut hit_indices);
 
             for &idx in &hit_indices {
                 let x_abs = idx.abs_diff(ctx.m_half) as u64;
@@ -2373,8 +2469,8 @@ fn gpu_producer_thread(
             thread::yield_now();
         }
 
-        if !stop.load(Ordering::Relaxed) {
-            if cuda
+        if !stop.load(Ordering::Relaxed)
+            && cuda
                 .launch_sieve_async(
                     batch_families,
                     &limbs_cur,
@@ -2386,15 +2482,14 @@ fn gpu_producer_thread(
                     ctx.bias4,
                 )
                 .is_err()
-            {
-                break;
-            }
+        {
+            break;
         }
 
         let metas_arc = Arc::new(metas_done);
         let rels_arc = Arc::new(rels_buf);
         let chunks = post_threads.max(1);
-        let per_chunk = (valid_rels + chunks - 1) / chunks;
+        let per_chunk = valid_rels.div_ceil(chunks);
 
         let (lock, cvar) = &*queue;
         let mut q = lock.lock().unwrap();
@@ -2408,7 +2503,7 @@ fn gpu_producer_thread(
             });
         } else {
             let mut rem_polys = done_polys;
-            let active_chunks = ((valid_rels + per_chunk - 1) / per_chunk).max(1);
+            let active_chunks = valid_rels.div_ceil(per_chunk).max(1);
             for c_idx in 0..chunks {
                 let rs = c_idx * per_chunk;
                 if rs >= valid_rels { break; }
@@ -2866,8 +2961,12 @@ fn find_nonsingular_sub(t: &[u64; 64], last_s: u64) -> ([u64; 64], u64) {
 }
 
 fn apply_sym_op(rows_csr: &[u32], row_offs: &[usize], num_cols: usize, v: &[u64], tmp_c: &mut [u64], out: &mut [u64]) {
-    tmp_c.fill(0);
     let num_rows = v.len();
+    assert!(tmp_c.len() >= num_cols);
+    assert!(out.len() >= num_rows);
+    assert!(row_offs.len() > num_rows);
+    assert!(row_offs[num_rows] <= rows_csr.len());
+    tmp_c.fill(0);
     for r in 0..num_rows {
         let vr = unsafe { *v.get_unchecked(r) };
         if vr == 0 {
@@ -3293,6 +3392,8 @@ fn reduce_clique_matrix(f_total: usize, num_lps: usize, initial_rows: Vec<Vec<u3
 #[target_feature(enable = "avx2")]
 #[inline]
 unsafe fn xor_words_avx2(dst: &mut [u64], src: &[u64], start_w: usize, total_w: usize) {
+    assert!(total_w.is_multiple_of(4));
+    assert!(dst.len() >= total_w && src.len() >= total_w);
     let aligned_start = start_w & !3;
     let d_ptr = dst.as_mut_ptr();
     let s_ptr = src.as_ptr();
@@ -3303,10 +3404,29 @@ unsafe fn xor_words_avx2(dst: &mut [u64], src: &[u64], start_w: usize, total_w: 
     }
 }
 
+#[inline]
+fn xor_words(dst: &mut [u64], src: &[u64], start_w: usize, total_w: usize) {
+    let aligned_start = start_w & !3;
+    assert!(total_w.is_multiple_of(4));
+    assert!(dst.len() >= total_w && src.len() >= total_w);
+    #[cfg(target_arch = "x86_64")]
+    {
+        if std::is_x86_feature_detected!("avx2") {
+            unsafe {
+                xor_words_avx2(dst, src, start_w, total_w);
+            }
+            return;
+        }
+    }
+    for k in aligned_start..total_w {
+        dst[k] ^= src[k];
+    }
+}
+
 fn solve_gf2_gauss_fallback(num_cols: usize, sparse_rows: &[Vec<u32>]) -> Vec<Vec<usize>> {
     let rel_count = sparse_rows.len();
-    let words = (((num_cols + 63) / 64) + 3) & !3;
-    let hist_words = (((rel_count + 63) / 64) + 3) & !3;
+    let words = (num_cols.div_ceil(64) + 3) & !3;
+    let hist_words = (rel_count.div_ceil(64) + 3) & !3;
     let mut mat = vec![0u64; rel_count * words];
     let mut hist = vec![0u64; rel_count * hist_words];
     for (r, cols) in sparse_rows.iter().enumerate() {
@@ -3337,12 +3457,9 @@ fn solve_gf2_gauss_fallback(num_cols: usize, sparse_rows: &[Vec<u32>]) -> Vec<Ve
         for r_idx in 0..(rel_count - rank - 1) {
             let r_mat = &mut rest_mat[r_idx * words..(r_idx + 1) * words];
             if (r_mat[w] & mask) != 0 {
-                #[cfg(target_arch = "x86_64")]
-                unsafe {
-                    xor_words_avx2(r_mat, p_mat, w, words);
-                    let r_hist = &mut rest_hist[r_idx * hist_words..(r_idx + 1) * hist_words];
-                    xor_words_avx2(r_hist, p_hist, 0, hist_words);
-                }
+                xor_words(r_mat, p_mat, w, words);
+                let r_hist = &mut rest_hist[r_idx * hist_words..(r_idx + 1) * hist_words];
+                xor_words(r_hist, p_hist, 0, hist_words);
             }
         }
         rank += 1;
@@ -3823,7 +3940,7 @@ fn is_small_prime_u32(r: u32) -> bool {
     if (r & 1) == 0 { return false; }
     let mut d = 3u32;
     while (d as u64) * (d as u64) <= r as u64 {
-        if r % d == 0 { return false; }
+        if r.is_multiple_of(d) { return false; }
         d += 2;
     }
     true
@@ -3854,7 +3971,7 @@ fn is_perfect_power_bigu(n: &BigU) -> Option<(BigU, usize)> {
             continue;
         }
         let mut lo = BigU::from_u64(2);
-        let hi_shift = (bits + e - 1) / e;
+        let hi_shift = bits.div_ceil(e);
         let mut hi = BigU::ZERO;
         if hi_shift < LIMBS * 64 {
             hi.0[hi_shift >> 6] = 1u64 << (hi_shift & 63);
@@ -3935,7 +4052,7 @@ fn run_cpu_cyclotomic_u64(
     let found = Arc::new(AtomicBool::new(false));
     let hit_mutex = Arc::new(Mutex::new(None::<(usize, u32)>));
     let nt = threads.max(1).min(bases.len().max(1));
-    let chunk = (bases.len() + nt - 1) / nt;
+    let chunk = bases.len().div_ceil(nt);
 
     thread::scope(|s| {
         for tid in 0..nt {
@@ -4005,7 +4122,7 @@ fn run_cpu_cyclotomic_u64(
                             found_ref.store(true, Ordering::Relaxed);
                             let mut g = hit_ref.lock().unwrap();
                             let gid = lo + local_i;
-                            if g.map_or(true, |(prev_g, _)| gid < prev_g) {
+                            if g.is_none_or(|(prev_g, _)| gid < prev_g) {
                                 *g = Some((gid, j as u32));
                             }
                             return;
@@ -4031,7 +4148,7 @@ fn run_cpu_cyclotomic_big(
     let found = Arc::new(AtomicBool::new(false));
     let hit_mutex = Arc::new(Mutex::new(None::<(usize, u32)>));
     let nt = threads.max(1).min(bases.len().max(1));
-    let chunk = (bases.len() + nt - 1) / nt;
+    let chunk = bases.len().div_ceil(nt);
 
     thread::scope(|s| {
         for tid in 0..nt {
@@ -4108,7 +4225,7 @@ fn run_cpu_cyclotomic_big(
                             found_ref.store(true, Ordering::Relaxed);
                             let mut g = hit_ref.lock().unwrap();
                             let gid = lo + local_i;
-                            if g.map_or(true, |(prev_g, _)| gid < prev_g) {
+                            if g.is_none_or(|(prev_g, _)| gid < prev_g) {
                                 *g = Some((gid, j as u32));
                             }
                             return;
@@ -4357,7 +4474,7 @@ fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
         }
         let mut t1_list = Vec::new();
         let mut t1 = t;
-        while t1 <= r - 1 {
+        while t1 < r {
             if (r - 1) % t1 == 0 {
                 t1_list.push(t1);
             }
@@ -4380,9 +4497,9 @@ fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
             }
         }
         let ell = lo - 1;
-        let bases_est = ((ell + 1) / 2) as u64;
+        let bases_est = ell.div_ceil(2) as u64;
         let cost = (r as u64) * (r as u64) * bases_est.max(1);
-        if best.map_or(true, |(bc, _, _, _)| cost < bc) {
+        if best.is_none_or(|(bc, _, _, _)| cost < bc) {
             best = Some((cost, r, t, ell));
         }
     }
@@ -4412,8 +4529,7 @@ fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
 
     // Monta plano de Pares Recíprocos com MDC em lote e Fermat escalar
     let mut bases_u64: Vec<u64> = Vec::new();
-    let covered: usize;
-    if n_bits <= 63 {
+    let covered: usize = if n_bits <= 63 {
         let n64 = n.0[0];
         let mont = Mont64::new(n64);
         let mut known = vec![false; (ell_opt as usize) + 3];
@@ -4469,18 +4585,18 @@ fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
                 known_big.push(partner_b);
                 total_const += 1;
             }
-            if total_const >= (ell_opt as usize) + 1 {
+            if total_const > (ell_opt as usize) {
                 break;
             }
         }
-        covered = total_const;
+        total_const
     } else {
         let mut known_vec = Vec::with_capacity((ell_opt as usize) + 2);
         known_vec.push(BigU::ZERO);
         let mut bases_big: Vec<BigU> = Vec::new();
         for a in 2u64..=((ell_opt + 1) as u64) {
             let base_b = BigU::from_u64(a);
-            if known_vec.iter().any(|&x| x == base_b) {
+            if known_vec.contains(&base_b) {
                 continue;
             }
             let partner = BigU::mod_inverse(&base_b, &n);
@@ -4516,12 +4632,12 @@ fn run_automato_primo(n: BigU, threads: usize, allow_gpu: bool) {
             bases_big.push(base_b);
             known_vec.push(base_b);
             known_vec.push(partner);
-            if known_vec.len() >= (ell_opt as usize) + 1 {
+            if known_vec.len() > (ell_opt as usize) {
                 break;
             }
         }
-        covered = known_vec.len();
-    }
+        known_vec.len()
+    };
 
     let nb = bases_u64.len();
     println!(

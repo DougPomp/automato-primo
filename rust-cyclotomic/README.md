@@ -12,12 +12,12 @@ Implementação nativa ***zero-crate*** (`100% std` do Rust, `opt-level = 3`, `l
 | [`src/orbits.rs`](src/orbits.rs) | **Camada 0 (Autômato Primo):** escada ortogonal `r = 8` (base `2 + √2` em $\mathbb{Z}_N[\sqrt{2}]$) + anel ortogonal $R_D$ (sequência de Selfridge com $(D/N) = -1$) + extração direta de fator via MDC no defeito da órbita. |
 | [`src/aks_cyclotomic.rs`](src/aks_cyclotomic.rs) | **Pilar A (Provas Polinomiais):** `aks`, `phi-lenstra` e `phi-opt` (primo irrestrito $r \le 4.099$, cota combinatória assimétrica explorando $p < \sqrt{N}$: $\binom{t_1 + c_{\text{units}} - 1}{t_1 - 1}^2 > N^{2a+b}$, pares recíprocos $\tau: X \mapsto X^{-1}$ e execução multi-thread). |
 | [`src/aprcl.rs`](src/aprcl.rs) | **Pilar B (APR-CL v3):** Somas de Jacobi em $\mathbb{Z}_N[\zeta_{p^k}]$ (`T_TABLE` cobrindo >4.362 bits), `CycElem` plano, arena bump `CycScratch` *zero-alloc*, Karatsuba em dois níveis + *Lazy Montgomery* (*single-REDC*), janela deslizante de 5 bits em `pow_big`, escalonamento dinâmico LPT, Passo 5 paralelo com `BarrettCtx` + CRT e telemetria por fase (`AprclTimings`). |
-| [`src/hilbert_table.rs`](src/hilbert_table.rs) | **420 polinômios de classe de Hilbert verificados** ($h(D) \in \{1..8\}$, `165,4 KB`, gerados via fórmula exata de Dedekind–Weber com 360 dígitos de precisão e erro máximo $8,976 \times 10^{-215}$). |
-| [`src/ecpp.rs`](src/ecpp.rs) | **Pilar C (ECPP Compacto):** Atkin–Morain / Goldwasser–Kilian com triagem em lote `u64` até **`250.000`**, pré-filtro Pollard `p-1` (`B1 = 1.500`), *fallback* Pollard rho adaptativo (`12.000` iterações para `bits ≥ 768`, `8.000` abaixo), retry/backtracking exaustivo, aritmética jacobiana em curvas elípticas, verificação afim exata e base `< 2^64` provada via APR-CL. |
+| [`src/hilbert_table.rs`](src/hilbert_table.rs) | **420 polinômios de classe de Hilbert em blob binário compacto** (`59.376 B`, sinal + len + bytes LE, $h(D) \in \{1..8\}$, erro máximo $8,976 \times 10^{-215}$, decodificador `decode_hilbert_coeffs_mod`). |
+| [`src/ecpp.rs`](src/ecpp.rs) | **Pilar C (ECPP Compacto):** Atkin–Morain / Goldwasser–Kilian com triagem em lote `u64` até **`250.000`** (cache `OnceLock`), pré-filtro Pollard `p-1` (`B1 = 1.500`), *fallback* Pollard rho adaptativo (`12.000` iterações para `bits ≥ 768`, `8.000` abaixo), twists `d=-3/-4` ampliados, sem `ec_mul` duplicado na geração e base `< 2^64` provada via APR-CL. |
 | [`src/platform.rs`](src/platform.rs) | Camada de plataforma (`Timer` real via `env.now_ms()` em `wasm32`, `report_progress(done, total)` via `env.on_progress` e `fmt_ms` adaptativo). |
-| [`src/lib.rs`](src/lib.rs) | ABI WebAssembly *zero-bindgen* com exports `wasm_prove`, `wasm_verify`, `wasm_aprcl_plan`, `wasm_aprcl_jacobi_chunk`, `wasm_aprcl_finalize` e `wasm_verify_ecpp_chunk`. |
-| [`src/cert.rs`](src/cert.rs) | Gravador e verificador paralelo independente de certificados JSON auditáveis (`aprcl`, `ecpp`, `phi-opt`, `phi-lenstra`, `aks`). |
-| [`src/main.rs`](src/main.rs) | Interface CLI (`<N>`, `--method`, `--threads`, `--cert`, `--verify`, `--bench`, `--max-bits`, `--cert-dir`) e suíte de `6` testes lib + `16` testes bin. |
+| [`src/lib.rs`](src/lib.rs) | ABI WebAssembly *zero-bindgen* (`11` exports: `wasm_alloc`, `wasm_dealloc`, `wasm_result_ptr`, `wasm_result_len`, `wasm_prove`, `wasm_verify`, `wasm_aprcl_plan`, `wasm_aprcl_jacobi_chunk`, `wasm_aprcl_finalize`, `wasm_verify_ecpp_chunk`, `wasm_verify_aprcl_chunk`). |
+| [`src/cert.rs`](src/cert.rs) | Gravador e verificador paralelo independente de certificados JSON com scanner estrito consciente de profundidade (rejeita chaves duplicadas, `PoC4–PoC8` e bases duplicadas em `phi-opt`). |
+| [`src/main.rs`](src/main.rs) | Interface CLI (`<N>`, `--method`, `--threads`, `--cert`, `--verify`, `--bench`, `--max-bits`, `--cert-dir`) e suíte de `13` testes lib + `17` testes bin. |
 
 ---
 
@@ -49,14 +49,16 @@ Implementação nativa ***zero-crate*** (`100% std` do Rust, `opt-level = 3`, `l
 - **Nota honesta sobre ECPP em 2.048 bits:** uma tentativa avulsa excedeu 120 s no *downrun* com o conjunto atual de polinômios $h(D) \le 8$; nessa faixa o método recomendado hoje no motor é o `APR-CL` (`9,22 s` em `2.048b`, `38,82 s` em `3.072b` e `132,29 s` em `4.096b`).
 - **Certificados verificados em [`certs/`](certs/):** 15 arquivos JSON cobrindo `phi-opt` (`31b`, `61b`), `APR-CL` (`31b`–`4.096b`) e `ECPP` (`128b`–`1.024b`).
 
-### Compilação WebAssembly Multi-Worker (`v8.0` · `dist/cyclotomic.wasm`)
-- **Artefato final (`[profile.wasm-release]`, `opt-level = "s"`):** **`542.914 B` (`530,2 KB`)** — `21,7%` menor e `10–24%` mais rápido em Wasm do que `opt-level = 3` (`693.586 B`), e **`-97.766 B`** menor que o build anterior (`640.680 B`).
-- **Sem `SharedArrayBuffer` nem `wasm-bindgen`:** coordenação LPT multi-worker via `wasm_aprcl_plan` → `wasm_aprcl_jacobi_chunk` → `wasm_aprcl_finalize` e auditoria fatiada via `wasm_verify_ecpp_chunk`.
-- **Desempenho real no navegador (Chromium 16 núcleos lógicos, `v8.0`):**
-  - **`APR-CL` `2¹⁰²⁴ − 105` (12 Web Workers):** **`2,3 s`** (`setup=1.20ms jacobi=1945.6ms lp=0.000ms step5=245.7ms`) — **~5,7×** mais rápido que os `13,2 s` single-thread anteriores, com progresso ao vivo (`0/185 → 180/185 → 99%`).
-  - **`ECPP` `2²⁵⁶ − 189`:** **`1,1 s`** (`1.062,00 ms`, 6 etapas, base 47b APR-CL); auditoria local em **`89 ms` (6 Workers)**.
-  - **Auditor Independente `prime_1024b_ecpp.json` (`39,6 KB`, 34 passos):** **`198 ms` em 8 Web Workers** (`1024b → base APR-CL 48b`); adulteração de 1 dígito rejeitada em **`17 ms`**.
-  - **Validação em Node v24 (`checks/cyclotomic.mjs`):** `APR-CL 1.024b` particionado em 4 fatias (`12.162,5 ms` / 185 ticks), `256b` (`49,7 ms` / 55 ticks), `ECPP 128b` (`45,2 ms`), `ECPP 256b` (`1.055,4 ms`), `phi-opt 31b` (`967,4 ms`), `ECPP 1.024b verify` 4 fatias (`610,7 ms`).
+### Compilação WebAssembly Multi-Worker (`v8.1.0` · `dist/cyclotomic.wasm`)
+- **Artefato final (`[profile.wasm-release]`, `opt-level = "s"` + `hilbert_table.rs` binária):** **`463.949 B` (`453,1 KB` raw | `209.925 B` gzip-9 | `180.344 B` brotli-11)** — **`-78.965 B` (`-14,5%`)** vs `v8.0.0` (`542.914 B`) e **`-176.731 B`** vs o primeiro build Wasm (`640.680 B`).
+- **Sem `SharedArrayBuffer` nem `wasm-bindgen`, com `1` único fetch:** `WebAssembly.Module` compilado uma única vez no host e distribuído via `postMessage` para os Workers (`1` fetch vs `22` na `v8.0.0`).
+- **Desempenho real no navegador (`v8.1.0`, Chromium 16 núcleos lógicos):**
+  - **`APR-CL` `2¹⁰²⁴ − 105` (12 Web Workers):** **`2,6 s`** (`setup=1.20ms jacobi=2238.2ms lp=0.000ms step5=249.5ms`, `18,84 KB JSON`), com progresso ao vivo.
+  - **`ECPP` `2²⁵⁶ − 189`:** **`331 ms`** (`323,80 ms`, 9 etapas, base 56b APR-CL, `3,12 KB JSON` — **`~3,3×` mais rápido** que `1,1 s` da `v8.0.0`!).
+  - **Auditor Independente `prime_1024b_ecpp.json` (`39,6 KB`, 34 passos):** **`258 ms` em 8 Web Workers**; adulteração de 1 dígito rejeitada em **`18 ms`**.
+  - **Auditor Independente `prime_256b_aprcl.json` (`55` somas, paralelo `wasm_verify_aprcl_chunk`):** **`75 ms` em 8 Web Workers**; adulteração rejeitada em **`13 ms`**.
+  - **`M₃₁ phi-opt`:** verificado em **`138 ms`**; adulteração (`order_t`) rejeitada em **`13 ms`** (`ord_23(N) = 22 != 32`).
+  - **Validação em Node v24 (`checks/cyclotomic.mjs`):** `APR-CL 1.024b` (`13.705,6 ms`), `ECPP 256b` (`364,9 ms`), `APR-CL 256b verify` 4 fatias (`66,6 ms`), `ECPP 1.024b verify` 4 fatias (`755,9 ms`), `PoC4–PoC8` + bases duplicadas `phi-opt` rejeitados.
 
 ---
 
@@ -66,7 +68,7 @@ Implementação nativa ***zero-crate*** (`100% std` do Rust, `opt-level = 3`, `l
 # Compilar em modo release (zero crates externas)
 cargo build --release --manifest-path "C:\Users\Doug\Documents\Automato-Primo\rust-cyclotomic\Cargo.toml"
 
-# Executar todos os testes (6 lib + 16 bin) + microbenchmarks (zero warnings)
+# Executar todos os testes (13 lib + 17 bin) + microbenchmarks (zero warnings)
 cargo test --release --manifest-path "C:\Users\Doug\Documents\Automato-Primo\rust-cyclotomic\Cargo.toml" -- --nocapture
 
 # Compilar o módulo WebAssembly multi-worker

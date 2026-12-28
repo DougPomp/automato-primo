@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Rust tests & checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ensure wasm32 target
+        run: rustup target add wasm32-unknown-unknown
+      - name: Test rust-cyclotomic (release)
+        run: cargo test --release --manifest-path rust-cyclotomic/Cargo.toml
+      - name: Check rust-cyclotomic (wasm32 lib)
+        run: cargo check --lib --target wasm32-unknown-unknown --manifest-path rust-cyclotomic/Cargo.toml
+      - name: Check rust-siqs
+        run: cargo check --manifest-path rust-siqs/Cargo.toml
+
+  node-checks:
+    name: JS syntax & math suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Syntax check (.mjs)
+        run: |
+          for f in serve.mjs dist/*.mjs checks/*.mjs; do
+            node --check "$f"
+          done
+      - name: Run checks/cyclotomic.mjs
+        run: node checks/cyclotomic.mjs
+      - name: Run checks/math.mjs
+        run: node checks/math.mjs
+      - name: Run checks/fast.mjs
+        run: node checks/fast.mjs
+      - name: Run checks/shor.mjs
+        run: node checks/shor.mjs

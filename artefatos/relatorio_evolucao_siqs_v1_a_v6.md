@@ -4,15 +4,15 @@
 
 O **Autômato Primo** combina três frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
 
-1. **Aplicação Web Interativa `v8.0` (`dist/` + `checks/`)**:
-   - Novo topo único, **Tour Interativo (`dist/tour.mjs`)** com 4 animações contínuas lentas e **Laboratório em cascata de 4 camadas** (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*, além do motor **`rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer`** executando **APR-CL**, **ECPP** e **Auditor Independente de Certificados JSON** direto no navegador);
+1. **Aplicação Web Interativa `v8.1` (`dist/` + `checks/`)**:
+   - Novo topo único, **Tour Interativo (`dist/tour.mjs`)** com 4 animações contínuas lentas e **Laboratório em cascata de 4 camadas** (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*, além do motor **`rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer`** — **`453,1 KB`**, `1` único fetch compartilhado — executando **APR-CL**, **ECPP** e **Auditor Independente paralelo (`ECPP` + `APR-CL`)** direto no navegador);
    - Laboratório RSA em 3 cenários com **empacotamento multi-byte aleatorizado por *salt*** + pré-golpe em Órbita $R_D$ (`Williams p+1` **256–2.048b em ms**) e crivo **SIQS Híbrido WebGPU (`dist/webgpu_sieve.mjs`, WGSL) + WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** em múltiplos *Web Workers*, validado por **28.371 asserções JS + suíte Wasm completa** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `35`, `checks/cyclotomic.mjs`).
 2. **Motor Nativo Híbrido GPU CUDA PTX + CPU AVX2 em Rust Puro (`rust-siqs/`)**:
    - Implementação *zero-crate* (`100% std`, sem dependências externas e sem exigir CUDA Toolkit instalado — carrega `nvcuda.dll` dinamicamente e compila *inline PTX `7.0`*);
    - Unifica no mesmo binário o módulo **`--automato`** (**`automato_cyclotomic_u64` Mont64** certificando $M_{61}$ em `1,54–1,99 s` polimoniais na RTX 3070), pré-golpe paralelo **`MontWide`** (`2.304` bits na stack, quebrando RSA 256/512/1024b $p+1$ suave em **`6,32 / 15,33 / 53,14 ms`**) e o crivo **`SIQS v6`** até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
 3. **Certificador Determinístico Ciclotômico & ECPP em Rust Puro (`rust-cyclotomic/`)**:
    - Implementação *zero-crate* dedicada à prova incondicional sem GRH: Camada 0 de órbitas, `phi-opt` assimétrico (`17,2×` vs AKS), **APR-CL v3 até 4.096 bits** (`132,29 s`) e **ECPP com 420 polinômios de Hilbert até 1.024 bits** (auditoria em **`44,27 ms`**, **19,7×** mais rápida que APR-CL).
-   - Validado por **`16/16` testes Rust** e **15 certificados JSON** em [`rust-cyclotomic/certs/`](../rust-cyclotomic/certs/); relatório completo em [`relatorio_certificacao_ciclotomica_rust.md`](relatorio_certificacao_ciclotomica_rust.md).
+   - Validado por **`13/13` testes lib + `17/17` testes bin Rust** e **15 certificados JSON** em [`rust-cyclotomic/certs/`](../rust-cyclotomic/certs/); relatório completo em [`relatorio_certificacao_ciclotomica_rust.md`](relatorio_certificacao_ciclotomica_rust.md).
 
 ---
 
@@ -65,7 +65,7 @@ Executado integralmente de ponta a ponta neste computador:
 
 ## 5. Apresentações Científicas, Evoluções do Autômato Primo & Publicação
 
-- **Slides Foco Autômato Primo — Anéis & Órbitas (`14` páginas `16:9`):** [`Apresentacao_Foco_Automato_Primo.pdf`](../Apresentacao_Foco_Automato_Primo.pdf) ([PDF online](https://dougpomp.github.io/automato-primo/Apresentacao_Foco_Automato_Primo.pdf) · [slides Web](https://dougpomp.github.io/automato-primo/apresentacao-automato.html) · [documento teórico](teoria_aneis_orbitas_automato_primo.md))
+- **Slides Foco Autômato Primo — Anéis & Órbitas (`15` páginas `16:9`):** [`Apresentacao_Foco_Automato_Primo.pdf`](../Apresentacao_Foco_Automato_Primo.pdf) ([PDF online](https://dougpomp.github.io/automato-primo/Apresentacao_Foco_Automato_Primo.pdf) · [slides Web](https://dougpomp.github.io/automato-primo/apresentacao-automato.html) · [documento teórico](teoria_aneis_orbitas_automato_primo.md))
 - **Slides Gerais do Ecossistema (`14` páginas `16:9`):** [`Apresentacao_Automato_Primo.pdf`](../Apresentacao_Automato_Primo.pdf) ([PDF online no GitHub Pages](https://dougpomp.github.io/automato-primo/Apresentacao_Automato_Primo.pdf)) · [`apresentacao_automato_primo.html`](apresentacao_automato_primo.html) ([slides online](https://dougpomp.github.io/automato-primo/apresentacao.html))
 - **Evolução `--automato` no mesmo binário `rust-siqs`:** Escada ortogonal `r = 8 × R_D`, fatoração por MDC no defeito (`70,0%` dos compostos `< 200.000`), anel ciclotômico `Φᵣ(X)` com cota combinatória exata de Lenstra e kernel CUDA PTX `automato_cyclotomic_u64` (`M₆₁` em `1,9853 s` polinomial na RTX 3070 vs `9,9813 s` em 16T CPU).
 - **Repositório Oficial:** https://github.com/DougPomp/automato-primo · **Demo Web:** https://dougpomp.github.io/automato-primo/

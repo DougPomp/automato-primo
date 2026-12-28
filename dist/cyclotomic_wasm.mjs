@@ -1,7 +1,9 @@
 // Ponte WebAssembly pura (zero dependencias) para o certificador deterministico
 // `rust-cyclotomic` (Camada 0 Orbitas + Phi_r/Lenstra + APR-CL v3 + ECPP + Auditor JSON).
 
+let modulePromise = null;
 let wasmPromise = null;
+let sharedModule = null;
 let progressHandler = null;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8');
@@ -10,29 +12,61 @@ export function setWasmProgressHandler(fn) {
   progressHandler = typeof fn === 'function' ? fn : null;
 }
 
-export async function loadCyclotomicWasm(bytesOverride = null) {
-  if (wasmPromise) return wasmPromise;
-  wasmPromise = (async () => {
+export function setWasmModule(mod) {
+  if (mod instanceof WebAssembly.Module && !sharedModule) {
+    sharedModule = mod;
+    modulePromise = Promise.resolve(mod);
+  }
+}
+
+function buildImports() {
+  return {
+    env: {
+      now_ms: () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()),
+      on_progress: (done, total) => {
+        if (progressHandler) {
+          try { progressHandler(done >>> 0, total >>> 0); } catch {}
+        }
+      },
+    },
+  };
+}
+
+export async function loadCyclotomicModule(bytesOverride = null) {
+  if (bytesOverride instanceof WebAssembly.Module) {
+    sharedModule = bytesOverride;
+    modulePromise = Promise.resolve(bytesOverride);
+    return bytesOverride;
+  }
+  if (sharedModule) return sharedModule;
+  if (modulePromise) return modulePromise;
+  modulePromise = (async () => {
     let bytes;
     if (bytesOverride) {
       bytes = bytesOverride instanceof Uint8Array ? bytesOverride : new Uint8Array(bytesOverride);
     } else {
-      const url = new URL('./cyclotomic.wasm?v=22', import.meta.url);
+      const url = new URL('./cyclotomic.wasm?v=23', import.meta.url);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Falha ao carregar cyclotomic.wasm (HTTP ${res.status}).`);
       bytes = new Uint8Array(await res.arrayBuffer());
     }
-    const imports = {
-      env: {
-        now_ms: () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now()),
-        on_progress: (done, total) => {
-          if (progressHandler) {
-            try { progressHandler(done >>> 0, total >>> 0); } catch {}
-          }
-        },
-      },
-    };
-    const { instance } = await WebAssembly.instantiate(bytes, imports);
+    const mod = await WebAssembly.compile(bytes);
+    sharedModule = mod;
+    return mod;
+  })();
+  try {
+    return await modulePromise;
+  } catch (err) {
+    modulePromise = null;
+    throw err;
+  }
+}
+
+export async function loadCyclotomicWasm(bytesOverride = null) {
+  if (wasmPromise) return wasmPromise;
+  wasmPromise = (async () => {
+    const mod = await loadCyclotomicModule(bytesOverride);
+    const instance = await WebAssembly.instantiate(mod, buildImports());
     return instance.exports;
   })();
   try {
@@ -128,6 +162,23 @@ export async function verifyEcppChunkWasm(jsonStr, startIdx, endIdx, checkMetaAn
       startIdx >>> 0,
       endIdx >>> 0,
       checkMetaAndBase ? 1 : 0,
+    );
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(jBuf.ptr, jBuf.len);
+  }
+}
+
+export async function verifyAprclChunkWasm(jsonStr, startIdx, endIdx, checkMetaAndStep5 = false) {
+  const exports = await loadCyclotomicWasm();
+  const jBuf = writeUtf8(exports, String(jsonStr));
+  try {
+    exports.wasm_verify_aprcl_chunk(
+      jBuf.ptr,
+      jBuf.byteLen,
+      startIdx >>> 0,
+      endIdx >>> 0,
+      checkMetaAndStep5 ? 1 : 0,
     );
     return readResultJson(exports);
   } finally {

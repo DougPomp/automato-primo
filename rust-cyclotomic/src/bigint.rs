@@ -693,7 +693,7 @@ impl Ord for BigUint {
 
 impl PartialOrd for BigUint {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp_big(other))
+        Some(self.cmp(other))
     }
 }
 
@@ -719,7 +719,6 @@ pub fn jacobi_symbol(a_signed: i64, n_odd: &BigUint) -> i32 {
     debug_assert!(!n_odd.is_even() && *n_odd >= BigUint::from_u64(3));
     let mut n = n_odd.clone();
     let abs_a = a_signed.unsigned_abs();
-    let mut a = abs_a % n.rem_u64(u64::MAX).max(1);
     // Correcao exata para `abs_a mod n`: se n > u64::MAX, abs_a < n.
     let mut a_big = if n.limbs.len() == 1 {
         BigUint::from_u64(abs_a % n.limbs[0])
@@ -733,7 +732,6 @@ pub fn jacobi_symbol(a_signed: i64, n_odd: &BigUint) -> i32 {
             result = -result;
         }
     }
-    let _ = &mut a;
     while !a_big.is_zero() {
         let tz = a_big.limbs[0].trailing_zeros();
         let mut full_tz = tz as usize;

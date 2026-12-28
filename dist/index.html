@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
   <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, certifique primos até 1.024+ bits via APR-CL/ECPP em Rust WebAssembly, audite certificados JSON e teste RSA &amp; Shor com WebGPU.">
   <title>Autômato Primo · Primalidade, Certificação Wasm &amp; Shor</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=14">
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -85,29 +85,29 @@
   </section>
 
   <div class="tour-steps-grid" role="tablist" aria-label="Etapas do Autômato Primo">
-   <button type="button" data-tour-step="0" class="tour-step-btn is-active">
+   <button type="button" role="tab" aria-selected="true" aria-controls="tour-stage-panel" data-tour-step="0" class="tour-step-btn is-active">
     <div class="step-meta"><span>ETAPA 1</span><small>Scanner O(N)</small></div>
     <strong>Fita Infinita de Pascal</strong>
     <p>Onda luminosa varre os restos de (1+X)ᴺ mod N procurando defeitos.</p>
    </button>
-   <button type="button" data-tour-step="1" class="tour-step-btn">
+   <button type="button" role="tab" aria-selected="false" aria-controls="tour-stage-panel" data-tour-step="1" class="tour-step-btn">
     <div class="step-meta"><span>ETAPA 2</span><small>Xʳ ≡ 1</small></div>
     <strong>Dobramento em Anel</strong>
     <p>Curvatura da fita dupla no octógono com partículas colidindo mod 8.</p>
    </button>
-   <button type="button" data-tour-step="2" class="tour-step-btn">
+   <button type="button" role="tab" aria-selected="false" aria-controls="tour-stage-panel" data-tour-step="2" class="tour-step-btn">
     <div class="step-meta"><span>ETAPA 3</span><small>r = 8 × R_D</small></div>
     <strong>Dupla Órbita &amp; MDC</strong>
     <p>Dois anéis acoplados com duto extrator de fator e caça a Carmichael.</p>
    </button>
-   <button type="button" data-tour-step="3" class="tour-step-btn">
+   <button type="button" role="tab" aria-selected="false" aria-controls="tour-stage-panel" data-tour-step="3" class="tour-step-btn">
     <div class="step-meta"><span>ETAPA 4</span><small>Φᵣ(X)</small></div>
     <strong>Prova Final Paralela</strong>
     <p>6 núcleos alimentam o anel ciclotômico irredutível e pares recíprocos.</p>
    </button>
   </div>
 
-  <div class="tour-stage-grid">
+  <div class="tour-stage-grid" id="tour-stage-panel" role="tabpanel">
    <section class="panel stage-panel">
     <div class="stage-head">
      <div>
@@ -223,7 +223,7 @@
    </form>
   </section>
 
-  <section class="panel result-banner" id="result-panel" data-state="running" aria-labelledby="result-title">
+  <section class="panel result-banner" id="result-panel" data-state="running" aria-labelledby="verdict">
    <div class="verdict-banner-row">
     <div class="verdict-banner-copy" aria-live="polite" aria-atomic="true">
      <div class="meta-line">
@@ -341,9 +341,9 @@
    <div class="scenario-head">
     <div class="section-title"><svg class="ic accent"><use href="#i-lock"/></svg><h2 id="rsa-builder-title">1 · Escolha o cenário e a chave RSA</h2></div>
     <div class="scenario-tabs" role="tablist" aria-label="Cenários RSA">
-     <button type="button" data-scenario="qft" class="scen-tab">A · Quântico Didático (QFT)</button>
-     <button type="button" data-scenario="orbit" class="scen-tab is-active">B · Órbita p+1 (256–2048b)</button>
-     <button type="button" data-scenario="strong" class="scen-tab">C · Chave Forte (64–1024b)</button>
+     <button type="button" role="tab" aria-selected="false" aria-controls="scenario-desc" data-scenario="qft" class="scen-tab">A · Quântico Didático (QFT)</button>
+     <button type="button" role="tab" aria-selected="true" aria-controls="scenario-desc" data-scenario="orbit" class="scen-tab is-active">B · Órbita p+1 (256–2048b)</button>
+     <button type="button" role="tab" aria-selected="false" aria-controls="scenario-desc" data-scenario="strong" class="scen-tab">C · Chave Forte (64–1024b)</button>
     </div>
    </div>
 
@@ -444,8 +444,8 @@
 <h3>O que significa “Provavelmente primo”?</h3><p>O teste rápido dá um resultado exato para inteiros positivos de até 64 bits. Acima dessa faixa, também consegue provar casos específicos, como certos números de Mersenne. Nos demais casos, o Miller–Rabin sorteia 32 bases. Se o número for composto, a chance de passar por todas é de no máximo 1 em 2⁶⁴. Quando uma base revela que o número é composto, o resultado é definitivo.</p>
 <h3>Como funcionam os Anéis, Órbitas e o Anel Ciclotômico Φᵣ?</h3><p>O <strong>Autômato Primo</strong> dobra a evolução aditiva em anéis fechados: primeiro na órbita primária <strong>r = 8 (ℤ_N[√2])</strong> e em uma órbita ortogonal <strong>R_D</strong> com símbolo de Jacobi <strong>(D/N) = −1</strong> (capturando pseudoprimos de Carmichael como <strong>162.401</strong> e extraindo fatores diretamente pelo <strong>MDC do resíduo</strong>, como 1.013 em 1.022.117). Na prova polinomial, o modo <strong>Ciclotômico Φᵣ + Recíprocos (Lenstra)</strong> substitui Xʳ − 1 pelo polinômio irredutível <strong>Φᵣ(X)</strong> e distribui as bases em paralelo pelos núcleos do seu navegador.</p>
 <h3>Como funciona a aceleração WebGPU + Web Workers no RSA &amp; Shor?</h3><p>Em navegadores compatíveis (Chrome/Edge em HTTPS ou localhost), o crivo quadrático <strong>SIQS</strong> executa um <em>compute shader</em> WGSL na GPU em paralelo com os <strong>Web Workers Wasm SIMD</strong> na CPU. Chaves com <strong>p + 1 suave</strong> de 256, 512, 1.024 e até <strong>2.048 bits</strong> caem em milissegundos pela órbita quadrática R_D (Williams p+1). Já semiprimos <strong>aleatórios fortes de 512–1.024 bits</strong> representam a fronteira real da criptografia clássica (o recorde acadêmico público para semiprimos gerais é 829 bits, obtido com milhares de anos-CPU em cluster) — aqui o crivo inicia de forma transparente mostrando a taxa real de polinômios/s e pode ser cancelado a qualquer momento.</p>
-<h3>Certificação Incondicional Rust Wasm (APR-CL, ECPP &amp; Auditor JSON)</h3><p>O motor <strong>rust-cyclotomic</strong> (zero dependências, 530 KB em WebAssembly puro) executa diretamente no navegador provas determinísticas sem depender da GRH: <strong>APR-CL</strong> (Somas de Jacobi em ℤ_N[ζ_{p^k}]), <strong>ECPP</strong> (420 polinômios de classe de Hilbert verificados) e <strong>phi-opt</strong> (cota assimétrica em Φᵣ). Todo primo certificado gera um arquivo JSON auditable localmente pelo <strong>Auditor Independente (--verify)</strong>; qualquer adulteração de 1 único dígito é imediatamente rejeitada.</p>
+<h3>Certificação Incondicional Rust Wasm (APR-CL, ECPP &amp; Auditor JSON)</h3><p>O motor <strong>rust-cyclotomic</strong> (zero dependências, 453 KB em WebAssembly puro) executa diretamente no navegador provas determinísticas sem depender da GRH: <strong>APR-CL</strong> (Somas de Jacobi em ℤ_N[ζ_{p^k}]), <strong>ECPP</strong> (420 polinômios de classe de Hilbert verificados) e <strong>phi-opt</strong> (cota assimétrica em Φᵣ). Todo primo certificado gera um arquivo JSON auditable localmente pelo <strong>Auditor Independente (--verify)</strong>; qualquer adulteração de 1 único dígito é imediatamente rejeitada.</p>
 <h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong>, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio.</p>
 <p>Todos os cálculos rodam neste navegador. Você pode interromper um teste a qualquer momento.</p></div></dialog>
 <noscript>Ative o JavaScript para executar o Autômato Primo neste navegador.</noscript>
-<script type="module" src="./app.mjs?v=22"></script></body></html>
+<script type="module" src="./app.mjs?v=23"></script></body></html>

@@ -6,9 +6,9 @@
 
 use crate::aprcl::{prove_aprcl, AprclResult};
 use crate::bigint::{jacobi_symbol, BigUint, MontCtx};
-use crate::hilbert_table::{HilbertEntry, HILBERT_TABLE};
+use crate::hilbert_table::{decode_hilbert_coeffs_mod, HilbertEntry, HILBERT_TABLE};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use crate::platform::Timer;
 
 #[derive(Clone, Debug)]
@@ -45,44 +45,47 @@ pub enum EcppResult {
     },
 }
 
-/// Primos pequenos ate 250.000 empacotados em produtos `u64` para triagem em lote ultrarrapida.
-fn small_prime_batches_250k() -> Vec<(u64, Vec<u64>)> {
-    let limit = 250_000usize;
-    let mut is_p = vec![true; limit + 1];
-    is_p[0] = false;
-    is_p[1] = false;
-    let mut i = 2usize;
-    while i * i <= limit {
-        if is_p[i] {
-            let mut j = i * i;
-            while j <= limit {
-                is_p[j] = false;
-                j += i;
+/// Primos pequenos ate 250.000 empacotados em produtos `u64` para triagem em lote ultrarrapida (cacheado).
+fn small_prime_batches_250k() -> &'static [(u64, Vec<u64>)] {
+    static BATCHES: OnceLock<Vec<(u64, Vec<u64>)>> = OnceLock::new();
+    BATCHES.get_or_init(|| {
+        let limit = 250_000usize;
+        let mut is_p = vec![true; limit + 1];
+        is_p[0] = false;
+        is_p[1] = false;
+        let mut i = 2usize;
+        while i * i <= limit {
+            if is_p[i] {
+                let mut j = i * i;
+                while j <= limit {
+                    is_p[j] = false;
+                    j += i;
+                }
+            }
+            i += 1;
+        }
+        let mut batches: Vec<(u64, Vec<u64>)> = Vec::new();
+        let mut prod: u64 = 1;
+        let mut primes_in = Vec::new();
+        for (v, &ok) in is_p.iter().enumerate() {
+            if !ok {
+                continue;
+            }
+            let p = v as u64;
+            if prod.checked_mul(p).is_none() {
+                batches.push((prod, primes_in));
+                prod = p;
+                primes_in = vec![p];
+            } else {
+                prod *= p;
+                primes_in.push(p);
             }
         }
-        i += 1;
-    }
-    let mut batches: Vec<(u64, Vec<u64>)> = Vec::new();
-    let mut prod: u64 = 1;
-    let mut primes_in = Vec::new();
-    for (v, &ok) in is_p.iter().enumerate() {
-        if !ok {
-            continue;
-        }
-        let p = v as u64;
-        if prod.checked_mul(p).is_none() {
+        if !primes_in.is_empty() {
             batches.push((prod, primes_in));
-            prod = p;
-            primes_in = vec![p];
-        } else {
-            prod *= p;
-            primes_in.push(p);
         }
-    }
-    if !primes_in.is_empty() {
-        batches.push((prod, primes_in));
-    }
-    batches
+        batches
+    })
 }
 
 /// Miller-Rabin rapido (12 bases) apenas para filtrar candidatos no downrun ECPP.
@@ -220,10 +223,8 @@ pub fn cornacchia(d_neg: i64, n: &BigUint) -> Option<(BigUint, BigUint)> {
         x0 = n.sub_checked(&x0)?;
     }
     let two_n = n.shl(1);
-    let limit = two_n.isqrt(); // floor(sqrt(4n))? Wait: 2*floor(sqrt(n)) == floor(sqrt(4n))
     let four_n = n.shl(2);
     let limit4 = four_n.isqrt();
-    let _ = limit;
 
     let mut a = two_n;
     let mut b = x0;
@@ -388,20 +389,7 @@ fn pollard_rho_quick(n: &BigUint, max_iters: usize) -> Option<BigUint> {
     None
 }
 
-// ---------- Aritmetica polinomial sobre F_p para raizes de H_D(X) (grau <= 4) ----------
-
-fn parse_signed_mod(s: &str, p: &BigUint) -> BigUint {
-    if let Some(neg) = s.strip_prefix('-') {
-        let r = BigUint::from_str_dec(neg).unwrap().rem(p);
-        if r.is_zero() {
-            r
-        } else {
-            p.sub_checked(&r).unwrap()
-        }
-    } else {
-        BigUint::from_str_dec(s).unwrap().rem(p)
-    }
-}
+// ---------- Aritmetica polinomial sobre F_p para raizes de H_D(X) (grau 1..=8) ----------
 
 fn poly_trim(f: &mut Vec<BigUint>) {
     while let Some(last) = f.last() {
@@ -502,7 +490,7 @@ fn poly_pow_mod(base: &[BigUint], exp: &BigUint, modulus: &[BigUint], p: &BigUin
     res
 }
 
-/// Encontra uma raiz de `f(X)` monico de grau 1..=4 em `F_p` via formula direta / Cantor-Zassenhaus.
+/// Encontra uma raiz de `f(X)` monico de grau 1..=8 em `F_p` via formula direta / Cantor-Zassenhaus.
 pub fn find_root_mod_p(coeffs: &[BigUint], p: &BigUint) -> Option<BigUint> {
     let mut f = coeffs.to_vec();
     poly_trim(&mut f);
@@ -541,7 +529,7 @@ pub fn find_root_mod_p(coeffs: &[BigUint], p: &BigUint) -> Option<BigUint> {
 
     // Grau >= 3: Cantor-Zassenhaus com g = gcd(f, (X + a)^{(p-1)/2} - 1)
     let exp = p.sub_u64(1).unwrap().shr(1);
-    for a in 1..48u64 {
+    for a in 1..128u64 {
         let base = vec![BigUint::from_u64(a).rem(p), BigUint::one()];
         let mut h = poly_pow_mod(&base, &exp, &f, p);
         if h.is_empty() {
@@ -554,10 +542,13 @@ pub fn find_root_mod_p(coeffs: &[BigUint], p: &BigUint) -> Option<BigUint> {
         poly_trim(&mut h);
         let g = poly_gcd(&f, &h, p);
         if g.len() > 1 && g.len() < f.len() {
-            // Recurse no menor fator
+            // Tenta primeiro o menor fator; se falhar, tenta o outro fator.
             let (q, _rem) = poly_div_exact(&f, &g, p);
-            let small = if g.len() <= q.len() { g } else { q };
-            if let Some(root) = find_root_mod_p(&small, p) {
+            let (first, second) = if g.len() <= q.len() { (g, q) } else { (q, g) };
+            if let Some(root) = find_root_mod_p(&first, p) {
+                return Some(root);
+            }
+            if let Some(root) = find_root_mod_p(&second, p) {
                 return Some(root);
             }
         }
@@ -834,26 +825,21 @@ fn find_valid_curve_step(
     q: &BigUint,
 ) -> Option<EcppStep> {
     let d = entry.d;
-    let coeffs: Vec<BigUint> = entry
-        .coeffs_dec
-        .iter()
-        .map(|s| parse_signed_mod(s, n))
-        .collect();
+    let coeffs = decode_hilbert_coeffs_mod(entry, n);
     let j = find_root_mod_p(&coeffs, n)?;
 
     let mut twists: Vec<(BigUint, BigUint)> = Vec::new();
     if d == -3 {
-        // j = 0: y^2 = x^3 + b (6 twists)
-        for b_val in [1u64, 2, 3, 5, 6, 7] {
+        // j = 0: y^2 = x^3 + b (6 twists; conjunto ampliado para cobrir todas as classes mod 6)
+        for b_val in [1u64, 2, 3, 5, 6, 7, 10, 11, 13, 14, 15, 17] {
             twists.push((BigUint::zero(), BigUint::from_u64(b_val).rem(n)));
         }
-        // Inclui negativos para garantir cobertura completa
-        for b_val in [1u64, 2, 3] {
+        for b_val in [1u64, 2, 3, 5, 7] {
             twists.push((BigUint::zero(), n.sub_u64(b_val).unwrap()));
         }
     } else if d == -4 {
-        // j = 1728: y^2 = x^3 + a*x (4 twists)
-        for a_val in [1u64, 2, 3, 5] {
+        // j = 1728: y^2 = x^3 + a*x (4 twists; conjunto ampliado para cobrir todas as classes mod 4)
+        for a_val in [1u64, 2, 3, 5, 7, 10, 11, 13, 17] {
             twists.push((BigUint::from_u64(a_val).rem(n), BigUint::zero()));
             twists.push((n.sub_u64(a_val).unwrap(), BigUint::zero()));
         }
@@ -895,7 +881,7 @@ fn find_valid_curve_step(
         }
         // Encontra um ponto aleatorio P = (x, y) na curva
         let a_m = ctx.to_mont(&a);
-        for x_try in 1u64..64 {
+        for x_try in 1u64..128 {
             let x = BigUint::from_u64(x_try);
             let rhs = x
                 .sqr()
@@ -912,18 +898,25 @@ fn find_valid_curve_step(
                 continue;
             };
             let p_jac = JacPt::affine(ctx.to_mont(&x), ctx.to_mont(&y), &ctx);
-            // Verifica m * P == infinity (descarta twist errado instantaneamente!)
+            // Calcula Q = k * P uma unica vez (elimina ec_mul duplicado de verify_ecpp_step!)
             let q_jac = ec_mul(&p_jac, &k, &a_m, &ctx);
             if q_jac.inf {
                 // Este ponto caiu no subgrupo de ordem | k; tenta proximo x
                 continue;
             }
-            let full_q = ec_mul(&q_jac, q, &a_m, &ctx);
+            let Ok((qx, qy)) = to_affine(&q_jac, &ctx) else {
+                continue;
+            };
+            if !on_curve(&qx, &qy, &a, &b, n) {
+                continue;
+            }
+            let q_aff_jac = JacPt::affine(ctx.to_mont(&qx), ctx.to_mont(&qy), &ctx);
+            let full_q = ec_mul(&q_aff_jac, q, &a_m, &ctx);
             if !full_q.inf {
                 // Twist errado: muda imediatamente para o proximo twist!
                 break;
             }
-            let step = EcppStep {
+            return Some(EcppStep {
                 n: n.clone(),
                 d,
                 m: m.clone(),
@@ -932,10 +925,7 @@ fn find_valid_curve_step(
                 b: b.clone(),
                 px: x,
                 py: y,
-            };
-            if verify_ecpp_step(&step).is_ok() {
-                return Some(step);
-            }
+            });
         }
     }
     None
@@ -1176,7 +1166,7 @@ pub fn prove_ecpp(n: &BigUint, threads: usize) -> EcppResult {
 
     let batches = small_prime_batches_250k();
     let mut steps: Vec<EcppStep> = Vec::new();
-    let Some(base_prime) = ecpp_downrun(n, threads, &batches, &mut steps, 256) else {
+    let Some(base_prime) = ecpp_downrun(n, threads, batches, &mut steps, 256) else {
         return EcppResult::Failed {
             details: format!(
                 "Nenhum discriminante em h(D)<=8 ({} entradas) gerou ordem suave para N ({} bits).",

@@ -1061,7 +1061,7 @@ pub fn run_jacobi_check(
     let mut sc8 = ring8.scratch();
     let j2_8 = build_jacobi_sum(&ring8, q, &f, 1, 3);
     let j2_pow = ring8.pow_big(&j2_8, n, &mut sc8);
-    let n_mod8 = (n.limbs[0] & 7) as u64;
+    let n_mod8 = n.limbs[0] & 7;
     let expected_j2 = if n_mod8 == 1 || n_mod8 == 3 {
         j2_8
     } else {
