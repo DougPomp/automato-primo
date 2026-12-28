@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs?v=24';
+import { initTourView } from './tour.mjs?v=25';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -12,7 +12,7 @@ import {
 } from './shor.mjs';
 import { fastDecide } from './fast.mjs';
 import { detectWebGpu, createWebGpuSiqsDriver } from './webgpu_sieve.mjs';
-import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=24';
+import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=25';
 
 const $ = id => document.getElementById(id);
 const form = $('test-form');
@@ -1106,7 +1106,7 @@ function dispatchEcppSearch(job, phase2) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=24', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=25', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -1961,7 +1961,7 @@ function handleCertWorkerMessage(worker, { data }) {
 
 function ensureCertWorkers(count = 1) {
   while (certWorkers.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=24', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=25', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleCertWorkerMessage(worker, event));
     const onFail = () => {
       if (!certWorkers.includes(worker)) return;

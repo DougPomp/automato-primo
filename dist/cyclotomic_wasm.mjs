@@ -45,7 +45,7 @@ export async function loadCyclotomicModule(bytesOverride = null) {
     if (bytesOverride) {
       bytes = bytesOverride instanceof Uint8Array ? bytesOverride : new Uint8Array(bytesOverride);
     } else {
-      const url = new URL('./cyclotomic.wasm?v=24', import.meta.url);
+      const url = new URL('./cyclotomic.wasm?v=25', import.meta.url);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Falha ao carregar cyclotomic.wasm (HTTP ${res.status}).`);
       bytes = new Uint8Array(await res.arrayBuffer());
