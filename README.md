@@ -1,16 +1,27 @@
 # Autômato Primo
 
 [![Demo Online](https://img.shields.io/badge/Demo_Online-GitHub_Pages-84cc16?style=for-the-badge)](https://dougpomp.github.io/automato-primo/)
+[![Web UI v7.0](https://img.shields.io/badge/Web_UI-v7.0_Tour_%2B_WebGPU-10b981?style=for-the-badge)](https://dougpomp.github.io/automato-primo/)
 [![Slides Foco Autômato Primo](https://img.shields.io/badge/Slides_Aut%C3%B4mato_Primo-14_P%C3%A1ginas_PDF-22c55e?style=for-the-badge)](Apresentacao_Foco_Automato_Primo.pdf)
 [![Apresentação Geral](https://img.shields.io/badge/Slides_Gerais-14_P%C3%A1ginas_PDF-0ea5e9?style=for-the-badge)](Apresentacao_Automato_Primo.pdf)
 [![Motor Nativo](https://img.shields.io/badge/SIQS_v6_%2B_--automato-Rust_%2B_CUDA_PTX-f59e0b?style=for-the-badge)](#motor-nativo-rust--cuda-ptx-siqs-v6)
-[![Release v6.2.0](https://img.shields.io/badge/Release-v6.2.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v6.2.0)
+[![Release v6.2.0](https://img.shields.io/badge/Release_Bin%C3%A1rio-v6.2.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v6.2.0)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
 
-**Dinâmica de Anéis e Órbitas de Frobenius (Escada Ortogonal `r=8 × R_D`, MDC no Defeito, Anel Ciclotômico `Φᵣ(X)` paralelo em Web Workers + CUDA PTX), laboratório interativo de RSA / Shor em WebAssembly SIMD e motor nativo híbrido GPU CUDA PTX + CPU AVX2 (`SIQS v6`).**
+**Dinâmica de Anéis e Órbitas de Frobenius (Escada Ortogonal `r=8 × R_D`, MDC no Defeito, Anel Ciclotômico `Φᵣ(X)` paralelo em Web Workers + CUDA PTX), nova interface Web `v7.0` com Tour animado em 4 etapas, Laboratório em cascata e SIQS híbrido (`WebGPU WGSL + WebAssembly SIMD`), além do motor nativo GPU CUDA PTX + CPU AVX2 (`SIQS v6`).**
 
 > ### 🌐 [Abrir Demonstração Funcional Online (GitHub Pages)](https://dougpomp.github.io/automato-primo/)
-> Execute testes de primalidade com **Visualizador Geométrico de Anéis & Órbitas**, certifique primos em `Φᵣ(X)` multi-core, visualize o mapa modular de células de Pascal, gere chaves RSA e ataque chaves públicas direto no navegador via **WebAssembly SIMD multi-worker** — sem instalar nada.
+> Explore o **Tour Interativo (`Como Funciona`)**, teste primalidade com o **Laboratório animado em 4 camadas**, certifique primos em `Φᵣ(X)` multi-core, gere chaves RSA com **Salt 4B** e ataque chaves públicas de **15 até 2.048 bits (`p+1` suave)** direto no navegador com **WebGPU + Web Workers Wasm SIMD** — sem instalar nada.
+
+### 📸 Galeria da Interface Web `v7.0`
+
+| Tour Interativo · `Como Funciona` (Etapa 3) | Laboratório · Fator Oculto via MDC (`1.022.117`) |
+| :---: | :---: |
+| ![Tour Interativo v7.0 — Dupla Órbita r=8 × R_D e Extrator MDC](artefatos/capturas_interface/automato_tour_v7.png) | ![Laboratório v7.0 — 48 células zeradas e extração MDC = 1.013](artefatos/capturas_interface/automato_lab_mdc.png) |
+
+| Laboratório · Primo `M₃₁` em `Φ₈₉` (16 núcleos) | RSA & Shor · `Órbita 1024b` (`53 ms`) + WebGPU |
+| :---: | :---: |
+| ![Laboratório v7.0 — M31 certificado em Ciclotômico Φ_89 com 16 Web Workers](artefatos/capturas_interface/automato_orbitas_primo.png) | ![RSA & Shor v7.0 — Órbita 1024b quebrada em 53 ms com Salt 4B e controle WebGPU](artefatos/capturas_interface/automato_rsa1024_orbita.png) |
 
 ### 📑 Apresentações Científicas & Teoria Formal (`16:9` PDF & Web)
 - **Apresentação Foco Exclusivo no Autômato Primo (Anéis & Órbitas · `14` Slides):**
@@ -24,11 +35,9 @@
   1. **Escada Ortogonal (`r = 8 × R_D`)**: elimina **100%** dos pseudoprimos de Carmichael abaixo de `200.000` (`0 / 82.016` compostos sobreviventes);
   2. **Fatoração pelo Defeito da Órbita (`MDC`)**: extrai fator próprio direto sem divisão extra em **70,0%** (`57.419 / 82.016`) dos compostos ímpares (ex.: `1.022.117 = 1.013 × 1.009` em `0,037 ms`, `663.805.468.801 = 138.264.001 × 4.801` em `0,261 ms`);
   3. **Anel Ciclotômico `Φᵣ(X)` + Cota Combinatória Exata de Lenstra + Pares Recíprocos**: encolhe `r` em até **24×** mantendo a redução de `2×` nas bases (`65.537: 311 → 23`; `M₃₁: 971 → 47`; `M₆₁: 3.733 → 167`);
-  4. **Paralelismo Multi-Núcleo + GPU CUDA PTX (`--automato`)**: `M₃₁` provado em **`758 ms`** no navegador (16 Web Workers) e **`M₆₁` (61 bits / 19 dígitos)** certificado incondicionalmente em **`1,9853 s`** polimoniais (`2,8704 s` totais) na RTX 3070 (`5,03×` sobre 16T CPU);
-  5. **Visualizador Geométrico Ao Vivo (`mapa.mjs`)**: anéis concêntricos mostrando desvios e silêncios em `r = 8`, `R_D` e `Φᵣ(X)`;
-  6. **Pré-Golpe em Órbitas $R_D$ para RSA (`v6.2.0` · Williams $p+1$ + Pollard $p-1$ + MDC no Defeito em até 2048 bits)**: quebra cegamente chaves RSA de **256, 512 e 1024 bits** com fator $p \pm 1$ suave ou ressonante em **milissegundos** — **`6,32 ms` (256b)**, **`15,33 ms` (512b)** e **`53,14 ms` (1024b)** no motor Rust multi-thread (`MontWide`), e **`7,2 ms` (255b)** / **`67,7 ms` (511b)** / **`127–265,9 ms` (1024b)** no navegador (`7` *Web Workers* / Node) — encaminhando chaves fortes aleatórias diretamente ao `SIQS v6`.
-
-![Autômato Primo — Visualizador de Anéis & Órbitas](artefatos/capturas_interface/automato_orbitas_primo.png)
+  4. **Paralelismo Multi-Núcleo + GPU CUDA PTX (`--automato`)**: `M₃₁` provado em 16 *Web Workers* no navegador e **`M₆₁` (61 bits / 19 dígitos)** certificado incondicionalmente em **`1,9853 s`** polimoniais (`2,8704 s` totais) na RTX 3070 (`5,03×` sobre 16T CPU);
+  5. **Tour Interativo & Visualizador Geométrico Ao Vivo (`dist/tour.mjs` + `dist/app.mjs`)**: animações contínuas em 4 etapas (`Fita de Pascal → Dobramento r=8 → Dupla Órbita R_D + MDC → Ciclotômico Φᵣ`) e replay sincronizado no Laboratório;
+  6. **Pré-Golpe em Órbitas $R_D$ para RSA (Williams $p+1$ + Pollard $p-1$ + MDC no Defeito até 2.048 bits)**: quebra cegamente chaves RSA de **256, 512, 1.024 e 2.048 bits** com fator $p \pm 1$ suave em **milissegundos** — **`6,32 ms` (256b)**, **`15,33 ms` (512b)** e **`53,14 ms` (1024b)** no motor Rust (`MontWide`), e **`5,3 ms` (256b)**, **`41–53 ms` (1024b)** e **`84–205 ms` (2048b)** no navegador (`7` *Web Workers* / Node) — encaminhando chaves fortes aleatórias diretamente ao **SIQS híbrido (`WebGPU + Wasm SIMD`)**.
 
 ---
 
@@ -46,15 +55,18 @@ Leia os termos completos em [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md) e [
 
 ## Arquitetura em Duas Frentes
 
-### 1. Aplicação Web Interativa (`dist/` + `checks/`)
-- **Testes de primalidade & Anéis de Frobenius**:
-  - Escada ortogonal (`r = 8` em $\mathbb{Z}_N[\sqrt{2}]$ + `R_D` com Jacobi $(D/N)=-1$), **Fatoração pelo Defeito via MDC** e **Mapa de Células** + **Visualizador Geométrico de Anéis & Órbitas**;
-  - Teste rápido determinístico em 64 bits + **Miller–Bach · GRH (2026)** + provas polinomiais determinísticas **Ciclotômico $\Phi_r$ + Recíprocos (Lenstra)** multi-worker em até 16 núcleos, pares recíprocos clássicos, AKS clássico e sinais opostos.
-- **Laboratório RSA & Algoritmo de Shor (`#rsa-shor`)**:
-  - Pré-golpe paralelo de **Órbitas $R_D$ (Williams $p+1$ Estágios `1+2` + Pollard $p-1$ + MDC no Defeito)** capaz de quebrar chaves **RSA 256 / 512 / 1024 bits** vulneráveis ($p \pm 1$ suave) e decifrar a mensagem em **milissegundos** direto no browser (`~127 ms` medido em 1024b com `7` Workers);
-  - **Empacotamento RSA multi-byte com *salt* aleatório** (`≥ 17` bits) eliminando vazamento 1:1 ECB, **estimativa de custo ao vivo** nos métodos polinomiais e API unificada aceitando objeto `key` + `key.big` (`BigInt`);
-  - Geração de cadeado RSA e cifra de mensagem + visualização de QFT quântica (entradas pequenas) e crivo **SIQS em WebAssembly SIMD (`dist/wasm_sieve.mjs`)** paralelizado em múltiplos *Web Workers* para chaves fortes;
-  - Suíte matemática automatizada com **28.369 asserções verificadas** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `33`).
+### 1. Aplicação Web Interativa `v7.0` (`dist/` + `checks/`)
+- **Topo único & Tour Interativo (`dist/tour.mjs`)**:
+  - Navegação em cápsula flutuante (`Como Funciona` · `Laboratório` · `RSA & Shor`) + badge ao vivo de GPU (`WebGPU` / `Execução local`);
+  - 4 animações contínuas lentas com auto-play (`9 s`/etapa), controle manual de dobramento (`0% → 100%`) e navegação focada em `Etapa anterior` / `Próxima etapa`.
+- **Laboratório em Cascata de 4 Camadas (`dist/engine.mjs`, `dist/fast.mjs`, `dist/mapa.mjs`)**:
+  - Replay didático sincronizado (`Janela de Pascal 1..48` → `r = 8` → `R_D` → `MR64 / GRH / Φᵣ`), toggle **Animação didática** e botão **Pular animação**;
+  - 5 cartões de exemplo guiados por fenômeno (`35`, `1.009`, `1.022.117`, `162.401`, `M₃₁`) + prova polinomial **Ciclotômico $\Phi_r$ + Recíprocos (Lenstra)** distribuída em até 16 *Web Workers*.
+- **Laboratório RSA & Algoritmo de Shor (`dist/shor.mjs`, `dist/webgpu_sieve.mjs`, `dist/wasm_sieve.mjs`)**:
+  - **Barra de fluxo em 5 nós** + **3 cenários organizados**: *A · Quântico Didático (QFT ≤ 10b)*, *B · Órbita `p+1` (256–2.048b)* e *C · Chave Forte (64–1.024b)* com sorteio ao vivo;
+  - **Aceleração Híbrida WebGPU (WGSL Compute Shader) + Web Workers Wasm SIMD** na peneira SIQS, com detecção automática de GPU, fallback silencioso para CPU, telemetria em tempo real (`GPU + CPU pol./s`) e guarda segura para módulos acima de `700` bits;
+  - **Empacotamento RSA multi-byte com *salt* aleatório 4B** (`[0x01 | salt | UTF-8]`) eliminando vazamento 1:1 ECB e transparência epistêmica separando fraquezas `p±1` suaves de semiprimos fortes aleatórios;
+  - Suíte matemática automatizada com **28.371 asserções verificadas** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `35`).
 
 ### 2. Motor Nativo Rust + CUDA PTX (`rust-siqs/` · `SIQS v6`)
 Implementação *zero-crate* (`100% std` do Rust, carregando `nvcuda.dll` dinamicamente sem precisar instalar o CUDA Toolkit):
@@ -107,17 +119,17 @@ Baixe `automato-primo-siqs.exe` (Windows x64 + CUDA via `nvcuda.dll` + AVX2, uni
 .\automato-primo-siqs.exe --bits 300
 ```
 
-### Opção 2 — Compilar o Motor Rust e Rodar a Demo Web Localmente
+### Opção 2 — Compilar o Motor Rust e Rodar a Demo Web `v7.0` Localmente
 ```powershell
 git clone https://github.com/DougPomp/automato-primo.git
 cd automato-primo
 
-# Rodar a suíte de 28.369 asserções matemáticas (requer Node.js):
+# Rodar a suíte de 28.371 asserções matemáticas (requer Node.js):
 node checks/math.mjs
 node checks/fast.mjs
 node checks/shor.mjs
 
-# Iniciar servidor HTTP local em http://localhost:4173:
+# Iniciar servidor HTTP local em http://localhost:4173 (necessário para WebGPU e Web Workers):
 node serve.mjs
 
 # Compilar o motor nativo SIQS v6 (requer Rust toolchain; zero crates externas):
@@ -129,11 +141,15 @@ cargo build --release
 
 ## Estrutura do Repositório
 
-- [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) — Apresentação científica focada no **Autômato Primo: Anéis & Órbitas** (`14` páginas `16:9` com capturas reais e gráficos de GPU/Workers).
-- [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica geral do ecossistema (`14` páginas `16:9`, Pascal + Kronecker + SIQS `v6` + RSA-100).
-- [`dist/`](dist/) — Aplicação Web estática servida no GitHub Pages (HTML/CSS/ES Modules + WebAssembly SIMD + 16 Web Workers em `Φᵣ(X)`).
-- [`checks/`](checks/) — Suíte automatizada de verificação matemática (`math.mjs`, `fast.mjs`, `shor.mjs` — `28.369` asserções).
+- [`Apresentacao_Foco_Automato_Primo.pdf`](Apresentacao_Foco_Automato_Primo.pdf) — Apresentação científica focada no **Autômato Primo: Anéis & Órbitas** (`14` páginas `16:9` com capturas `v7.0` e gráficos de GPU/Workers).
+- [`Apresentacao_Automato_Primo.pdf`](Apresentacao_Automato_Primo.pdf) — Apresentação científica geral do ecossistema (`14` páginas `16:9`, Pascal + Kronecker + SIQS `v6` + RSA-100 + WebGPU `v7.0`).
+- [`dist/`](dist/) — Aplicação Web estática `v7.0` servida no GitHub Pages:
+  - `index.html`, `style.css`, `app.mjs`, `worker.mjs` — interface em 3 abas, cascata animada em 4 camadas e pool paralelo;
+  - `tour.mjs` — Tour Interativo (`Como Funciona`) com 4 animações contínuas lentas;
+  - `webgpu_sieve.mjs` — *compute shader* WGSL para peneira SIQS híbrida na GPU;
+  - `wasm_sieve.mjs`, `shor.mjs`, `engine.mjs`, `fast.mjs`, `mapa.mjs` — núcleos exatos em `BigInt` e WebAssembly SIMD.
+- [`checks/`](checks/) — Suíte automatizada de verificação matemática (`math.mjs`, `fast.mjs`, `shor.mjs` — `28.371` asserções).
 - [`rust-siqs/`](rust-siqs/) — Motor nativo *zero-crate* com módulo `--automato` (`automato_cyclotomic_u64` PTX) + SIQS `v6` em Rust + PTX (`src/main.rs`, `src/cuda_sieve.rs`).
-- [`artefatos/`](artefatos/) — Teoria formal ([`teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)), slides editáveis ([`apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html) e [`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, capturas de tela e scripts comparativos de benchmark.
-- [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — Pipeline automático de publicação da demo web e dos slides no GitHub Pages.
+- [`artefatos/`](artefatos/) — Teoria formal ([`teoria_aneis_orbitas_automato_primo.md`](artefatos/teoria_aneis_orbitas_automato_primo.md)), slides editáveis ([`apresentacao_foco_automato_primo.html`](artefatos/apresentacao_foco_automato_primo.html) e [`apresentacao_automato_primo.html`](artefatos/apresentacao_automato_primo.html)), relatórios técnicos, capturas `v7.0` ([`artefatos/capturas_interface/`](artefatos/capturas_interface/)) e scripts comparativos de benchmark.
+- [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — Pipeline automático de publicação da demo web, capturas e slides no GitHub Pages.
 - [`LICENSE`](LICENSE), [`PATENTS.md`](PATENTS.md), [`NOTICE`](NOTICE) — Termos de licenciamento não-comercial e reserva integral de patentes.

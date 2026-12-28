@@ -36,6 +36,8 @@ jobs:
           cp artefatos/apresentacao_automato_primo.html _site/apresentacao.html
           cp artefatos/apresentacao_foco_automato_primo.html _site/apresentacao-automato.html
           cp artefatos/capturas_interface/final_step_118.png _site/capturas_interface/
+          cp artefatos/capturas_interface/automato_tour_v7.png _site/capturas_interface/
+          cp artefatos/capturas_interface/automato_lab_mdc.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_orbitas_composto.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_orbitas_primo.png _site/capturas_interface/
           cp artefatos/capturas_interface/automato_rsa1024_orbita.png _site/capturas_interface/

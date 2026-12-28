@@ -4,9 +4,9 @@
 
 O **Autômato Primo** combina duas frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
 
-1. **Aplicação Web Interativa (`dist/` + `checks/`)**:
-   - Testes determinísticos e probabilísticos de primalidade (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*, estimativa de custo ao vivo e **Visualizador Geométrico de Anéis & Órbitas**);
-   - Laboratório RSA com **empacotamento multi-byte aleatorizado por *salt*** + pré-golpe em Órbita $R_D$ (`Williams p+1` 256–1024b em ms) e crivo **SIQS em WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** em 16 *Web Workers*, validado por **28.369 asserções automatizadas** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `33`).
+1. **Aplicação Web Interativa `v7.0` (`dist/` + `checks/`)**:
+   - Novo topo único, **Tour Interativo (`dist/tour.mjs`)** com 4 animações contínuas lentas e **Laboratório em cascata de 4 camadas** (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*);
+   - Laboratório RSA em 3 cenários com **empacotamento multi-byte aleatorizado por *salt*** + pré-golpe em Órbita $R_D$ (`Williams p+1` **256–2.048b em ms**) e crivo **SIQS Híbrido WebGPU (`dist/webgpu_sieve.mjs`, WGSL) + WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** em múltiplos *Web Workers*, validado por **28.371 asserções automatizadas** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `35`).
 2. **Motor Nativo Híbrido GPU CUDA PTX + CPU AVX2 em Rust Puro (`rust-siqs/`)**:
    - Implementação *zero-crate* (`100% std`, sem dependências externas e sem exigir CUDA Toolkit instalado — carrega `nvcuda.dll` dinamicamente e compila *inline PTX `7.0`*);
    - Unifica no mesmo binário o módulo **`--automato`** (**`automato_cyclotomic_u64` Mont64** certificando $M_{61}$ em `1,54–1,99 s` polimoniais na RTX 3070), pré-golpe paralelo **`MontWide`** (`2.304` bits na stack, quebrando RSA 256/512/1024b $p+1$ suave em **`6,32 / 15,33 / 53,14 ms`**) e o crivo **`SIQS v6`** até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
