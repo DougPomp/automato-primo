@@ -662,4 +662,16 @@ console.log(`  [OK] Adulteracao rejeitada: ${badVer.message}`);
   console.log(`  [OK] ECPP pipeline multi-step 256b (${steps.length} etapas, base ${BigInt(cur).toString(2).length}b): ${proveMs.toFixed(1)} ms | verify OK`);
 }
 
+// 13. Regressao: todo `type: '...'` emitido por worker.mjs deve ter ouvinte em app.mjs
+{
+  const workerSrc = fs.readFileSync(path.join(root, 'dist', 'worker.mjs'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(root, 'dist', 'app.mjs'), 'utf8');
+  const emitted = new Set([...workerSrc.matchAll(/\btype:\s*'([^']+)'/g)].map(m => m[1]));
+  const handled = new Set([...appSrc.matchAll(/\bdata\.type\s*===\s*'([^']+)'/g)].map(m => m[1]));
+  assert.ok(emitted.size >= 20, `Poucos tipos de mensagem detectados em worker.mjs: ${emitted.size}`);
+  const missing = [...emitted].filter(t => !handled.has(t));
+  assert.deepEqual(missing, [], `Mensagens emitidas por worker.mjs sem ouvinte em app.mjs: ${missing.join(', ')}`);
+  console.log(`  [OK] Contrato Worker<->App: ${emitted.size}/${emitted.size} tipos de mensagem cobertos`);
+}
+
 console.log('checks/cyclotomic.mjs: TODAS AS ASSERCOES PASSARAM!');

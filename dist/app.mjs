@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs?v=25';
+import { initTourView } from './tour.mjs?v=26';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -12,7 +12,7 @@ import {
 } from './shor.mjs';
 import { fastDecide } from './fast.mjs';
 import { detectWebGpu, createWebGpuSiqsDriver } from './webgpu_sieve.mjs';
-import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=25';
+import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=26';
 
 const $ = id => document.getElementById(id);
 const form = $('test-form');
@@ -904,6 +904,21 @@ function handleWorkerMessage(worker, { data }) {
     return;
   }
 
+  if (data.type === 'aprcl_finalized' && activeJob.aprcl) {
+    const job = activeJob;
+    const ap = job.aprcl;
+    const finalRes = {
+      ...data.result,
+      orbits: ap.orbits,
+      map: ap.map,
+      workers: ap.workers,
+      elapsed: performance.now() - job.started,
+    };
+    finishRun();
+    saveAndPresentPrimality(finalRes);
+    return;
+  }
+
   if (data.type === 'ecpp_preflight_ready' && activeJob.kind === 'primality') {
     const job = activeJob;
     if (data.preflight.done) {
@@ -1106,7 +1121,7 @@ function dispatchEcppSearch(job, phase2) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=25', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=26', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -1180,12 +1195,14 @@ function updateHint() {
     return;
   }
   if (m === 'ecpp') {
-    const est = bits > 700
-      ? ` Aviso (${bits}b): ECPP 1-thread em Wasm pode levar minutos; para auditar 1.024b instantaneamente use o Auditor abaixo ou APR-CL.`
-      : bits > 300
-        ? ` Estimativa (${bits}b): ~1–15 s em Rust Wasm.`
-        : ' Estimativa: fração de segundo gerando cadeia compacta de curvas CM.';
-    $('method-hint').textContent = 'ECPP Atkin–Morain / Goldwasser–Kilian com 420 polinômios de Hilbert (h ≤ 8) em Rust WebAssembly.' + est;
+    const est = bits > 1500
+      ? ` Aviso (${bits}b): ECPP em Wasm pode levar minutos; para auditar 2.048b rapidamente use o Auditor abaixo ou APR-CL.`
+      : bits > 700
+        ? ` Estimativa (${bits}b): ~10–60 s em Rust Wasm multi-worker.`
+        : bits > 300
+          ? ` Estimativa (${bits}b): ~1–10 s em Rust Wasm multi-worker.`
+          : ' Estimativa: fração de segundo gerando cadeia compacta de curvas CM.';
+    $('method-hint').textContent = 'ECPP Atkin–Morain / Goldwasser–Kilian com 1.638 discriminantes (Hilbert + Weber) e ECM em Rust WebAssembly multi-worker.' + est;
     return;
   }
   if (m === 'phi-opt') {
@@ -1961,7 +1978,7 @@ function handleCertWorkerMessage(worker, { data }) {
 
 function ensureCertWorkers(count = 1) {
   while (certWorkers.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=25', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=26', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleCertWorkerMessage(worker, event));
     const onFail = () => {
       if (!certWorkers.includes(worker)) return;

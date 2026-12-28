@@ -23,7 +23,7 @@ import {
   ecppFinalizeWasm,
   setWasmProgressHandler,
   setWasmModule,
-} from './cyclotomic_wasm.mjs?v=25';
+} from './cyclotomic_wasm.mjs?v=26';
 import {
   runShor,
   recoverRsaFromFactors,
