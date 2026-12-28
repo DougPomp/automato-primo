@@ -8,6 +8,7 @@ mod cert;
 mod ecpp;
 mod hilbert_table;
 mod orbits;
+mod platform;
 
 use aks_cyclotomic::{prove_polynomial, PolyMode, PolyResult};
 use aprcl::{prove_aprcl, AprclResult};

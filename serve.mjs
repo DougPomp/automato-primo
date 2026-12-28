@@ -15,6 +15,7 @@ const types = {
   '.png': 'image/png',
   '.pdf': 'application/pdf',
   '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
 };
 
 const server = http.createServer((req, res) => {

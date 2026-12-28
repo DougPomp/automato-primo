@@ -9,7 +9,7 @@ use crate::bigint::{jacobi_symbol, BigUint, MontCtx};
 use crate::hilbert_table::{HilbertEntry, HILBERT_TABLE};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
+use crate::platform::Timer;
 
 #[derive(Clone, Debug)]
 pub struct EcppStep {
@@ -934,52 +934,48 @@ fn find_steps_parallel(
     let n_threads = threads.max(1).min(HILBERT_TABLE.len());
     let found_strong = &AtomicBool::new(false);
 
-    std::thread::scope(|scope| {
-        for _ in 0..n_threads {
-            scope.spawn(move || {
-                let mut local_hits = Vec::new();
-                let mut local_fb = Vec::new();
-                loop {
-                    if allow_early_stop && found_strong.load(Ordering::Relaxed) {
-                        break;
-                    }
-                    let idx = next_idx.fetch_add(1, Ordering::Relaxed);
-                    if idx >= HILBERT_TABLE.len() {
-                        break;
-                    }
-                    let entry = &HILBERT_TABLE[idx];
-                    if jacobi_symbol(entry.d, n) != 1 {
-                        continue;
-                    }
-                    let Some((u, v)) = cornacchia(entry.d, n) else {
-                        continue;
-                    };
-                    for m in candidate_orders(n, entry.d, &u, &v) {
-                        if m.is_zero() {
-                            continue;
-                        }
-                        let (k, q) = strip_small_batched(&m, batches);
-                        if !satisfies_ecpp_bound(&q, n) || k < BigUint::from_u64(2) {
-                            continue;
-                        }
-                        if is_probable_prime_mr(&q) {
-                            let big_drop = k.bit_len() >= 16;
-                            local_hits.push((k, m, q, idx));
-                            if big_drop && entry.deg <= 4 {
-                                found_strong.store(true, Ordering::Relaxed);
-                            }
-                        } else {
-                            local_fb.push((k, m, q, idx));
-                        }
-                    }
+    crate::platform::run_parallel(n_threads, |_| {
+        let mut local_hits = Vec::new();
+        let mut local_fb = Vec::new();
+        loop {
+            if allow_early_stop && found_strong.load(Ordering::Relaxed) {
+                break;
+            }
+            let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+            if idx >= HILBERT_TABLE.len() {
+                break;
+            }
+            let entry = &HILBERT_TABLE[idx];
+            if jacobi_symbol(entry.d, n) != 1 {
+                continue;
+            }
+            let Some((u, v)) = cornacchia(entry.d, n) else {
+                continue;
+            };
+            for m in candidate_orders(n, entry.d, &u, &v) {
+                if m.is_zero() {
+                    continue;
                 }
-                if !local_hits.is_empty() {
-                    hits_out.lock().unwrap().extend(local_hits);
+                let (k, q) = strip_small_batched(&m, batches);
+                if !satisfies_ecpp_bound(&q, n) || k < BigUint::from_u64(2) {
+                    continue;
                 }
-                if !local_fb.is_empty() {
-                    fb_out.lock().unwrap().extend(local_fb);
+                if is_probable_prime_mr(&q) {
+                    let big_drop = k.bit_len() >= 16;
+                    local_hits.push((k, m, q, idx));
+                    if big_drop && entry.deg <= 4 {
+                        found_strong.store(true, Ordering::Relaxed);
+                    }
+                } else {
+                    local_fb.push((k, m, q, idx));
                 }
-            });
+            }
+        }
+        if !local_hits.is_empty() {
+            hits_out.lock().unwrap().extend(local_hits);
+        }
+        if !local_fb.is_empty() {
+            fb_out.lock().unwrap().extend(local_fb);
         }
     });
 
@@ -998,39 +994,35 @@ fn find_steps_parallel(
         let rho_hits = &rho_hits_mutex;
         let nt = threads.max(1).min(fbs.len().max(1));
 
-        std::thread::scope(|scope| {
-            for _ in 0..nt {
-                scope.spawn(move || {
-                    let mut local = Vec::new();
-                    loop {
-                        if rho_found.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        let i = fb_idx.fetch_add(1, Ordering::Relaxed);
-                        if i >= fb_ref.len() {
-                            break;
-                        }
-                        let (ref k, ref m, ref q_comp, idx) = fb_ref[i];
-                        if let Some(f) = pollard_rho_quick(q_comp, 8000) {
-                            let other = q_comp.div_rem(&f).0;
-                            let (ck, cq) = if other > f {
-                                (k.mul(&f), other)
-                            } else {
-                                (k.mul(&other), f)
-                            };
-                            if ck >= BigUint::from_u64(2)
-                                && satisfies_ecpp_bound(&cq, n)
-                                && is_probable_prime_mr(&cq)
-                            {
-                                local.push((ck, m.clone(), cq, idx));
-                                rho_found.store(true, Ordering::Relaxed);
-                            }
-                        }
+        crate::platform::run_parallel(nt, |_| {
+            let mut local = Vec::new();
+            loop {
+                if rho_found.load(Ordering::Relaxed) {
+                    break;
+                }
+                let i = fb_idx.fetch_add(1, Ordering::Relaxed);
+                if i >= fb_ref.len() {
+                    break;
+                }
+                let (ref k, ref m, ref q_comp, idx) = fb_ref[i];
+                if let Some(f) = pollard_rho_quick(q_comp, 8000) {
+                    let other = q_comp.div_rem(&f).0;
+                    let (ck, cq) = if other > f {
+                        (k.mul(&f), other)
+                    } else {
+                        (k.mul(&other), f)
+                    };
+                    if ck >= BigUint::from_u64(2)
+                        && satisfies_ecpp_bound(&cq, n)
+                        && is_probable_prime_mr(&cq)
+                    {
+                        local.push((ck, m.clone(), cq, idx));
+                        rho_found.store(true, Ordering::Relaxed);
                     }
-                    if !local.is_empty() {
-                        rho_hits.lock().unwrap().extend(local);
-                    }
-                });
+                }
+            }
+            if !local.is_empty() {
+                rho_hits.lock().unwrap().extend(local);
             }
         });
         hits = rho_hits_mutex.into_inner().unwrap();
@@ -1090,7 +1082,7 @@ fn ecpp_downrun(
 
 /// Certifica `n` via ECPP com base < 2^64 provada incondicionalmente por APR-CL.
 pub fn prove_ecpp(n: &BigUint, threads: usize) -> EcppResult {
-    let t0 = Instant::now();
+    let t0 = Timer::now();
     if *n < BigUint::from_u64(2) {
         return EcppResult::Failed {
             details: "Primalidade definida para inteiros >= 2.".to_string(),
@@ -1104,7 +1096,7 @@ pub fn prove_ecpp(n: &BigUint, threads: usize) -> EcppResult {
                     n: n.clone(),
                     steps: Vec::new(),
                     base_prime: n.clone(),
-                    prove_ms: t0.elapsed().as_secs_f64() * 1000.0,
+                    prove_ms: t0.elapsed_ms(),
                 },
             }
         } else {
@@ -1134,7 +1126,7 @@ pub fn prove_ecpp(n: &BigUint, threads: usize) -> EcppResult {
     // Prova deterministica incondicional da base < 2^64 via APR-CL (~2 ms)
     match prove_aprcl(&base_prime, 1) {
         AprclResult::Prime { .. } => {
-            let prove_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let prove_ms = t0.elapsed_ms();
             let details = format!(
                 "Primo certificado via ECPP ({} etapas, base {} bits provada por APR-CL) em {:.2} ms.",
                 steps.len(),

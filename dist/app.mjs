@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs?v=19';
+import { initTourView } from './tour.mjs?v=20';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -22,6 +22,9 @@ const integers = new Intl.NumberFormat('pt-BR');
 const methods = {
   rapido: 'Teste rápido',
   grh: 'Miller–Bach · GRH (2026)',
+  aprcl: 'APR-CL · Rust Wasm',
+  ecpp: 'ECPP · Rust Wasm',
+  'phi-opt': 'Ciclotômico Φᵣ · Rust Wasm',
   ciclotomico: 'Ciclotômico Φᵣ · Lenstra',
   reciprocos: 'Pares recíprocos',
   aks: 'AKS clássico',
@@ -408,7 +411,7 @@ function handleWorkerMessage(worker, { data }) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=18', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=21', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -453,6 +456,31 @@ function updateHint() {
     return;
   }
   const bits = currentInputBits();
+  if (m === 'aprcl') {
+    const est = bits > 1500
+      ? ` Estimativa (${bits}b): ~10–120 s (1 thread Wasm).`
+      : bits > 700
+        ? ` Estimativa (${bits}b): ~5–15 s em Rust Wasm.`
+        : bits > 300
+          ? ` Estimativa (${bits}b): ~0,5–2 s em Rust Wasm.`
+          : ' Estimativa: instantâneo (< 100 ms) em Rust Wasm.';
+    $('method-hint').textContent = 'APR-CL v3 por Somas de Jacobi em ℤ_N[ζ_{p^k}] (incondicional, sem GRH) compilado para WebAssembly puro.' + est;
+    return;
+  }
+  if (m === 'ecpp') {
+    const est = bits > 700
+      ? ` Aviso (${bits}b): ECPP 1-thread em Wasm pode levar minutos; para auditar 1.024b instantaneamente use o Auditor abaixo ou APR-CL.`
+      : bits > 300
+        ? ` Estimativa (${bits}b): ~1–15 s em Rust Wasm.`
+        : ' Estimativa: fração de segundo gerando cadeia compacta de curvas CM.';
+    $('method-hint').textContent = 'ECPP Atkin–Morain / Goldwasser–Kilian com 420 polinômios de Hilbert (h ≤ 8) em Rust WebAssembly.' + est;
+    return;
+  }
+  if (m === 'phi-opt') {
+    const est = bits > 40 ? ` ⚠ Alto custo (${bits}b): prefira APR-CL acima de 40 bits.` : '';
+    $('method-hint').textContent = 'Anel ciclotômico irredutível Φᵣ(X) com cota combinatória assimétrica (p < √N) e pares recíprocos em Rust Wasm.' + est;
+    return;
+  }
   if (m === 'ciclotomico') {
     const est = bits > 48
       ? ` ⚠ Alto custo (${bits} bits): prova incondicional em JS pode levar minutos ou horas; prefira "Teste rápido" ou "Miller–Bach · GRH".`
@@ -501,7 +529,11 @@ function methodLabel(result) {
   if (result.reason === 'lucas_lehmer') return 'Lucas–Lehmer';
   if (result.reason === 'fast_small') return 'Verificação direta';
   if (result.reason === 'residuo_r8') return result.factor ? 'Órbita r = 8 · Fator MDC' : 'Observador r = 8';
-  if (result.reason === 'residuo_orbita_d' || result.reason === 'divisor_orbita_d') return 'Órbita Ortogonal R_D';
+  if (result.reason === 'residuo_orbita_d' || result.reason === 'divisor_orbita_d' || result.reason === 'orbita_rd') return 'Órbita Ortogonal R_D';
+  if (result.reason === 'orbita_r8') return result.factor ? 'Órbita r = 8 · Fator MDC' : 'Observador r = 8';
+  if (result.reason === 'aprcl_jacobi') return 'APR-CL · Rust Wasm';
+  if (result.reason === 'ecpp_cm') return 'ECPP · Rust Wasm';
+  if (result.reason === 'poly_cert') return 'Ciclotômico Φᵣ · Wasm';
   if (result.reason === 'potencia_perfeita_orbita') return 'Quadrado Perfeito · Órbita';
   if (result.reason === 'congruencias_ciclotomicas') return result.workers > 1 ? `Ciclotômico Φᵣ · ${result.workers} núcleos` : 'Ciclotômico Φᵣ · Lenstra';
   if (['dois', 'par', 'menor_que_dois'].includes(result.reason)) return 'Verificação direta';
@@ -710,6 +742,17 @@ function finalizePrimality(res) {
     const fc = result.map.first ?? result.map.cells[0];
     $('cell-info').textContent = `Célula k = ${fc.index} · resíduo = ${formatN(fc.value)}${result.map.first ? ' · primeira ativa' : ''}`;
   }
+  const certBar = $('cert-export-bar');
+  if (result.certJson) {
+    certBar.hidden = false;
+    const kb = (result.certJson.length / 1024).toFixed(2).replace('.', ',');
+    $('cert-export-info').textContent = `${methodLabel(result)} · ${kb} KB JSON (schema automato-primo-cert-v1)`;
+    certBar.dataset.certJson = result.certJson;
+    certBar.dataset.certName = `automato_${result.method}_${BigInt(result.n).toString(2).length}b.json`;
+  } else {
+    certBar.hidden = true;
+    delete certBar.dataset.certJson;
+  }
   paintLabStageCards(stages, -1, 100);
   const tagParts = ['r = 8'];
   if (result.orbits?.rd?.d) tagParts.push(`D = ${result.orbits.rd.d}`);
@@ -880,8 +923,9 @@ function startPrimality() {
     if (activeJob?.kind === 'primality') $('duration').textContent = duration(performance.now() - activeJob.started);
   }, 400);
   try {
+    const useWasm = ['aprcl', 'ecpp', 'phi-opt'].includes(method);
     const useMultiWorker = ['ciclotomico', 'reciprocos', 'aks', 'sinais'].includes(method);
-    ensureWorker().postMessage({ id, task: useMultiWorker ? 'poly_prepare' : 'primality', n, method });
+    ensureWorker().postMessage({ id, task: useWasm ? 'wasm_prove' : (useMultiWorker ? 'poly_prepare' : 'primality'), n, method });
   } catch {
     stopActive('error', 'O navegador não conseguiu iniciar o cálculo local.', true);
   }
@@ -909,10 +953,176 @@ $('switch-fast').addEventListener('click', () => {
 });
 presetButtons.forEach(button => button.addEventListener('click', () => {
   input.value = formatN(button.dataset.example);
+  if (button.dataset.method) methodSelect.value = button.dataset.method;
   updateHint();
   startPrimality();
 }));
 $('clear-history').addEventListener('click', () => { history.length = 0; showHistory(); });
+
+/* ==================== AUDITOR INDEPENDENTE DE CERTIFICADOS JSON (WASM) ==================== */
+let certWorker = null;
+let certRunId = 0;
+let certClock = null;
+let certStarted = 0;
+
+function ensureCertWorker() {
+  if (certWorker) return certWorker;
+  certWorker = new Worker(new URL('./worker.mjs?v=21', import.meta.url), { type: 'module' });
+  certWorker.addEventListener('message', ({ data }) => {
+    if (data.type !== 'cert_verified' || data.id !== certRunId) return;
+    clearInterval(certClock);
+    certClock = null;
+    $('cert-verify-btn').disabled = false;
+    $('cert-status-note').textContent = '';
+    const box = $('cert-verify-box');
+    box.hidden = false;
+    box.classList.toggle('is-valid', Boolean(data.verification.valid));
+    box.classList.toggle('is-invalid', !data.verification.valid);
+    $('cert-verify-verdict').textContent = data.verification.valid ? '✓ VÁLIDO (Prova aceita)' : '✕ INVÁLIDO (Prova rejeitada)';
+    $('cert-verify-time').textContent = `Auditoria Wasm: ${duration(data.elapsed)}`;
+    $('cert-verify-msg').textContent = data.verification.message;
+    renderEcppChain($('cert-json-input').value);
+  });
+  certWorker.addEventListener('error', () => {
+    clearInterval(certClock);
+    certClock = null;
+    $('cert-verify-btn').disabled = false;
+    $('cert-status-note').textContent = 'Erro no Worker do Auditor.';
+  });
+  return certWorker;
+}
+
+function renderEcppChain(rawJson) {
+  const wrap = $('cert-ecpp-chain');
+  const container = $('cert-ecpp-chain-pills');
+  container.replaceChildren();
+  try {
+    const obj = JSON.parse(rawJson);
+    if (obj.method !== 'ecpp' || !Array.isArray(obj.steps)) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    const maxShown = 18;
+    const steps = obj.steps;
+    const appendPill = (text, isBase = false) => {
+      const span = document.createElement('span');
+      span.className = isBase ? 'ecpp-pill is-base' : 'ecpp-pill';
+      span.textContent = text;
+      container.append(span);
+    };
+    const show = steps.length <= maxShown ? steps : [...steps.slice(0, 10), null, ...steps.slice(-6)];
+    for (const st of show) {
+      if (st === null) {
+        appendPill(`… +${steps.length - 16} curvas …`);
+        continue;
+      }
+      const bits = BigInt(st.n).toString(2).length;
+      appendPill(`${bits}b (D=${st.d})`);
+    }
+    if (obj.base_prime) {
+      const bBits = BigInt(obj.base_prime).toString(2).length;
+      appendPill(`Base ${bBits}b · APR-CL`, true);
+    }
+  } catch {
+    wrap.hidden = true;
+  }
+}
+
+function runCertAudit(rawJson = null) {
+  const json = (rawJson ?? $('cert-json-input').value).trim();
+  if (!json) {
+    $('cert-status-note').textContent = 'Cole ou selecione um certificado JSON primeiro.';
+    return;
+  }
+  const id = ++certRunId;
+  certStarted = performance.now();
+  $('cert-verify-btn').disabled = true;
+  $('cert-status-note').textContent = 'Auditando em Rust Wasm…';
+  clearInterval(certClock);
+  certClock = setInterval(() => {
+    $('cert-status-note').textContent = `Auditando… ${duration(performance.now() - certStarted)}`;
+  }, 150);
+  ensureCertWorker().postMessage({ id, task: 'wasm_verify', json });
+}
+
+async function loadCertPreset(url, btn = null) {
+  document.querySelectorAll('[data-cert-url]').forEach(el => el.classList.toggle('is-active', el === btn));
+  $('cert-status-note').textContent = 'Carregando certificado…';
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    $('cert-json-input').value = text;
+    runCertAudit(text);
+  } catch (err) {
+    $('cert-status-note').textContent = `Falha ao carregar: ${err.message}`;
+  }
+}
+
+document.querySelectorAll('[data-cert-url]').forEach(btn => {
+  btn.addEventListener('click', () => loadCertPreset(btn.dataset.certUrl, btn));
+});
+$('cert-file-input')?.addEventListener('change', async e => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const text = await file.text();
+  $('cert-json-input').value = text;
+  document.querySelectorAll('[data-cert-url]').forEach(el => el.classList.remove('is-active'));
+  runCertAudit(text);
+  e.target.value = '';
+});
+$('cert-verify-btn')?.addEventListener('click', () => runCertAudit());
+$('cert-tamper-btn')?.addEventListener('click', () => {
+  const cur = $('cert-json-input').value;
+  if (!cur.trim()) {
+    $('cert-status-note').textContent = 'Carregue um certificado antes de adulterar.';
+    return;
+  }
+  const flip = (_, k, d0, rest) => `"${k}": "${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`;
+  let tampered = cur.replace(/"(px)": "(\d)(\d*)"/, flip);
+  if (tampered === cur) tampered = cur.replace(/"root_h": (\d)(\d*)/, (_, d0, rest) => `"root_h": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
+  if (tampered === cur) tampered = cur.replace(/"bases": \["(\d)(\d*)"/, (_, d0, rest) => `"bases": ["${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`);
+  if (tampered === cur) tampered = cur.replace(/"n": "(\d)(\d+)"/, (_, d0, rest) => `"n": "${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`);
+  $('cert-json-input').value = tampered;
+  runCertAudit(tampered);
+});
+$('cert-clear-btn')?.addEventListener('click', () => {
+  $('cert-json-input').value = '';
+  $('cert-verify-box').hidden = true;
+  $('cert-ecpp-chain').hidden = true;
+  $('cert-status-note').textContent = '';
+  document.querySelectorAll('[data-cert-url]').forEach(el => el.classList.remove('is-active'));
+});
+$('cert-audit-now')?.addEventListener('click', () => {
+  const json = $('cert-export-bar').dataset.certJson;
+  if (!json) return;
+  $('cert-json-input').value = json;
+  document.querySelectorAll('[data-cert-url]').forEach(el => el.classList.remove('is-active'));
+  $('cert-auditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  runCertAudit(json);
+});
+$('cert-download')?.addEventListener('click', () => {
+  const json = $('cert-export-bar').dataset.certJson;
+  if (!json) return;
+  const blob = new Blob([json], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = $('cert-export-bar').dataset.certName || 'certificado_automato.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+});
+$('cert-copy')?.addEventListener('click', async () => {
+  const json = $('cert-export-bar').dataset.certJson;
+  if (!json) return;
+  try {
+    await navigator.clipboard.writeText(json);
+    $('cert-copy').textContent = 'Copiado!';
+    setTimeout(() => { $('cert-copy').textContent = 'Copiar JSON'; }, 1400);
+  } catch {
+    $('cert-copy').textContent = 'Falha ao copiar';
+  }
+});
 
 /* ==================== ABA 3: RSA & SHOR (3 CENÁRIOS + WEBGPU) ==================== */
 const SCENARIOS = {

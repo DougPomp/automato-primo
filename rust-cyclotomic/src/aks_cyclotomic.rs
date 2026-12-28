@@ -800,42 +800,41 @@ pub fn prove_polynomial(n: &BigUint, mode: PolyMode, threads: usize) -> PolyResu
     let mont_ctx_ref = mont_ctx.as_ref();
     let r_usize = r as usize;
 
-    std::thread::scope(|scope| {
-        let chunk_size = bases.len().div_ceil(n_threads);
-        for chunk in bases.chunks(chunk_size) {
-            scope.spawn(move || {
-                for a in chunk {
-                    if found_composite.load(Ordering::Relaxed) {
-                        return;
-                    }
-                    let res = if let Some(m64) = mont_u64 {
-                        witness_poly_u64(m64, n.limbs[0], r_usize, a.to_u64().unwrap(), cyclotomic)
-                    } else {
-                        witness_poly_big(mont_ctx_ref.unwrap(), r_usize, a, cyclotomic)
+    let chunk_size = bases.len().div_ceil(n_threads);
+    let bases_ref = &bases;
+    let active_chunks = bases_ref.chunks(chunk_size).len();
+    crate::platform::run_parallel(active_chunks, |tid| {
+        let chunk = bases_ref.chunks(chunk_size).nth(tid).unwrap();
+        for a in chunk {
+            if found_composite.load(Ordering::Relaxed) {
+                return;
+            }
+            let res = if let Some(m64) = mont_u64 {
+                witness_poly_u64(m64, n.limbs[0], r_usize, a.to_u64().unwrap(), cyclotomic)
+            } else {
+                witness_poly_big(mont_ctx_ref.unwrap(), r_usize, a, cyclotomic)
+            };
+            if let Some((cell, residue, factor)) = res {
+                if !found_composite.swap(true, Ordering::SeqCst) {
+                    let details = match &factor {
+                        Some(f) => format!(
+                            "Base a={} violou congruencia na celula {} (resto {}) e MDC revelou fator {}",
+                            a, cell, residue, f
+                        ),
+                        None => format!(
+                            "Base a={} violou congruencia na celula {} (resto {})",
+                            a, cell, residue
+                        ),
                     };
-                    if let Some((cell, residue, factor)) = res {
-                        if !found_composite.swap(true, Ordering::SeqCst) {
-                            let details = match &factor {
-                                Some(f) => format!(
-                                    "Base a={} violou congruencia na celula {} (resto {}) e MDC revelou fator {}",
-                                    a, cell, residue, f
-                                ),
-                                None => format!(
-                                    "Base a={} violou congruencia na celula {} (resto {})",
-                                    a, cell, residue
-                                ),
-                            };
-                            *witness_out.lock().unwrap() = Some(PolyResult::Composite {
-                                mode,
-                                reason: "congruencia_polinomial",
-                                factor,
-                                details,
-                            });
-                        }
-                        return;
-                    }
+                    *witness_out.lock().unwrap() = Some(PolyResult::Composite {
+                        mode,
+                        reason: "congruencia_polinomial",
+                        factor,
+                        details,
+                    });
                 }
-            });
+                return;
+            }
         }
     });
 

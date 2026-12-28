@@ -6,6 +6,7 @@ import {
 } from './engine.mjs';
 import { fastDecide, grhDecide } from './fast.mjs';
 import { mapCells } from './mapa.mjs';
+import { proveCyclotomicWasm, verifyCertificateWasm } from './cyclotomic_wasm.mjs?v=20';
 import {
   runShor,
   recoverRsaFromFactors,
@@ -20,7 +21,7 @@ let activeSieveId = 0;
 let activePolyId = 0;
 let activeOrbitId = 0;
 
-self.onmessage = ({ data }) => {
+self.onmessage = async ({ data }) => {
   const { id, task = 'primality', n: raw, method } = data;
 
   if (task === 'siqs_stop') {
@@ -48,6 +49,64 @@ self.onmessage = ({ data }) => {
   };
 
   try {
+    if (task === 'wasm_verify') {
+      progress({ stage: 'Auditando certificado em Rust WebAssembly…' });
+      const verification = await verifyCertificateWasm(data.json);
+      self.postMessage({
+        type: 'cert_verified',
+        id,
+        verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_prove') {
+      const n = BigInt(raw);
+      let result;
+      let orbits = null;
+      if (n < 2n) {
+        result = { status: 'outside', reason: 'menor_que_dois', details: 'A primalidade está definida para inteiros a partir de 2.', certJson: null };
+      } else if (n === 2n) {
+        result = { status: 'prime', reason: 'dois', details: '2 é o único número primo par.', certJson: null };
+      } else if (n % 2n === 0n) {
+        result = { status: 'composite', reason: 'par', details: 'O número é par e maior que 2.', factor: '2', certJson: null };
+      } else {
+        progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
+        orbits = observeOrbits(n);
+        if (orbits.status === 'composite') {
+          result = { ...orbits, certJson: null };
+        } else {
+          const label = method === 'ecpp' ? 'ECPP (420 polinômios de Hilbert)' : method === 'phi-opt' ? 'Ciclotômico Φᵣ assimétrico' : 'APR-CL (Somas de Jacobi)';
+          progress({ stage: `Executando ${label} em Rust WebAssembly…` });
+          const wasmRes = await proveCyclotomicWasm(n.toString(), method);
+          result = {
+            status: wasmRes.status,
+            reason: wasmRes.reason,
+            details: wasmRes.details,
+            ...(wasmRes.factor ? { factor: wasmRes.factor } : {}),
+            certJson: wasmRes.cert_json || null,
+          };
+        }
+      }
+      progress({ stage: 'Calculando os resíduos do mapa' });
+      const map = mapCells(n);
+      self.postMessage({
+        type: 'result',
+        id,
+        result: {
+          ...result,
+          ...(orbits ? { orbits } : {}),
+          n: n.toString(),
+          method,
+          map,
+          bases: 0,
+          elapsed: performance.now() - started,
+        },
+      });
+      return;
+    }
+
     if (task === 'siqs_sieve') {
       activeSieveId = id;
       const ctx = initSiqsContext(raw);

@@ -17,7 +17,7 @@ use std::cmp::Ordering as CmpOrdering;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::Instant;
+use crate::platform::Timer;
 
 /// Tabela de parametros euclidianos suaves `t` cobrindo ate >4.360 bits (`e(t)^2 > N`).
 pub const T_TABLE: &[u64] = &[
@@ -1165,52 +1165,48 @@ pub fn verify_trial_powers_parallel(
     let e_odd_ref = &e_odd;
     let sqrt_ref = &sqrt_n;
 
-    std::thread::scope(|scope| {
-        let chunk = total_steps.div_ceil(n_threads as u64);
-        for tid in 0..n_threads {
-            let start = 1 + (tid as u64) * chunk;
-            if start >= t {
-                break;
-            }
-            let end = (start + chunk).min(t);
-            scope.spawn(move || {
-                let mut cur_odd = bctx_ref.pow_u64(n_mod_eodd_ref, start);
-                let mut cur_2s = mod_pow_u64(n_2s, start, 1u64 << s);
-                let mut next_odd = vec![0u64; bctx_ref.k];
+    let chunk = total_steps.div_ceil(n_threads as u64);
+    crate::platform::run_parallel(n_threads, |tid| {
+        let start = 1 + (tid as u64) * chunk;
+        if start >= t {
+            return;
+        }
+        let end = (start + chunk).min(t);
+        let mut cur_odd = bctx_ref.pow_u64(n_mod_eodd_ref, start);
+        let mut cur_2s = mod_pow_u64(n_2s, start, 1u64 << s);
+        let mut next_odd = vec![0u64; bctx_ref.k];
 
-                for i in start..end {
-                    if (i & 2047) == 0 && found.load(Ordering::Relaxed) {
-                        return;
+        for i in start..end {
+            if (i & 2047) == 0 && found.load(Ordering::Relaxed) {
+                return;
+            }
+            // Em forma normal (Barrett), comparar com sqrt(N) eh O(1) no limb de topo!
+            if MontCtx::cmp_slice_with_big(&cur_odd, sqrt_ref) != CmpOrdering::Greater {
+                let r_odd_low = cur_odd[0] & mask;
+                let u = (cur_2s.wrapping_sub(r_odd_low) & mask).wrapping_mul(e_odd_inv_2s) & mask;
+                let mut r_odd_big = BigUint {
+                    limbs: cur_odd.clone(),
+                };
+                r_odd_big.normalize();
+                let r_i = if u == 0 {
+                    r_odd_big
+                } else {
+                    r_odd_big.add(&e_odd_ref.mul_u64(u))
+                };
+                if r_i > BigUint::one()
+                    && r_i <= *sqrt_ref
+                    && !r_i.is_even()
+                    && n.rem(&r_i).is_zero()
+                {
+                    if !found.swap(true, Ordering::SeqCst) {
+                        *hit_out.lock().unwrap() = Some((i, r_i));
                     }
-                    // Em forma normal (Barrett), comparar com sqrt(N) eh O(1) no limb de topo!
-                    if MontCtx::cmp_slice_with_big(&cur_odd, sqrt_ref) != CmpOrdering::Greater {
-                        let r_odd_low = cur_odd[0] & mask;
-                        let u = (cur_2s.wrapping_sub(r_odd_low) & mask).wrapping_mul(e_odd_inv_2s) & mask;
-                        let mut r_odd_big = BigUint {
-                            limbs: cur_odd.clone(),
-                        };
-                        r_odd_big.normalize();
-                        let r_i = if u == 0 {
-                            r_odd_big
-                        } else {
-                            r_odd_big.add(&e_odd_ref.mul_u64(u))
-                        };
-                        if r_i > BigUint::one()
-                            && r_i <= *sqrt_ref
-                            && !r_i.is_even()
-                            && n.rem(&r_i).is_zero()
-                        {
-                            if !found.swap(true, Ordering::SeqCst) {
-                                *hit_out.lock().unwrap() = Some((i, r_i));
-                            }
-                            return;
-                        }
-                    }
-                    bctx_ref.mul_mod_into(&cur_odd, n_odd_ref, &mut next_odd);
-                    std::mem::swap(&mut cur_odd, &mut next_odd);
-                    cur_2s = cur_2s.wrapping_mul(n_2s) & mask;
+                    return;
                 }
-            });
+            }
+            bctx_ref.mul_mod_into(&cur_odd, n_odd_ref, &mut next_odd);
+            std::mem::swap(&mut cur_odd, &mut next_odd);
+            cur_2s = cur_2s.wrapping_mul(n_2s) & mask;
         }
     });
 
@@ -1218,7 +1214,7 @@ pub fn verify_trial_powers_parallel(
 }
 
 pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
-    let t_total = Instant::now();
+    let t_total = Timer::now();
     if *n < BigUint::from_u64(2) {
         return AprclResult::Outside {
             details: "Primalidade definida para inteiros >= 2.".to_string(),
@@ -1252,7 +1248,7 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
         };
     }
 
-    let t_setup = Instant::now();
+    let t_setup = Timer::now();
     let (t, e, odd_qs) = match choose_t(n) {
         Ok(v) => v,
         Err(msg) => return AprclResult::Outside { details: msg },
@@ -1312,10 +1308,10 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
         }
     }
     tasks.sort_by(|a, b| ring_degree(b.0, b.1).cmp(&ring_degree(a.0, a.1)));
-    let setup_ms = t_setup.elapsed().as_secs_f64() * 1000.0;
+    let setup_ms = t_setup.elapsed_ms();
 
     // Passo 3: Somas de Jacobi em paralelo (LPT)
-    let t_jacobi = Instant::now();
+    let t_jacobi = Timer::now();
     let n_threads = threads.max(1).min(tasks.len().max(1));
     let failed = &AtomicBool::new(false);
     let next_idx = &AtomicUsize::new(0);
@@ -1326,34 +1322,30 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
     let ctx_ref = &ctx;
     let tasks_ref = &tasks;
 
-    std::thread::scope(|scope| {
-        for _ in 0..n_threads {
-            scope.spawn(move || {
-                let mut local = Vec::new();
-                loop {
-                    if failed.load(Ordering::Relaxed) {
-                        return;
+    crate::platform::run_parallel(n_threads, |_| {
+        let mut local = Vec::new();
+        loop {
+            if failed.load(Ordering::Relaxed) {
+                return;
+            }
+            let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+            if idx >= tasks_ref.len() {
+                break;
+            }
+            let (p, k, q) = tasks_ref[idx];
+            match run_jacobi_check(n, ctx_ref, p, k, q, false) {
+                Ok(rec) => local.push(rec),
+                Err(comp) => {
+                    if !failed.swap(true, Ordering::SeqCst) {
+                        *fail_out.lock().unwrap() = Some(comp);
                     }
-                    let idx = next_idx.fetch_add(1, Ordering::Relaxed);
-                    if idx >= tasks_ref.len() {
-                        break;
-                    }
-                    let (p, k, q) = tasks_ref[idx];
-                    match run_jacobi_check(n, ctx_ref, p, k, q, false) {
-                        Ok(rec) => local.push(rec),
-                        Err(comp) => {
-                            if !failed.swap(true, Ordering::SeqCst) {
-                                *fail_out.lock().unwrap() = Some(comp);
-                            }
-                            return;
-                        }
-                    }
+                    return;
                 }
-                records_out.lock().unwrap().extend(local);
-            });
+            }
         }
+        records_out.lock().unwrap().extend(local);
     });
-    let jacobi_ms = t_jacobi.elapsed().as_secs_f64() * 1000.0;
+    let jacobi_ms = t_jacobi.elapsed_ms();
 
     if let Some(comp) = fail_mutex.into_inner().unwrap() {
         return comp;
@@ -1368,7 +1360,7 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
     }
 
     // Passo 4: Completa lp[p] = true
-    let t_lp = Instant::now();
+    let t_lp = Timer::now();
     for &p in &p_factors_of_t {
         if *lp.get(&p).unwrap_or(&false) {
             continue;
@@ -1420,12 +1412,12 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
             };
         }
     }
-    let lp_extra_ms = t_lp.elapsed().as_secs_f64() * 1000.0;
+    let lp_extra_ms = t_lp.elapsed_ms();
 
     all_records.sort_by_key(|r| (r.is_extra_lp, r.p, r.q, r.k));
 
     // Passo 5: Teste final paralelo via Barrett + CRT r_i = N^i mod e(t)
-    let t_s5 = Instant::now();
+    let t_s5 = Timer::now();
     if let Some((i, f)) = verify_trial_powers_parallel(n, t, &e, threads) {
         return AprclResult::Composite {
             reason: "divisor_potencia_e",
@@ -1433,8 +1425,8 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
             details: format!("Potencia N^{} mod e(t) = {} divide N.", i, f),
         };
     }
-    let step5_ms = t_s5.elapsed().as_secs_f64() * 1000.0;
-    let total_ms = t_total.elapsed().as_secs_f64() * 1000.0;
+    let step5_ms = t_s5.elapsed_ms();
+    let total_ms = t_total.elapsed_ms();
 
     let lp_vec: Vec<(u64, bool)> = p_factors_of_t
         .iter()
@@ -1603,18 +1595,18 @@ mod internal_tests {
             sqr_raw_limbs(&a, &mut wide);
             let mut out = vec![0u64; k];
             let iters = 2000usize;
-            let t0 = Instant::now();
+            let t0 = Timer::now();
             for _ in 0..iters {
                 ctx.redc_wide_schoolbook(&wide, &mut out);
                 std::hint::black_box(&out);
             }
-            let sb_us = t0.elapsed().as_secs_f64() * 1e6 / iters as f64;
-            let t1 = Instant::now();
+            let sb_us = t0.elapsed_ms() * 1e3 / iters as f64;
+            let t1 = Timer::now();
             for _ in 0..iters {
                 ctx.redc_wide_karatsuba(&wide, &mut out);
                 std::hint::black_box(&out);
             }
-            let ka_us = t1.elapsed().as_secs_f64() * 1e6 / iters as f64;
+            let ka_us = t1.elapsed_ms() * 1e3 / iters as f64;
             eprintln!("REDC k={k} ({}b): schoolbook={sb_us:.2}us karatsuba={ka_us:.2}us", k * 64);
         }
         // Step 5 microbench: Barrett vs Mont+from_mont_into
@@ -1630,26 +1622,26 @@ mod internal_tests {
             let mut tmp_b = vec![0u64; k];
             let base_b = bctx.pow_u64(&base, 1);
             let iters = 5000usize;
-            let t0 = Instant::now();
+            let t0 = Timer::now();
             for _ in 0..iters {
                 bctx.mul_mod_into(&cur_b, &base_b, &mut tmp_b);
                 std::mem::swap(&mut cur_b, &mut tmp_b);
                 std::hint::black_box(&cur_b);
             }
-            let bar_us = t0.elapsed().as_secs_f64() * 1e6 / iters as f64;
+            let bar_us = t0.elapsed_ms() * 1e3 / iters as f64;
 
             let mut cur_m = mctx.to_mont(&base);
             let base_m = mctx.to_mont(&base);
             let mut tmp_m = vec![0u64; k];
             let mut from_m = vec![0u64; k];
-            let t1 = Instant::now();
+            let t1 = Timer::now();
             for _ in 0..iters {
                 mctx.from_mont_into(&cur_m, &mut from_m);
                 mctx.mul_into(&cur_m, &base_m, &mut tmp_m);
                 std::mem::swap(&mut cur_m, &mut tmp_m);
                 std::hint::black_box(&from_m);
             }
-            let mont_us = t1.elapsed().as_secs_f64() * 1e6 / iters as f64;
+            let mont_us = t1.elapsed_ms() * 1e3 / iters as f64;
             eprintln!("Step5 k={k}: barrett={bar_us:.2}us mont+from={mont_us:.2}us");
         }
     }

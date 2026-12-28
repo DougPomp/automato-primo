@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
-  <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, teste primalidade em 4 camadas animadas e quebre chaves RSA com QFT, Órbitas R_D e SIQS híbrido (WebGPU + Web Workers).">
-  <title>Autômato Primo · Primalidade, RSA &amp; Shor</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=12">
+  <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, certifique primos até 1.024+ bits via APR-CL/ECPP em Rust WebAssembly, audite certificados JSON e teste RSA &amp; Shor com WebGPU.">
+  <title>Autômato Primo · Primalidade, Certificação Wasm &amp; Shor</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -187,7 +187,7 @@
      </div>
      <div class="method-field">
       <label for="method">Camada 4 · Método de validação</label>
-      <div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="method" name="metodo" aria-describedby="method-hint"><option value="rapido" selected>Teste rápido (Exato ≤ 64b / MR32)</option><option value="grh">Miller–Bach · GRH (2026)</option><optgroup label="Provas polinomiais do Autômato (multi-core)"><option value="ciclotomico">Ciclotômico Φᵣ + Recíprocos (Lenstra)</option><option value="reciprocos">Pares recíprocos (r mínimo)</option><option value="aks">AKS clássico</option><option value="sinais">Sinais opostos</option></optgroup></select><svg class="ic chev"><use href="#i-chevron"/></svg></div>
+      <div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="method" name="metodo" aria-describedby="method-hint"><option value="rapido" selected>Teste rápido (Exato ≤ 64b / MR32)</option><option value="grh">Miller–Bach · GRH (2026)</option><optgroup label="Certificação Incondicional Rust Wasm (sem GRH)"><option value="aprcl">APR-CL · Somas de Jacobi (Wasm · até 2.048b+)</option><option value="ecpp">ECPP · Curvas Elípticas CM (Wasm · 420 Hilbert)</option><option value="phi-opt">Ciclotômico Φᵣ Assimétrico (Wasm · phi-opt)</option></optgroup><optgroup label="Provas polinomiais JS (multi-core)"><option value="ciclotomico">Ciclotômico Φᵣ + Recíprocos (Lenstra)</option><option value="reciprocos">Pares recíprocos (r mínimo)</option><option value="aks">AKS clássico</option><option value="sinais">Sinais opostos</option></optgroup></select><svg class="ic chev"><use href="#i-chevron"/></svg></div>
      </div>
      <button class="run" id="run" type="submit"><svg class="ic"><use id="run-icon" href="#i-play"/></svg><span id="run-label">Executar teste</span></button>
     </div>
@@ -199,10 +199,6 @@
       <div class="phenom-head"><b class="mono">35</b><span class="tag-warn">Visível</span></div>
       <small>Célula 5 = 7 direto na janela de Pascal.</small>
      </button>
-     <button type="button" data-example="1009" class="phenom-card">
-      <div class="phenom-head"><b class="mono">1.009</b><span class="tag-ok">Primo</span></div>
-      <small>Silêncio (0,0) em todas as 4 camadas.</small>
-     </button>
      <button type="button" data-example="1022117" class="phenom-card">
       <div class="phenom-head"><b class="mono">1.022.117</b><span class="tag-warn">Oculto</span></div>
       <small>Pascal 1..48 zera, mas r=8 extrai fator via MDC.</small>
@@ -211,9 +207,17 @@
       <div class="phenom-head"><b class="mono">162.401</b><span class="tag-err">Carmichael</span></div>
       <small>Engana Fermat e r=8; pego pelo anel R_D.</small>
      </button>
-     <button type="button" data-example="2147483647" class="phenom-card">
-      <div class="phenom-head"><b class="mono">M₃₁</b><span class="tag-ok">Mersenne</span></div>
-      <small>2³¹ − 1 · Primo de 31 bits certificado rápido.</small>
+     <button type="button" data-example="2147483647" data-method="phi-opt" class="phenom-card">
+      <div class="phenom-head"><b class="mono">M₃₁</b><span class="tag-ok">31b · Φᵣ</span></div>
+      <small>2³¹ − 1 · Prova incondicional phi-opt em Wasm.</small>
+     </button>
+     <button type="button" data-example="115792089237316195423570985008687907853269984665640564039457584007913129639747" data-method="ecpp" class="phenom-card">
+      <div class="phenom-head"><b class="mono">2²⁵⁶ − 189</b><span class="tag-ok">256b · ECPP</span></div>
+      <small>Curvas CM (420 Hilbert) gerando certificado JSON.</small>
+     </button>
+     <button type="button" data-example="179769313486231590772930519078902473361797697894230657273430081157732675805500963132708477322407536021120113879871393357658789768814416622492847430639474124377767893424865485276302219601246094119453082952085005768838150682342462881473913110540827237163350510684586298239947245938479716304835356329624224137111" data-method="aprcl" class="phenom-card">
+      <div class="phenom-head"><b class="mono">2¹⁰²⁴ − 105</b><span class="tag-ok">1.024b · APR-CL</span></div>
+      <small>Somas de Jacobi em Rust Wasm direto no browser.</small>
      </button>
     </div>
    </form>
@@ -245,6 +249,17 @@
     <div class="progress-labels"><span id="lab-progress-label">Preparando…</span><span id="lab-progress-pct" class="mono">0%</span></div>
     <div class="progress-track"><div id="lab-progress-bar"></div></div>
    </div>
+   <div id="cert-export-bar" hidden class="cert-export-bar">
+    <div class="cert-export-meta">
+     <span class="badge-lime mono">CERTIFICADO PRONTO</span>
+     <span id="cert-export-info" class="mono dim-note"></span>
+    </div>
+    <div class="cert-export-actions">
+     <button type="button" id="cert-audit-now" class="compact-primary-btn">Auditar agora (--verify)</button>
+     <button type="button" id="cert-download" class="cert-btn">Baixar .json</button>
+     <button type="button" id="cert-copy" class="cert-btn">Copiar JSON</button>
+    </div>
+   </div>
   </section>
 
   <div class="pipeline-grid" id="lab-pipeline" aria-label="Pipeline de 4 camadas"></div>
@@ -264,6 +279,43 @@
     <div class="map-footer"><span class="radar-note"><i class="dot-ok"></i>Alvo / Ressonância</span><span class="radar-note"><i class="dot-warn"></i>Desvio / Defeito detectado</span></div>
    </section>
   </div>
+
+  <section class="panel cert-auditor" id="cert-auditor" aria-labelledby="cert-auditor-title">
+   <div class="entry-header">
+    <div>
+     <div class="section-title"><svg class="ic accent"><use href="#i-prime"/></svg><h2 id="cert-auditor-title">Auditor Independente de Certificados JSON (Rust Wasm)</h2></div>
+     <p class="entry-sub">Cole, carregue ou selecione um certificado <b>APR-CL</b>, <b>ECPP</b> ou <b>phi-opt</b> para revalidar matematicamente do zero — ou simule uma adulteração de 1 dígito.</p>
+    </div>
+    <span class="hw-badge is-gpu mono">Zero servidor · --verify local</span>
+   </div>
+   <div class="cert-presets" role="group" aria-label="Certificados de demonstração">
+    <button type="button" data-cert-url="./certs/prime_128b_ecpp.json" class="preset-pill">128b ECPP · 0,6 KB</button>
+    <button type="button" data-cert-url="./certs/prime_256b_ecpp.json" class="preset-pill">256b ECPP · 2,6 KB</button>
+    <button type="button" data-cert-url="./certs/prime_512b_ecpp.json" class="preset-pill">512b ECPP · 9,3 KB</button>
+    <button type="button" data-cert-url="./certs/prime_1024b_ecpp.json" class="preset-pill is-active">1.024b ECPP · 39,6 KB</button>
+    <button type="button" data-cert-url="./certs/prime_256b_aprcl.json" class="preset-pill">256b APR-CL · 5,8 KB</button>
+    <label class="preset-pill cert-file-label" for="cert-file-input">Carregar .json</label>
+    <input id="cert-file-input" type="file" accept=".json,application/json" hidden>
+   </div>
+   <textarea id="cert-json-input" class="cert-textarea mono" spellcheck="false" rows="6" placeholder='Cole aqui o conteúdo de um certificado JSON (schema "automato-primo-cert-v1") ou clique em um dos exemplos acima...'></textarea>
+   <div class="cert-actions">
+    <button type="button" id="cert-verify-btn" class="compact-primary-btn cert-verify-run">Auditar Certificado (--verify)</button>
+    <button type="button" id="cert-tamper-btn" class="cert-btn cert-btn-warn">Simular Adulteração (1 dígito)</button>
+    <button type="button" id="cert-clear-btn" class="cert-btn">Limpar</button>
+    <span id="cert-status-note" class="dim-note mono"></span>
+   </div>
+   <div id="cert-verify-box" hidden class="cert-verify-box" aria-live="polite">
+    <div class="cert-verify-head">
+     <strong id="cert-verify-verdict" class="mono"></strong>
+     <span id="cert-verify-time" class="mono dim-note"></span>
+    </div>
+    <p id="cert-verify-msg"></p>
+    <div id="cert-ecpp-chain" hidden class="ecpp-chain-wrap">
+     <div class="ecpp-chain-title">Cadeia Goldwasser–Kilian (curvas elípticas CM decrescentes até a base APR-CL)</div>
+     <div id="cert-ecpp-chain-pills" class="ecpp-chain"></div>
+    </div>
+   </div>
+  </section>
 
   <section class="panel history-panel" aria-labelledby="history-title">
    <div class="section-title"><svg class="ic accent"><use href="#i-history"/></svg><h2 id="history-title">Histórico da sessão</h2><button class="text-button" type="button" id="clear-history">Limpar</button></div>
@@ -392,7 +444,8 @@
 <h3>O que significa “Provavelmente primo”?</h3><p>O teste rápido dá um resultado exato para inteiros positivos de até 64 bits. Acima dessa faixa, também consegue provar casos específicos, como certos números de Mersenne. Nos demais casos, o Miller–Rabin sorteia 32 bases. Se o número for composto, a chance de passar por todas é de no máximo 1 em 2⁶⁴. Quando uma base revela que o número é composto, o resultado é definitivo.</p>
 <h3>Como funcionam os Anéis, Órbitas e o Anel Ciclotômico Φᵣ?</h3><p>O <strong>Autômato Primo</strong> dobra a evolução aditiva em anéis fechados: primeiro na órbita primária <strong>r = 8 (ℤ_N[√2])</strong> e em uma órbita ortogonal <strong>R_D</strong> com símbolo de Jacobi <strong>(D/N) = −1</strong> (capturando pseudoprimos de Carmichael como <strong>162.401</strong> e extraindo fatores diretamente pelo <strong>MDC do resíduo</strong>, como 1.013 em 1.022.117). Na prova polinomial, o modo <strong>Ciclotômico Φᵣ + Recíprocos (Lenstra)</strong> substitui Xʳ − 1 pelo polinômio irredutível <strong>Φᵣ(X)</strong> e distribui as bases em paralelo pelos núcleos do seu navegador.</p>
 <h3>Como funciona a aceleração WebGPU + Web Workers no RSA &amp; Shor?</h3><p>Em navegadores compatíveis (Chrome/Edge em HTTPS ou localhost), o crivo quadrático <strong>SIQS</strong> executa um <em>compute shader</em> WGSL na GPU em paralelo com os <strong>Web Workers Wasm SIMD</strong> na CPU. Chaves com <strong>p + 1 suave</strong> de 256, 512, 1.024 e até <strong>2.048 bits</strong> caem em milissegundos pela órbita quadrática R_D (Williams p+1). Já semiprimos <strong>aleatórios fortes de 512–1.024 bits</strong> representam a fronteira real da criptografia clássica (o recorde acadêmico público para semiprimos gerais é 829 bits, obtido com milhares de anos-CPU em cluster) — aqui o crivo inicia de forma transparente mostrando a taxa real de polinômios/s e pode ser cancelado a qualquer momento.</p>
+<h3>Certificação Incondicional Rust Wasm (APR-CL, ECPP &amp; Auditor JSON)</h3><p>O motor <strong>rust-cyclotomic</strong> (zero dependências, 626 KB em WebAssembly puro) executa diretamente no navegador provas determinísticas sem depender da GRH: <strong>APR-CL</strong> (Somas de Jacobi em ℤ_N[ζ_{p^k}]), <strong>ECPP</strong> (420 polinômios de classe de Hilbert verificados) e <strong>phi-opt</strong> (cota assimétrica em Φᵣ). Todo primo certificado gera um arquivo JSON auditable localmente pelo <strong>Auditor Independente (--verify)</strong>; qualquer adulteração de 1 único dígito é imediatamente rejeitada.</p>
 <h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong>, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio.</p>
 <p>Todos os cálculos rodam neste navegador. Você pode interromper um teste a qualquer momento.</p></div></dialog>
 <noscript>Ative o JavaScript para executar o Autômato Primo neste navegador.</noscript>
-<script type="module" src="./app.mjs?v=19"></script></body></html>
+<script type="module" src="./app.mjs?v=21"></script></body></html>

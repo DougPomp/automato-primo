@@ -12,12 +12,14 @@ use crate::aprcl::{
 use crate::bigint::{BigUint, MontCtx};
 use crate::ecpp::{verify_ecpp_step, EcppCertData, EcppStep};
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-pub fn write_aprcl_cert(cert: &AprclCertData, path: &Path) -> Result<(), String> {
+pub fn format_aprcl_cert(cert: &AprclCertData) -> String {
     let mut s = String::new();
     s.push_str("{\n");
     s.push_str("  \"schema\": \"automato-primo-cert-v1\",\n");
@@ -66,7 +68,12 @@ pub fn write_aprcl_cert(cert: &AprclCertData, path: &Path) -> Result<(), String>
     }
     s.push_str("  ]\n");
     s.push_str("}\n");
+    s
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_aprcl_cert(cert: &AprclCertData, path: &Path) -> Result<(), String> {
+    let s = format_aprcl_cert(cert);
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|e| format!("Erro criando diretorio: {}", e))?;
@@ -75,7 +82,7 @@ pub fn write_aprcl_cert(cert: &AprclCertData, path: &Path) -> Result<(), String>
     fs::write(path, s).map_err(|e| format!("Erro gravando certificado: {}", e))
 }
 
-pub fn write_ecpp_cert(cert: &EcppCertData, path: &Path) -> Result<(), String> {
+pub fn format_ecpp_cert(cert: &EcppCertData) -> String {
     let mut s = String::new();
     s.push_str("{\n");
     s.push_str("  \"schema\": \"automato-primo-cert-v1\",\n");
@@ -95,7 +102,12 @@ pub fn write_ecpp_cert(cert: &EcppCertData, path: &Path) -> Result<(), String> {
     }
     s.push_str("  ]\n");
     s.push_str("}\n");
+    s
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_ecpp_cert(cert: &EcppCertData, path: &Path) -> Result<(), String> {
+    let s = format_ecpp_cert(cert);
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|e| format!("Erro criando diretorio: {}", e))?;
@@ -104,7 +116,7 @@ pub fn write_ecpp_cert(cert: &EcppCertData, path: &Path) -> Result<(), String> {
     fs::write(path, s).map_err(|e| format!("Erro gravando certificado ECPP: {}", e))
 }
 
-pub fn write_poly_cert(cert: &PolyCertData, path: &Path) -> Result<(), String> {
+pub fn format_poly_cert(cert: &PolyCertData) -> String {
     let mut s = String::new();
     s.push_str("{\n");
     s.push_str("  \"schema\": \"automato-primo-cert-v1\",\n");
@@ -139,7 +151,12 @@ pub fn write_poly_cert(cert: &PolyCertData, path: &Path) -> Result<(), String> {
     }
     s.push_str("]\n");
     s.push_str("}\n");
+    s
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_poly_cert(cert: &PolyCertData, path: &Path) -> Result<(), String> {
+    let s = format_poly_cert(cert);
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent).map_err(|e| format!("Erro criando diretorio: {}", e))?;
@@ -227,15 +244,14 @@ fn split_objects(section: &str) -> Vec<&str> {
     out
 }
 
-/// Verifica independentemente um certificado JSON salvo em disco.
-pub fn verify_certificate(path: &Path, threads: usize) -> Result<String, String> {
-    let json = fs::read_to_string(path).map_err(|e| format!("Erro lendo certificado: {}", e))?;
-    let schema = extract_str_field(&json, "schema")?;
+/// Verifica independentemente um certificado JSON a partir de string em memoria.
+pub fn verify_certificate_str(json: &str, threads: usize) -> Result<String, String> {
+    let schema = extract_str_field(json, "schema")?;
     if schema != "automato-primo-cert-v1" {
         return Err(format!("Schema desconhecido: {}", schema));
     }
-    let method = extract_str_field(&json, "method")?;
-    let n_str = extract_str_field(&json, "n")?;
+    let method = extract_str_field(json, "method")?;
+    let n_str = extract_str_field(json, "n")?;
     let n = BigUint::from_str_dec(&n_str)?;
     if n < BigUint::from_u64(3) || n.is_even() {
         return Err("N invalido no certificado (deve ser impar >= 3).".to_string());
@@ -245,11 +261,18 @@ pub fn verify_certificate(path: &Path, threads: usize) -> Result<String, String>
     }
 
     match method.as_str() {
-        "aprcl" => verify_aprcl_cert(&json, &n, threads),
-        "ecpp" => verify_ecpp_cert(&json, &n, threads),
-        "phi-opt" | "phi-lenstra" | "aks" => verify_poly_cert(&json, &n, &method),
+        "aprcl" => verify_aprcl_cert(json, &n, threads),
+        "ecpp" => verify_ecpp_cert(json, &n, threads),
+        "phi-opt" | "phi-lenstra" | "aks" => verify_poly_cert(json, &n, &method),
         other => Err(format!("Metodo desconhecido no certificado: {}", other)),
     }
+}
+
+/// Verifica independentemente um certificado JSON salvo em disco.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn verify_certificate(path: &Path, threads: usize) -> Result<String, String> {
+    let json = fs::read_to_string(path).map_err(|e| format!("Erro lendo certificado: {}", e))?;
+    verify_certificate_str(&json, threads)
 }
 
 fn verify_ecpp_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, String> {
@@ -309,24 +332,20 @@ fn verify_ecpp_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, S
     let steps_ref = &steps;
     let n_threads = threads.max(1).min(steps.len().max(1));
 
-    std::thread::scope(|scope| {
-        for _ in 0..n_threads {
-            scope.spawn(move || loop {
-                if err_out.lock().unwrap().is_some() {
-                    return;
-                }
-                let idx = next_idx.fetch_add(1, Ordering::Relaxed);
-                if idx >= steps_ref.len() {
-                    break;
-                }
-                if let Err(e) = verify_ecpp_step(&steps_ref[idx]) {
-                    let mut guard = err_out.lock().unwrap();
-                    if guard.is_none() {
-                        *guard = Some(format!("FALHA no passo ECPP {}: {}", idx, e));
-                    }
-                    return;
-                }
-            });
+    crate::platform::run_parallel(n_threads, |_| loop {
+        if err_out.lock().unwrap().is_some() {
+            return;
+        }
+        let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+        if idx >= steps_ref.len() {
+            break;
+        }
+        if let Err(e) = verify_ecpp_step(&steps_ref[idx]) {
+            let mut guard = err_out.lock().unwrap();
+            if guard.is_none() {
+                *guard = Some(format!("FALHA no passo ECPP {}: {}", idx, e));
+            }
+            return;
         }
     });
     if let Some(err) = err_mutex.into_inner().unwrap() {
@@ -407,61 +426,57 @@ fn verify_aprcl_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, 
     let tasks_ref = &tasks;
     let ctx_ref = &ctx;
 
-    std::thread::scope(|scope| {
-        for _ in 0..n_threads {
-            scope.spawn(move || {
-                let mut local = Vec::new();
-                loop {
-                    if err_out.lock().unwrap().is_some() {
-                        return;
+    crate::platform::run_parallel(n_threads, |_| {
+        let mut local = Vec::new();
+        loop {
+            if err_out.lock().unwrap().is_some() {
+                return;
+            }
+            let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+            if idx >= tasks_ref.len() {
+                break;
+            }
+            let (p, k, q, extra, ref claimed_h_raw, claimed_prim) = tasks_ref[idx];
+            let rec = match run_jacobi_check(n, ctx_ref, p, k, q, extra) {
+                Ok(r) => r,
+                Err(e) => {
+                    let mut guard = err_out.lock().unwrap();
+                    if guard.is_none() {
+                        *guard = Some(format!(
+                            "FALHA ao reexecutar Jacobi ({},{},{}): {:?}",
+                            p, k, q, e
+                        ));
                     }
-                    let idx = next_idx.fetch_add(1, Ordering::Relaxed);
-                    if idx >= tasks_ref.len() {
-                        break;
-                    }
-                    let (p, k, q, extra, ref claimed_h_raw, claimed_prim) = tasks_ref[idx];
-                    let rec = match run_jacobi_check(n, ctx_ref, p, k, q, extra) {
-                        Ok(r) => r,
-                        Err(e) => {
-                            let mut guard = err_out.lock().unwrap();
-                            if guard.is_none() {
-                                *guard = Some(format!(
-                                    "FALHA ao reexecutar Jacobi ({},{},{}): {:?}",
-                                    p, k, q, e
-                                ));
-                            }
-                            return;
-                        }
-                    };
-                    let actual_h_raw = match rec.root_h {
-                        Some(h) => h.to_string(),
-                        None => "null".to_string(),
-                    };
-                    if actual_h_raw != *claimed_h_raw {
-                        let mut guard = err_out.lock().unwrap();
-                        if guard.is_none() {
-                            *guard = Some(format!(
-                                "FALHA: root_h divergente em ({},{},{}): certificado={}, calculado={}.",
-                                p, k, q, claimed_h_raw, actual_h_raw
-                            ));
-                        }
-                        return;
-                    }
-                    if rec.primitive != claimed_prim {
-                        let mut guard = err_out.lock().unwrap();
-                        if guard.is_none() {
-                            *guard = Some(format!(
-                                "FALHA: primitive divergente em ({},{},{}).",
-                                p, k, q
-                            ));
-                        }
-                        return;
-                    }
-                    local.push((p, k, q, rec.primitive));
+                    return;
                 }
-                results_out.lock().unwrap().extend(local);
-            });
+            };
+            let actual_h_raw = match rec.root_h {
+                Some(h) => h.to_string(),
+                None => "null".to_string(),
+            };
+            if actual_h_raw != *claimed_h_raw {
+                let mut guard = err_out.lock().unwrap();
+                if guard.is_none() {
+                    *guard = Some(format!(
+                        "FALHA: root_h divergente em ({},{},{}): certificado={}, calculado={}.",
+                        p, k, q, claimed_h_raw, actual_h_raw
+                    ));
+                }
+                return;
+            }
+            if rec.primitive != claimed_prim {
+                let mut guard = err_out.lock().unwrap();
+                if guard.is_none() {
+                    *guard = Some(format!(
+                        "FALHA: primitive divergente em ({},{},{}).",
+                        p, k, q
+                    ));
+                }
+                return;
+            }
+            local.push((p, k, q, rec.primitive));
         }
+        results_out.lock().unwrap().extend(local);
     });
 
     if let Some(err) = err_out.lock().unwrap().take() {

@@ -41,7 +41,7 @@ const TOUR_STEPS = [
     title: 'Prova Final Paralela em Φᵣ(X)',
     vizTitle: '6 Núcleos + Anel Ciclotômico Irredutível Φᵣ',
     vizSub: 'Pacotes paralelos sincronizados com arcos recíprocos a ↔ a⁻¹ preenchendo a cota de Lenstra.',
-    body: 'Só chegam aqui os verdadeiros primos (ou casos raríssimos). O motor distribui as bases pelos núcleos do navegador (ou GPU CUDA) sobre o anel irredutível Φᵣ(X), certificando com pares recíprocos e prova incondicional.',
+    body: 'Só chegam aqui os verdadeiros primos (ou casos raríssimos). O motor distribui as bases pelos núcleos do navegador (ou GPU CUDA) sobre o anel irredutível Φᵣ(X). No Laboratório, você também pode certificar incondicionalmente em Rust WebAssembly (APR-CL e ECPP) com certificados JSON auditáveis.',
     math: '(X + a)^N ≡ X^(N mod r) + a  (mod Φᵣ(X), N) · Cota de Lenstra',
   },
 ];
