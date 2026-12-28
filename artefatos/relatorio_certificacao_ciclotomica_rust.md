@@ -112,7 +112,7 @@ Este relatório documenta a implementação do zero, a análise empírica de gar
 
 ## 6. Validação e Integridade (`cargo test --release`)
 
-**`13/13` testes lib + `17/17` testes bin aprovados** (zero avisos de compilação; inclui testes `PoC4–PoC8`, bases duplicadas em `phi-opt`, `wasm_verify_aprcl_chunk` e integridade binária de `hilbert_table.rs`):
+**`23/23` testes lib + `27/27` testes bin aprovados** (zero avisos de compilação; inclui Toom-3, Goldilocks NTT, `T_TABLE` `8.278b`, `weber_table` binária, `special.rs`, `PoC4–PoC8`, bases duplicadas em `phi-opt`, `step5_ranges` e `ecpp_finalize`):
 - `test_orbits_silent_on_real_primes`: Camada 0 (`r=8` com base `2+√2` + `R_D`) confirmada silenciosa em primos reais de `31b` até `1.024b` (e também verificada em `2.048b` via CLI).
 - `test_mul_low_redc_karatsuba_and_barrett`: levantamento de Hensel (`(-N^{-1})·N ≡ -1 mod 2^{64k}`), `redc_wide_karatsuba` vs `schoolbook` em `k = 24, 32, 48, 64` e `BarrettCtx` em `k = 19, 27, 35`.
 - `test_karatsuba_raw_limbs`, `test_wide_arithmetic_edge_4096b`, `test_scratch_karatsuba_all_ring_families`, `test_parallel_step5_detects_factor`, `test_bench_redc_and_barrett_thresholds`.
@@ -151,7 +151,23 @@ Na `v8.0.0`, o núcleo `rust-cyclotomic` foi exposto via ABI WebAssembly minimal
 
 ---
 
-## 8. Reprodução dos Resultados
+## 8. Evolução `v9.0.0` — ECPP `2.048b`, Weber (`1.218`), Toom-3/NTT, `T_TABLE` `8.278b` & Formas Especiais
+
+Na **`v9.0.0`**, o motor `rust-cyclotomic` e a interface Web deram um salto geracional em escala, rigor e cobertura:
+
+| Pilar | Inovação `v9.0.0` | Medição Real Verificada |
+| :--- | :--- | :--- |
+| **BigInt (`bigint.rs`)** | `MontCtx` stack `k ≤ 128` (`8.192b`), `BarrettCtx` `k ≤ 96`, **Toom-Cook 3-way** (`TOOM3_THRESHOLD = 48`) e **Goldilocks NTT exato** (`P = 2^64 - 2^32 + 1`, `g = 7`, `NTT_THRESHOLD = 384`) | `k=512` (`32.768b`): **`0,60 ms`** vs `1,38 ms` Toom-3 (**`2,3×`**) |
+| **APR-CL (`aprcl.rs`)** | `T_TABLE` até **`t = 245.044.800`** (`e(t) = 4.139b`, **`e(t)² = 8.278b > 8.192b`**, `max_deg = 32`) + Passo 5 fatiável/paralelo em Wasm | `1.024b`: **`632,2 ms`** (`12t`) · `2.048b`: **`8,54 s`** (`--verify` **`7,57 s`**) · `4.096b`: `~3–4 min` est. |
+| **ECPP (`ecpp.rs` + `weber_table.rs`)** | **`1.638` discriminantes** (`420` Hilbert + **`1.218` Weber** em ZigZag+LEB128 **`212,5 KB`**, `1.449/1.449` validados por curva real), `EcScratch` zero-alloc, **ECM Estágio 1**, `max_depth = 512`, multi-Worker no browser | `256b`: **`270,3 ms`** · `512b`: **`548,6 ms`** · `1.024b`: **`5,1 s`** (**`4,4×`** vs `v8.1.0`) · **`2.048b`**: **`197,8 s`** (`141,0 KB` JSON, **`223,6 ms`** verify nativo / **`5,88 s`** Wasm!) |
+| **Formas Especiais (`special.rs`)** | **Mersenne (Lucas–Lehmer)**, **Proth**, **Pépin (Fermat)** e **Rödseth LLR** com certificados JSON `method: "special"` | **`M₁₉₉₃₇` (`6.002` díg.):** **`1,25 s`** nativo / **`2,27 s`** Wasm (`6,1 KB`, verify `1,15 s` / `2,55 s`) · **`M₄₄₄₉₇` (`13.395` díg.):** **`36,56 s`** nativo |
+| **Wasm (`dist/cyclotomic.wasm`)** | **`18` exports** (incluindo Passo 5 paralelo e ECPP multi-Worker), `8` certs em `dist/certs/`, `parseMathExpr` seguro (zero `eval`), tamper nos **4/4 schemas** | **`815.845 B`** (`796,7 KB` raw | `445,5 KB` gzip-9 | `400,6 KB` brotli-11) |
+
+*(Binário nativo `automato-primo-cyclotomic.exe`: **`1.313.559 B`**; `rust-cyclotomic`: **`23/23` lib + `27/27` bin** testes, `0` warnings; `rust-siqs`: `0` warnings.)*
+
+---
+
+## 9. Reprodução dos Resultados
 
 ```powershell
 # Todos os 16 testes + microbenchmarks REDC e Barrett

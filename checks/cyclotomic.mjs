@@ -11,9 +11,16 @@ import {
   verifyCertificateWasm,
   aprclPlanWasm,
   aprclJacobiChunkWasm,
+  aprclStep5ChunkWasm,
   aprclFinalizeWasm,
   verifyEcppChunkWasm,
   verifyAprclChunkWasm,
+  verifyAprclChunkExWasm,
+  verifyAprclStep5ChunkWasm,
+  ecppPreflightWasm,
+  ecppSearchChunkWasm,
+  ecppBuildStepWasm,
+  ecppFinalizeWasm,
 } from '../dist/cyclotomic_wasm.mjs';
 import { runShor } from '../dist/shor.mjs';
 
@@ -157,13 +164,18 @@ for (const [label, n] of [
   console.log(`  [OK] phi-opt 31b: ${dt.toFixed(1)} ms | cert ${(res.cert_json.length / 1024).toFixed(2)} KB | verify OK`);
 }
 
-// 5. Auditoria independente dos 5 certificados em dist/certs/ + rejeicao de adulteracao
+// 5. Auditoria independente dos 8 certificados em dist/certs/ + rejeicao de adulteracao
+// (Por padrao, prime_2048b_aprcl.json roda via fatia rapida na secao 11; defina FULL_2048B=1 para auditoria 100% exaustiva 1-thread.)
+const full2048b = process.env.FULL_2048B === '1';
 for (const file of [
   'prime_128b_ecpp.json',
   'prime_256b_ecpp.json',
   'prime_512b_ecpp.json',
   'prime_1024b_ecpp.json',
+  'prime_2048b_ecpp.json',
   'prime_256b_aprcl.json',
+  ...(full2048b ? ['prime_2048b_aprcl.json'] : []),
+  'prime_19937b_mersenne.json',
 ]) {
   const json = fs.readFileSync(path.join(certsDir, file), 'utf8');
   const t0 = performance.now();
@@ -307,22 +319,24 @@ console.log(`  [OK] Adulteracao rejeitada: ${badVer.message}`);
   const rDup = await verifyCertificateWasm(phiDup);
   assert.equal(rDup.valid, false, `phi-opt com bases duplicadas deveria falhar: ${JSON.stringify(rDup)}`);
 
-  // Regressao do botao cert-tamper-btn nos 3 schemas (ecpp, aprcl, phi-opt)
+  // Regressao do botao cert-tamper-btn nos 4 schemas (ecpp, aprcl, phi-opt, special)
   const appSrc = fs.readFileSync(path.join(root, 'dist', 'app.mjs'), 'utf8');
   const tamperBlock = appSrc.match(/\$\('cert-tamper-btn'\)\?\.addEventListener\('click',\s*\(\)\s*=>\s*\{([\s\S]*?)\$\('cert-json-input'\)\.value = tampered;/);
   assert.ok(tamperBlock, 'Bloco cert-tamper-btn nao encontrado em dist/app.mjs');
   const applyTamper = new Function('cur', `${tamperBlock[1].replace(/const cur =[\s\S]*?return;\s*\}/, '')} return tampered;`);
+  const specialM19937Json = fs.readFileSync(path.join(certsDir, 'prime_19937b_mersenne.json'), 'utf8');
   for (const [label, src] of [
     ['ecpp_1024', cert1024Json],
     ['aprcl_256', fs.readFileSync(path.join(certsDir, 'prime_256b_aprcl.json'), 'utf8')],
     ['phi_opt_M31', phiRes.cert_json],
+    ['special_M19937', specialM19937Json],
   ]) {
     const tJson = applyTamper(src);
     assert.notEqual(tJson, src, `Tamper nao modificou ${label}`);
     const tv = await verifyCertificateWasm(tJson);
     assert.equal(tv.valid, false, `Tamper deveria ser rejeitado em ${label}: ${JSON.stringify(tv)}`);
   }
-  console.log('  [OK] Seguranca PoC4..PoC8 + bases duplicadas phi-opt + cert-tamper-btn (3 schemas)');
+  console.log('  [OK] Seguranca PoC4..PoC8 + bases duplicadas phi-opt + cert-tamper-btn (4 schemas)');
 }
 
 // 9. Regressoes web-ui: formatN O(L) (50k digitos < 50 ms) e QFT 15 sem undefined qubits
@@ -384,6 +398,268 @@ console.log(`  [OK] Adulteracao rejeitada: ${badVer.message}`);
   } finally {
     proc.kill();
   }
+}
+
+// 11. v9.0.0: Auditoria paralela em prime_2048b_ecpp.json e prime_2048b_aprcl.json (Jacobi + Passo 5)
+{
+  const ecpp2048Json = fs.readFileSync(path.join(certsDir, 'prime_2048b_ecpp.json'), 'utf8');
+  const ecpp2048Obj = JSON.parse(ecpp2048Json);
+  const totalSteps = ecpp2048Obj.steps.length;
+  const slices = 4;
+  const base = Math.floor(totalSteps / slices);
+  const rem = totalSteps % slices;
+  let cursor = 0;
+  let checkedSum = 0;
+  const t0 = performance.now();
+  for (let w = 0; w < slices; w++) {
+    const size = base + (w >= slices - rem ? 1 : 0);
+    const startIdx = cursor;
+    const endIdx = cursor + size;
+    cursor = endIdx;
+    const res = await verifyEcppChunkWasm(ecpp2048Json, startIdx, endIdx, w === 0);
+    assert.equal(res.valid, true, `ECPP 2048b chunk [${startIdx},${endIdx}) falhou: ${res.message}`);
+    checkedSum += res.checked;
+  }
+  const dtEcpp = performance.now() - t0;
+  assert.equal(checkedSum, totalSteps, `ECPP 2048b checked (${checkedSum}) != total (${totalSteps})`);
+  console.log(`  [OK] ECPP 2048b verify particionado (${slices} fatias, ${checkedSum} passos): ${dtEcpp.toFixed(1)} ms`);
+
+  const aprcl2048Json = fs.readFileSync(path.join(certsDir, 'prime_2048b_aprcl.json'), 'utf8');
+  const aprcl2048Obj = JSON.parse(aprcl2048Json);
+  const totalChecks = aprcl2048Obj.checks.length;
+  const tVal = aprcl2048Obj.t;
+  if (full2048b) {
+    let cSum = 0;
+    cursor = 0;
+    const cBase = Math.floor(totalChecks / slices);
+    const cRem = totalChecks % slices;
+    const t1 = performance.now();
+    for (let w = 0; w < slices; w++) {
+      const size = cBase + (w >= slices - cRem ? 1 : 0);
+      const startIdx = cursor;
+      const endIdx = cursor + size;
+      cursor = endIdx;
+      const res = await verifyAprclChunkExWasm(aprcl2048Json, startIdx, endIdx, w === 0, false);
+      assert.equal(res.valid, true, `APR-CL 2048b chunk_ex [${startIdx},${endIdx}) falhou: ${res.message}`);
+      cSum += res.checked;
+    }
+    assert.equal(cSum, totalChecks, `APR-CL 2048b checked (${cSum}) != total (${totalChecks})`);
+    const sBase = Math.floor((tVal - 1) / slices);
+    const sRem = (tVal - 1) % slices;
+    let sCursor = 1;
+    for (let w = 0; w < slices; w++) {
+      const size = sBase + (w < sRem ? 1 : 0);
+      const sStart = sCursor;
+      const sEnd = sCursor + size;
+      sCursor = sEnd;
+      const sr = await verifyAprclStep5ChunkWasm(aprcl2048Json, sStart, sEnd);
+      assert.equal(sr.valid, true, `APR-CL 2048b step5 [${sStart},${sEnd}) falhou: ${sr.message}`);
+    }
+    assert.equal(sCursor, tVal, `APR-CL 2048b step5 cobertura (${sCursor}) != t (${tVal})`);
+    const dtAprcl = performance.now() - t1;
+    console.log(`  [OK] APR-CL 2048b verify particionado COMPLETO (${slices} fatias, ${cSum} somas + step5 t=${tVal}): ${dtAprcl.toFixed(1)} ms`);
+  } else {
+    const t1 = performance.now();
+    const cRes = await verifyAprclChunkExWasm(aprcl2048Json, 0, 8, false, false);
+    assert.equal(cRes.valid, true, `APR-CL 2048b chunk_ex [0,8) falhou: ${cRes.message}`);
+    assert.equal(cRes.checked, 8, `Esperado checked=8 em APR-CL 2048b [0,8), veio ${cRes.checked}`);
+    const sRes = await verifyAprclStep5ChunkWasm(aprcl2048Json, 1, 8192);
+    assert.equal(sRes.valid, true, `APR-CL 2048b step5 [1,8192) falhou: ${sRes.message}`);
+    const tampered2048 = aprcl2048Json.replace(/"root_h": (\d)(\d*)/, (_, d0, rest) => `"root_h": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
+    assert.notEqual(tampered2048, aprcl2048Json, 'Falha ao adulterar prime_2048b_aprcl.json');
+    const badChunk = await verifyAprclChunkExWasm(tampered2048, 0, 8, false, false);
+    assert.equal(badChunk.valid, false, 'APR-CL 2048b chunk_ex [0,8) deveria rejeitar adulteracao de 1 digito!');
+    const dtAprcl = performance.now() - t1;
+    console.log(`  [OK] APR-CL 2048b verify fatia rapida ([0,8) + step5 [1,8192) + tamper): ${dtAprcl.toFixed(1)} ms (use FULL_2048B=1 para 100%)`);
+  }
+}
+
+// 12. v9.0.0: Provas special em Wasm (Mersenne, Fermat/Pepin, Proth, LLR)
+{
+  const specialCases = [
+    ['M_1279', ((1n << 1279n) - 1n).toString(), 'prime'],
+    ['M_19937', ((1n << 19937n) - 1n).toString(), 'prime'],
+    ['M_11', ((1n << 11n) - 1n).toString(), 'composite'],
+    ['M_23', ((1n << 23n) - 1n).toString(), 'composite'],
+    ['M_67', ((1n << 67n) - 1n).toString(), 'composite'],
+    ['F_4', ((1n << 16n) + 1n).toString(), 'prime'],
+    ['F_5', ((1n << 32n) + 1n).toString(), 'composite'],
+    ['Proth_3*2^30+1', (3n * (1n << 30n) + 1n).toString(), 'prime'],
+    ['Proth_3*2^16+1', (3n * (1n << 16n) + 1n).toString(), 'composite'],
+    ['LLR_3*2^34-1', (3n * (1n << 34n) - 1n).toString(), 'prime'],
+    ['LLR_3*2^30-1', (3n * (1n << 30n) - 1n).toString(), 'composite'],
+  ];
+  for (const [label, nStr, expected] of specialCases) {
+    let ticks = 0;
+    setWasmProgressHandler((d, t) => { if (d > 0 && t >= d) ticks++; });
+    const t0 = performance.now();
+    const res = await proveCyclotomicWasm(nStr, 'special');
+    const dt = performance.now() - t0;
+    setWasmProgressHandler(null);
+    assert.equal(res.status, expected, `Special ${label} esperado ${expected}, veio: ${JSON.stringify(res)}`);
+    if (expected === 'prime') {
+      assert.ok(res.cert_json, `Special ${label} nao emitiu cert_json`);
+      const ver = await verifyCertificateWasm(res.cert_json);
+      assert.equal(ver.valid, true, `Verify special ${label} falhou: ${ver.message}`);
+      if (label === 'M_19937') {
+        assert.ok(ticks > 0, 'M_19937 deveria reportar progresso via env.on_progress');
+      }
+      console.log(`  [OK] Special ${label}: ${dt.toFixed(1)} ms | prime | ticks=${ticks} | verify OK`);
+    } else {
+      console.log(`  [OK] Special ${label}: ${dt.toFixed(1)} ms | composite (${res.reason})`);
+    }
+  }
+}
+
+// 13. v9.0.0: Testes adversariais (step5_ranges, ecppFinalize, JSON malformado/duplicado em special)
+{
+  // 13a. Rejeicao de step5_ranges com lacuna e fora de [1, t) em aprclFinalizeWasm
+  const n256 = ((1n << 256n) - 189n).toString();
+  const plan = await aprclPlanWasm(n256);
+  assert.equal(plan.done, false);
+  const fullChunk = await aprclJacobiChunkWasm({ n: plan.n, tasks: plan.tasks });
+  assert.equal(fullChunk.composite, false);
+  // Verifica caminho feliz com step5_ranges completo via aprclStep5ChunkWasm
+  const sMid = Math.floor(plan.t / 2);
+  const st1 = await aprclStep5ChunkWasm({ n: plan.n, t: plan.t, start_i: 1, end_i: sMid });
+  const st2 = await aprclStep5ChunkWasm({ n: plan.n, t: plan.t, start_i: sMid, end_i: plan.t });
+  assert.equal(st1.composite, false);
+  assert.equal(st2.composite, false);
+  const okStep5 = await aprclFinalizeWasm({
+    n: plan.n,
+    t: plan.t,
+    setup_ms: plan.setup_ms,
+    jacobi_ms: 1.0,
+    step5_ms: 1.0,
+    step5_ranges: [[1, sMid], [sMid, plan.t]],
+    records: fullChunk.records,
+  });
+  assert.equal(okStep5.status, 'prime', `step5_ranges completo deveria provar primo: ${JSON.stringify(okStep5)}`);
+  // Lacuna [1, 100) + [101, t)
+  const gapRes = await aprclFinalizeWasm({
+    n: plan.n,
+    t: plan.t,
+    setup_ms: plan.setup_ms,
+    jacobi_ms: 1.0,
+    step5_ms: 1.0,
+    step5_ranges: [[1, 100], [101, plan.t]],
+    records: fullChunk.records,
+  });
+  assert.notEqual(gapRes.status, 'prime', `step5_ranges com lacuna nao pode retornar prime: ${JSON.stringify(gapRes)}`);
+  // Fora de faixa [1, t + 1)
+  const oorRes = await aprclFinalizeWasm({
+    n: plan.n,
+    t: plan.t,
+    setup_ms: plan.setup_ms,
+    jacobi_ms: 1.0,
+    step5_ms: 1.0,
+    step5_ranges: [[1, plan.t + 1]],
+    records: fullChunk.records,
+  });
+  assert.notEqual(oorRes.status, 'prime', `step5_ranges fora de [1,t) nao pode retornar prime: ${JSON.stringify(oorRes)}`);
+
+  // 13b. ecppFinalizeWasm: cadeia quebrada, ultimo q != base_prime, base_prime composto e > 64b
+  const ecpp256Obj = JSON.parse(fs.readFileSync(path.join(certsDir, 'prime_256b_ecpp.json'), 'utf8'));
+  const brokenSteps = structuredClone(ecpp256Obj.steps);
+  brokenSteps[0].q = (BigInt(brokenSteps[0].q) + 2n).toString();
+  const fBroken = await ecppFinalizeWasm({
+    n: ecpp256Obj.n,
+    steps: brokenSteps,
+    base_prime: ecpp256Obj.base_prime,
+    prove_ms: 1.0,
+  });
+  assert.notEqual(fBroken.status, 'prime', `ecppFinalize deveria rejeitar cadeia quebrada: ${JSON.stringify(fBroken)}`);
+
+  const fBaseMismatch = await ecppFinalizeWasm({
+    n: ecpp256Obj.n,
+    steps: ecpp256Obj.steps,
+    base_prime: (BigInt(ecpp256Obj.base_prime) + 2n).toString(),
+    prove_ms: 1.0,
+  });
+  assert.notEqual(fBaseMismatch.status, 'prime', `ecppFinalize deveria rejeitar q != base_prime: ${JSON.stringify(fBaseMismatch)}`);
+
+  const fBaseComp = await ecppFinalizeWasm({
+    n: '91',
+    steps: [],
+    base_prime: '91',
+    prove_ms: 1.0,
+  });
+  assert.notEqual(fBaseComp.status, 'prime', `ecppFinalize deveria rejeitar base_prime composto: ${JSON.stringify(fBaseComp)}`);
+
+  const bigBase = ((1n << 127n) - 1n).toString();
+  const fBaseBig = await ecppFinalizeWasm({
+    n: bigBase,
+    steps: [],
+    base_prime: bigBase,
+    prove_ms: 1.0,
+  });
+  assert.notEqual(fBaseBig.status, 'prime', `ecppFinalize deveria rejeitar base_prime > 64b: ${JSON.stringify(fBaseBig)}`);
+
+  // 13c. JSON malformado / chave duplicada em method: "special"
+  const m19937Json = fs.readFileSync(path.join(certsDir, 'prime_19937b_mersenne.json'), 'utf8');
+  const dupSpecial = m19937Json.replace(/\}\s*$/, ',\n  "form": "mersenne"\n}');
+  const rDupSpec = await verifyCertificateWasm(dupSpecial);
+  assert.equal(rDupSpec.valid, false, `special com chave duplicada deveria falhar: ${JSON.stringify(rDupSpec)}`);
+  const badJsonSpec = m19937Json.slice(0, m19937Json.length - 10);
+  const rBadSpec = await verifyCertificateWasm(badJsonSpec);
+  assert.equal(rBadSpec.valid, false, `special malformado deveria falhar: ${JSON.stringify(rBadSpec)}`);
+  const trailingSpec = m19937Json + ' garbage';
+  const rTrailSpec = await verifyCertificateWasm(trailingSpec);
+  assert.equal(rTrailSpec.valid, false, `special com trailing garbage deveria falhar: ${JSON.stringify(rTrailSpec)}`);
+
+  console.log('  [OK] Adversarial: step5_ranges (OK/gap/oor), ecppFinalize (cadeia/mismatch/comp/bigBase), special JSON dup/malformado/trailing');
+}
+
+// 14. v9.0.0: Pipeline completo ecppPreflight -> Search -> BuildStep -> Finalize em 2^256 - 189
+{
+  const n256 = ((1n << 256n) - 189n).toString();
+  const t0 = performance.now();
+  const pre = await ecppPreflightWasm(n256);
+  assert.equal(pre.done, false, `ecppPreflight(256b) deveria retornar done:false: ${JSON.stringify(pre)}`);
+  assert.equal(pre.total_discs, 1638, `total_discs esperado 1638, veio ${pre.total_discs}`);
+  let cur = pre.n;
+  const steps = [];
+  let depth = 0;
+  while (BigInt(cur).toString(2).length > 64) {
+    assert.ok(++depth <= 64, `ECPP 256b excedeu 64 etapas em ${cur}`);
+    const search = await ecppSearchChunkWasm({
+      n: cur,
+      start_idx: 0,
+      end_idx: pre.total_discs,
+      phase2_budget: false,
+    });
+    let hits = search.hits || [];
+    if (hits.length === 0) {
+      const s2 = await ecppSearchChunkWasm({
+        n: cur,
+        start_idx: 0,
+        end_idx: pre.total_discs,
+        phase2_budget: true,
+      });
+      hits = s2.hits || [];
+    }
+    assert.ok(hits.length > 0, `Sem hits ECPP para ${cur}`);
+    hits.sort((a, b) => (b.k_bits - a.k_bits) || (a.deg - b.deg));
+    const built = await ecppBuildStepWasm({
+      n: cur,
+      cands: hits.slice(0, 12).map(h => ({ m: h.m, q: h.q, disc_idx: h.disc_idx })),
+    });
+    assert.equal(built.found, true, `ecppBuildStep falhou na etapa ${depth}: ${JSON.stringify(built)}`);
+    steps.push(built.step);
+    cur = built.step.q;
+  }
+  const proveMs = performance.now() - t0;
+  const fin = await ecppFinalizeWasm({
+    n: pre.n,
+    steps,
+    base_prime: cur,
+    prove_ms: proveMs,
+  });
+  assert.equal(fin.status, 'prime', `ecppFinalize(256b) falhou: ${JSON.stringify(fin)}`);
+  assert.ok(fin.cert_json, 'ecppFinalize(256b) nao emitiu cert_json');
+  const ver = await verifyCertificateWasm(fin.cert_json);
+  assert.equal(ver.valid, true, `Verify do cert ECPP multi-step falhou: ${ver.message}`);
+  console.log(`  [OK] ECPP pipeline multi-step 256b (${steps.length} etapas, base ${BigInt(cur).toString(2).length}b): ${proveMs.toFixed(1)} ms | verify OK`);
 }
 
 console.log('checks/cyclotomic.mjs: TODAS AS ASSERCOES PASSARAM!');

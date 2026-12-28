@@ -7,10 +7,11 @@ use crate::aks_cyclotomic::{
 };
 use crate::aprcl::{
     compute_e_and_primes, prime_factors_u64, prove_aprcl, ring_degree, run_jacobi_check,
-    verify_trial_powers_parallel, AprclCertData, AprclResult,
+    verify_trial_powers_parallel, verify_trial_powers_range, AprclCertData, AprclResult,
 };
 use crate::bigint::{BigUint, MontCtx};
 use crate::ecpp::{verify_ecpp_step, EcppCertData, EcppStep};
+use crate::special::{verify_special_cert_data, SpecialCertData, SpecialForm};
 use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs;
@@ -403,6 +404,53 @@ pub(crate) fn get_array_items<'a>(
     parse_json_array_items(raw)
 }
 
+pub fn format_special_cert(cert: &SpecialCertData) -> String {
+    let mut s = String::new();
+    s.push_str("{\n");
+    s.push_str("  \"schema\": \"automato-primo-cert-v1\",\n");
+    s.push_str("  \"method\": \"special\",\n");
+    s.push_str(&format!("  \"n\": \"{}\",\n", cert.n));
+    s.push_str(&format!("  \"bits\": {},\n", cert.n.bit_len()));
+    s.push_str(&format!("  \"form\": \"{}\",\n", cert.form.kind_str()));
+    match &cert.form {
+        SpecialForm::Mersenne { p } => {
+            s.push_str(&format!("  \"p\": {},\n", p));
+        }
+        SpecialForm::Pepin { m } => {
+            s.push_str(&format!("  \"m\": {},\n", m));
+        }
+        SpecialForm::Proth { k, n } | SpecialForm::Llr { k, n } => {
+            s.push_str(&format!("  \"k\": \"{}\",\n", k));
+            s.push_str(&format!("  \"exp_n\": {},\n", n));
+        }
+    }
+    let wa = match cert.witness_a {
+        Some(v) => v.to_string(),
+        None => "null".to_string(),
+    };
+    let lp = match cert.lucas_p {
+        Some(v) => v.to_string(),
+        None => "null".to_string(),
+    };
+    s.push_str(&format!("  \"witness_a\": {},\n", wa));
+    s.push_str(&format!("  \"lucas_p\": {},\n", lp));
+    s.push_str(&format!("  \"iterations\": {},\n", cert.iterations));
+    s.push_str(&format!("  \"prove_ms\": {:.3}\n", cert.prove_ms));
+    s.push_str("}\n");
+    s
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn write_special_cert(cert: &SpecialCertData, path: &Path) -> Result<(), String> {
+    let s = format_special_cert(cert);
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|e| format!("Erro criando diretorio: {}", e))?;
+        }
+    }
+    fs::write(path, s).map_err(|e| format!("Erro gravando certificado especial: {}", e))
+}
+
 /// Verifica independentemente um certificado JSON a partir de string em memoria.
 pub fn verify_certificate_str(json: &str, threads: usize) -> Result<String, String> {
     let fields = parse_json_object_fields(json)?;
@@ -416,6 +464,9 @@ pub fn verify_certificate_str(json: &str, threads: usize) -> Result<String, Stri
     if n < BigUint::from_u64(3) || n.is_even() {
         return Err("N invalido no certificado (deve ser impar >= 3).".to_string());
     }
+    if method == "special" {
+        return verify_special_cert(&fields, &n);
+    }
     if let Some((b, e)) = n.is_perfect_power() {
         return Err(format!("FALHA: N eh potencia perfeita {}^{}!", b, e));
     }
@@ -426,6 +477,62 @@ pub fn verify_certificate_str(json: &str, threads: usize) -> Result<String, Stri
         "phi-opt" | "phi-lenstra" | "aks" => verify_poly_cert(&fields, &n, &method),
         other => Err(format!("Metodo desconhecido no certificado: {}", other)),
     }
+}
+
+fn verify_special_cert(
+    fields: &HashMap<String, &str>,
+    n: &BigUint,
+) -> Result<String, String> {
+    let form_str = get_str_field(fields, "form")?;
+    let form = match form_str.as_str() {
+        "mersenne" => {
+            let p: u64 = get_raw_field(fields, "p")?
+                .parse()
+                .map_err(|_| "FALHA: campo 'p' invalido no certificado Mersenne.")?;
+            SpecialForm::Mersenne { p }
+        }
+        "pepin" => {
+            let m: u32 = get_raw_field(fields, "m")?
+                .parse()
+                .map_err(|_| "FALHA: campo 'm' invalido no certificado de Pepin.")?;
+            SpecialForm::Pepin { m }
+        }
+        "proth" => {
+            let k = BigUint::from_str_dec(&get_str_field(fields, "k")?)?;
+            let exp_n: u64 = get_raw_field(fields, "exp_n")?
+                .parse()
+                .map_err(|_| "FALHA: campo 'exp_n' invalido no certificado Proth.")?;
+            SpecialForm::Proth { k, n: exp_n }
+        }
+        "llr" => {
+            let k = BigUint::from_str_dec(&get_str_field(fields, "k")?)?;
+            let exp_n: u64 = get_raw_field(fields, "exp_n")?
+                .parse()
+                .map_err(|_| "FALHA: campo 'exp_n' invalido no certificado LLR.")?;
+            SpecialForm::Llr { k, n: exp_n }
+        }
+        other => return Err(format!("FALHA: forma especial desconhecida '{}'.", other)),
+    };
+    let witness_a = match fields.get("witness_a").copied().unwrap_or("null") {
+        "null" => None,
+        raw => Some(
+            raw.parse::<u64>()
+                .map_err(|_| "FALHA: campo 'witness_a' invalido.")?,
+        ),
+    };
+    let lucas_p = match fields.get("lucas_p").copied().unwrap_or("null") {
+        "null" => None,
+        raw => Some(
+            raw.parse::<u64>()
+                .map_err(|_| "FALHA: campo 'lucas_p' invalido.")?,
+        ),
+    };
+    verify_special_cert_data(n, &form, witness_a, lucas_p)?;
+    Ok(format!(
+        "VALIDO [SPECIAL · {}]: N ({} bits) certificado deterministicamente.",
+        form.kind_str().to_uppercase(),
+        n.bit_len()
+    ))
 }
 
 /// Verifica independentemente um certificado JSON salvo em disco.
@@ -690,16 +797,51 @@ fn parse_aprcl_check_entry(obj: &str) -> Result<(u64, u32, u64, bool, String, bo
     Ok((p, k, q, extra, claimed_h_raw, claimed_prim))
 }
 
-/// Valida o intervalo `[start_idx, end_idx)` das somas de Jacobi de um certificado APR-CL.
-/// Quando `check_meta_and_step5` eh `true`, valida tambem schema, metodo, N, e(t)^2 > N,
-/// MDC(t*e(t), N) == 1, cobertura completa de odd_qs, lp[p] == true para todo p|t e Passo 5.
-/// Retorna `(checked, checks_total, n_bits, t, e_bits)`.
+/// Valida um intervalo `[start_i, end_i)` do Passo 5 de um certificado APR-CL (`1 <= start_i < end_i <= t`).
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-pub(crate) fn verify_aprcl_chunk_str(
+pub(crate) fn verify_aprcl_step5_chunk_str(
+    json: &str,
+    start_i: u64,
+    end_i: u64,
+) -> Result<(u64, u64, u64), String> {
+    let fields = parse_json_object_fields(json)?;
+    let schema = get_str_field(&fields, "schema")?;
+    if schema != "automato-primo-cert-v1" {
+        return Err(format!("FALHA: schema desconhecido: {}", schema));
+    }
+    let method = get_str_field(&fields, "method")?;
+    if method != "aprcl" {
+        return Err(format!("FALHA: metodo '{}' nao eh aprcl.", method));
+    }
+    let n = BigUint::from_str_dec(&get_str_field(&fields, "n")?)?;
+    if n < BigUint::from_u64(3) || n.is_even() {
+        return Err("FALHA: N invalido no certificado APR-CL.".to_string());
+    }
+    let t: u64 = get_raw_field(&fields, "t")?
+        .parse()
+        .map_err(|_| "FALHA: campo 't' invalido.".to_string())?;
+    if start_i < 1 || start_i >= end_i || end_i > t {
+        return Err(format!(
+            "FALHA: intervalo Passo 5 invalido [{}, {}) para t={}.",
+            start_i, end_i, t
+        ));
+    }
+    let (e, _) = compute_e_and_primes(t);
+    if let Some((i, f)) = verify_trial_powers_range(&n, t, &e, start_i, end_i, true) {
+        return Err(format!("FALHA: N^{} mod e(t) = {} divide N!", i, f));
+    }
+    Ok((start_i, end_i, t))
+}
+
+/// Valida o intervalo `[start_idx, end_idx)` das somas de Jacobi de um certificado APR-CL.
+/// Permite desacoplar `check_meta` e `run_step5` para paralelizar tambem o Passo 5 em Web Workers.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn verify_aprcl_chunk_ex_str(
     json: &str,
     start_idx: usize,
     end_idx: usize,
-    check_meta_and_step5: bool,
+    check_meta: bool,
+    run_step5: bool,
 ) -> Result<(usize, usize, usize, u64, usize), String> {
     let fields = parse_json_object_fields(json)?;
     let n = BigUint::from_str_dec(&get_str_field(&fields, "n")?)?;
@@ -726,7 +868,7 @@ pub(crate) fn verify_aprcl_chunk_str(
         ));
     }
 
-    if check_meta_and_step5 {
+    if check_meta {
         let schema = get_str_field(&fields, "schema")?;
         if schema != "automato-primo-cert-v1" {
             return Err(format!("FALHA: schema desconhecido: {}", schema));
@@ -820,13 +962,30 @@ pub(crate) fn verify_aprcl_chunk_str(
         checked += 1;
     }
 
-    if check_meta_and_step5 {
+    if run_step5 {
         if let Some((i, f)) = verify_trial_powers_parallel(&n, t, &e, 1) {
             return Err(format!("FALHA: N^{} mod e(t) = {} divide N!", i, f));
         }
     }
 
     Ok((checked, checks_total, n.bit_len(), t, e.bit_len()))
+}
+
+/// Valida o intervalo `[start_idx, end_idx)` das somas de Jacobi de um certificado APR-CL (wrapper legado).
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn verify_aprcl_chunk_str(
+    json: &str,
+    start_idx: usize,
+    end_idx: usize,
+    check_meta_and_step5: bool,
+) -> Result<(usize, usize, usize, u64, usize), String> {
+    verify_aprcl_chunk_ex_str(
+        json,
+        start_idx,
+        end_idx,
+        check_meta_and_step5,
+        check_meta_and_step5,
+    )
 }
 
 fn verify_aprcl_cert(

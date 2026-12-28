@@ -4,15 +4,15 @@
 
 O **Autômato Primo** combina três frentes complementares para testes de primalidade, análise estrutural modular e fatoração algébrica de chaves RSA:
 
-1. **Aplicação Web Interativa `v8.1` (`dist/` + `checks/`)**:
-   - Novo topo único, **Tour Interativo (`dist/tour.mjs`)** com 4 animações contínuas lentas e **Laboratório em cascata de 4 camadas** (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*, além do motor **`rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer`** — **`453,1 KB`**, `1` único fetch compartilhado — executando **APR-CL**, **ECPP** e **Auditor Independente paralelo (`ECPP` + `APR-CL`)** direto no navegador);
+1. **Aplicação Web Interativa `v9.0` (`dist/` + `checks/`)**:
+   - Novo topo único, **Tour Interativo (`dist/tour.mjs`)** com 4 animações contínuas lentas e **Laboratório em cascata de 4 camadas** (escada ortogonal `r = 8 × R_D`, fatoração por defeito via MDC, anel ciclotômico `Φᵣ(X)` com cota de Lenstra em 16 *Web Workers*, além do motor **`rust-cyclotomic` em WebAssembly multi-worker sem `SharedArrayBuffer`** — **`796,7 KB`**, `18` exports, `1` único fetch — executando **APR-CL**, **ECPP multi-Worker (`1.638` disc.)**, **Formas Especiais (`M₁₉₉₃₇` em `2,27 s`)** e **Auditor Independente nos 4 schemas**);
    - Laboratório RSA em 3 cenários com **empacotamento multi-byte aleatorizado por *salt*** + pré-golpe em Órbita $R_D$ (`Williams p+1` **256–2.048b em ms**) e crivo **SIQS Híbrido WebGPU (`dist/webgpu_sieve.mjs`, WGSL) + WebAssembly SIMD (`wasm_sieve.mjs` + `shor.mjs`)** em múltiplos *Web Workers*, validado por **28.371 asserções JS + suíte Wasm completa** (`checks/math.mjs`: `25.815`, `checks/fast.mjs`: `2.521`, `checks/shor.mjs`: `35`, `checks/cyclotomic.mjs`).
 2. **Motor Nativo Híbrido GPU CUDA PTX + CPU AVX2 em Rust Puro (`rust-siqs/`)**:
    - Implementação *zero-crate* (`100% std`, sem dependências externas e sem exigir CUDA Toolkit instalado — carrega `nvcuda.dll` dinamicamente e compila *inline PTX `7.0`*);
    - Unifica no mesmo binário o módulo **`--automato`** (**`automato_cyclotomic_u64` Mont64** certificando $M_{61}$ em `1,54–1,99 s` polimoniais na RTX 3070), pré-golpe paralelo **`MontWide`** (`2.304` bits na stack, quebrando RSA 256/512/1024b $p+1$ suave em **`6,32 / 15,33 / 53,14 ms`**) e o crivo **`SIQS v6`** até **370+ bits (escala `RSA-110` / 110 dígitos decimais)**.
-3. **Certificador Determinístico Ciclotômico & ECPP em Rust Puro (`rust-cyclotomic/`)**:
-   - Implementação *zero-crate* dedicada à prova incondicional sem GRH: Camada 0 de órbitas, `phi-opt` assimétrico (`17,2×` vs AKS), **APR-CL v3 até 4.096 bits** (`132,29 s`) e **ECPP com 420 polinômios de Hilbert até 1.024 bits** (auditoria em **`44,27 ms`**, **19,7×** mais rápida que APR-CL).
-   - Validado por **`13/13` testes lib + `17/17` testes bin Rust** e **15 certificados JSON** em [`rust-cyclotomic/certs/`](../rust-cyclotomic/certs/); relatório completo em [`relatorio_certificacao_ciclotomica_rust.md`](relatorio_certificacao_ciclotomica_rust.md).
+3. **Certificador Determinístico Ciclotômico, ECPP & Formas Especiais em Rust Puro (`rust-cyclotomic/` · `v9.0`)**:
+   - Implementação *zero-crate* com `Toom-3` + `Goldilocks NTT`, **APR-CL** (`T_TABLE` até **`8.278b`**, `2.048b` em `8,54 s`), **ECPP `2.048b`** (**`1.638` discriminantes** Hilbert+Weber, `223,6 ms` verify nativo) e **Formas Especiais** (`M₁₉₉₃₇` `1,25 s`, **`M₄₄₄₉₇` `36,56 s`**).
+   - Validado por **`23/23` testes lib + `27/27` testes bin Rust** (`0` warnings), **15 certificados JSON** em [`rust-cyclotomic/certs/`](../rust-cyclotomic/certs/) e **8 certificados** em [`dist/certs/`](../dist/certs/); relatório completo em [`relatorio_certificacao_ciclotomica_rust.md`](relatorio_certificacao_ciclotomica_rust.md).
 
 ---
 

@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs?v=23';
+import { initTourView } from './tour.mjs?v=24';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -12,7 +12,7 @@ import {
 } from './shor.mjs';
 import { fastDecide } from './fast.mjs';
 import { detectWebGpu, createWebGpuSiqsDriver } from './webgpu_sieve.mjs';
-import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=23';
+import { loadCyclotomicModule } from './cyclotomic_wasm.mjs?v=24';
 
 const $ = id => document.getElementById(id);
 const form = $('test-form');
@@ -25,6 +25,7 @@ const methods = {
   grh: 'Miller–Bach · GRH (2026)',
   aprcl: 'APR-CL · Rust Wasm',
   ecpp: 'ECPP · Rust Wasm',
+  special: 'Formas Especiais · Rust Wasm',
   'phi-opt': 'Ciclotômico Φᵣ · Rust Wasm',
   ciclotomico: 'Ciclotômico Φᵣ · Lenstra',
   reciprocos: 'Pares recíprocos',
@@ -95,12 +96,218 @@ function duration(ms) {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: seconds || ms < 10 ? 1 : 0 }) + (seconds ? ' s' : ' ms');
 }
 
-function parseInteger(text) {
-  const value = text.trim();
-  if (!/^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value)) {
-    throw new Error('Digite um inteiro em formato decimal. Exemplos: 35, −7 ou 15.841.');
+const MAX_EXPR_BITS = 131_072;
+const MAX_EXPR_DEPTH = 64;
+
+function bitLenBigInt(v) {
+  const abs = v < 0n ? -v : v;
+  return abs === 0n ? 0 : abs.toString(2).length;
+}
+
+function assertExprBits(v) {
+  if (bitLenBigInt(v) > MAX_EXPR_BITS) {
+    throw new Error('Expressão excede o limite seguro de 131.072 bits.');
   }
-  return BigInt(value.replaceAll('.', '')).toString();
+  return v;
+}
+
+function parseMathExpr(text) {
+  const src = String(text ?? '').replaceAll('−', '-').replaceAll('×', '*').replaceAll('**', '^');
+  if (!src.trim()) {
+    throw new Error('Digite um inteiro ou expressão matemática (ex.: 35, −7, 2^19937 - 1).');
+  }
+  const tokens = [];
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (ch >= '0' && ch <= '9') {
+      let digits = '';
+      while (i < src.length && ((src[i] >= '0' && src[i] <= '9') || src[i] === '.' || src[i] === '_')) {
+        if (src[i] >= '0' && src[i] <= '9') digits += src[i];
+        i++;
+      }
+      if (digits.length > 42000) {
+        throw new Error('Expressão excede o limite seguro de 131.072 bits.');
+      }
+      const val = BigInt(digits);
+      assertExprBits(val);
+      tokens.push({ kind: 'num', value: val });
+      continue;
+    }
+    if ('+-*^()'.includes(ch)) {
+      tokens.push({ kind: 'op', value: ch });
+      i++;
+      continue;
+    }
+    throw new Error(`Símbolo inválido "${ch}". Use inteiros decimais, +, -, *, ^ e parênteses.`);
+  }
+  if (tokens.length === 0) {
+    throw new Error('Digite um inteiro ou expressão matemática (ex.: 35, −7, 2^19937 - 1).');
+  }
+
+  let pos = 0;
+  let depth = 0;
+  const peek = () => tokens[pos] || null;
+  const consume = () => tokens[pos++];
+
+  function parsePrimary() {
+    const tok = peek();
+    if (!tok) throw new Error('Expressão incompleta.');
+    if (tok.kind === 'num') {
+      consume();
+      return tok.value;
+    }
+    if (tok.kind === 'op' && tok.value === '(') {
+      if (++depth > MAX_EXPR_DEPTH) throw new Error('Aninhamento excessivo de parênteses.');
+      consume();
+      const val = parseExpr();
+      const close = peek();
+      if (!close || close.kind !== 'op' || close.value !== ')') {
+        throw new Error('Parêntese "(" sem fechamento ")".');
+      }
+      consume();
+      depth--;
+      return val;
+    }
+    throw new Error(`Token inesperado "${tok.value}" na expressão.`);
+  }
+
+  function parsePower() {
+    const base = parsePrimary();
+    const tok = peek();
+    if (tok && tok.kind === 'op' && tok.value === '^') {
+      consume();
+      const exp = parseUnary();
+      if (exp < 0n) throw new Error('Expoente negativo não é suportado para inteiros.');
+      if (exp === 0n) return 1n;
+      if (base === 0n) return 0n;
+      if (base === 1n) return 1n;
+      if (base === -1n) return (exp & 1n) === 0n ? 1n : -1n;
+      const bBits = BigInt(bitLenBigInt(base));
+      if (exp > BigInt(MAX_EXPR_BITS) || (bBits - 1n) * exp > BigInt(MAX_EXPR_BITS)) {
+        throw new Error('Expressão excede o limite seguro de 131.072 bits.');
+      }
+      return assertExprBits(base ** exp);
+    }
+    return base;
+  }
+
+  function parseUnary() {
+    const tok = peek();
+    if (tok && tok.kind === 'op' && (tok.value === '+' || tok.value === '-')) {
+      if (++depth > MAX_EXPR_DEPTH) throw new Error('Expressão muito profunda.');
+      consume();
+      const val = parseUnary();
+      depth--;
+      return tok.value === '-' ? -val : val;
+    }
+    return parsePower();
+  }
+
+  function parseTerm() {
+    let val = parseUnary();
+    while (peek()?.kind === 'op' && peek().value === '*') {
+      consume();
+      const rhs = parseUnary();
+      val = assertExprBits(val * rhs);
+    }
+    return val;
+  }
+
+  function parseExpr() {
+    let val = parseTerm();
+    while (peek()?.kind === 'op' && (peek().value === '+' || peek().value === '-')) {
+      const op = consume().value;
+      const rhs = parseTerm();
+      val = assertExprBits(op === '+' ? val + rhs : val - rhs);
+    }
+    return val;
+  }
+
+  const result = parseExpr();
+  if (pos < tokens.length) {
+    throw new Error(`Token inesperado "${tokens[pos].value}" ao final da expressão.`);
+  }
+  return assertExprBits(result);
+}
+
+function parseInteger(text) {
+  return parseMathExpr(text).toString();
+}
+
+function isSmallOddPrimeNum(m) {
+  if (m < 3 || m % 2 === 0) return false;
+  for (let d = 3; d * d <= m; d += 2) {
+    if (m % d === 0) return false;
+  }
+  return true;
+}
+
+function detectSpecialFormClient(n) {
+  if (typeof n !== 'bigint' || n < 3n || (n & 1n) === 0n) return null;
+  if (((n + 1n) & n) === 0n) {
+    const p = n.toString(2).length;
+    if (isSmallOddPrimeNum(p)) {
+      return { kind: 'mersenne', label: `Mersenne M_${p} (2^${p} − 1)` };
+    }
+  }
+  const nm1 = n - 1n;
+  if (nm1 >= 4n && (nm1 & (nm1 - 1n)) === 0n) {
+    const e = nm1.toString(2).length - 1;
+    if ((e & (e - 1)) === 0) {
+      const m = Math.round(Math.log2(e));
+      return { kind: 'pepin', label: `Fermat / Pépin F_${m} (2^(2^${m}) + 1)` };
+    }
+  }
+  const nm1Bin = nm1.toString(2);
+  const tzP = nm1Bin.length - 1 - nm1Bin.lastIndexOf('1');
+  if (tzP >= 1) {
+    const kP = nm1 >> BigInt(tzP);
+    if (kP > 0n && kP < (1n << BigInt(tzP))) {
+      return { kind: 'proth', label: `Proth (${kP.toString().length > 10 ? `${kP.toString().slice(0, 8)}…` : kP}·2^${tzP} + 1)` };
+    }
+  }
+  const np1 = n + 1n;
+  const np1Bin = np1.toString(2);
+  const tzL = np1Bin.length - 1 - np1Bin.lastIndexOf('1');
+  if (tzL >= 3) {
+    const kL = np1 >> BigInt(tzL);
+    if (kL > 0n && kL < (1n << BigInt(tzL))) {
+      return { kind: 'llr', label: `LLR (${kL.toString().length > 10 ? `${kL.toString().slice(0, 8)}…` : kL}·2^${tzL} − 1)` };
+    }
+  }
+  return null;
+}
+
+function updateExprPreview() {
+  const el = $('expr-preview');
+  if (!el) return;
+  const rawText = input.value.trim();
+  const hasExprOps = /[+*×^()]/.test(rawText) || /[-−]/.test(rawText.replace(/^\s*[-−+]/, ''));
+  try {
+    const n = parseMathExpr(rawText);
+    const bits = n > 0n ? n.toString(2).length : 0;
+    const digits = (n < 0n ? -n : n).toString().length;
+    const spec = detectSpecialFormClient(n);
+    if (!hasExprOps && bits < 64 && !spec) {
+      el.hidden = true;
+      el.classList.remove('is-special');
+      return;
+    }
+    const baseMsg = `= ${integers.format(bits)} bits · ${integers.format(digits)} ${digits === 1 ? 'dígito' : 'dígitos'}`;
+    if (spec) {
+      el.textContent = `${baseMsg} · Forma especial detectada: ${spec.label} — recomendamos o método "Formas Especiais (Rust Wasm)".`;
+      el.classList.add('is-special');
+    } else {
+      el.textContent = baseMsg;
+      el.classList.remove('is-special');
+    }
+    el.hidden = false;
+  } catch {
+    el.hidden = true;
+    el.classList.remove('is-special');
+  }
 }
 
 async function ensureSharedWasmModule() {
@@ -571,6 +778,43 @@ function handleWorkerMessage(worker, { data }) {
     if (ap.remaining <= 0) {
       const jacobiMs = performance.now() - ap.jacobiStarted;
       const wLabel = `${ap.workers} ${ap.workers === 1 ? 'núcleo' : 'núcleos'}`;
+      if (ap.plan.t > 100_000) {
+        const totalI = ap.plan.t - 1;
+        const base = Math.floor(totalI / ap.workers);
+        const rem = totalI % ap.workers;
+        let cursor = 1;
+        ap.jacobiMs = jacobiMs;
+        ap.step5 = {
+          started: performance.now(),
+          remaining: ap.workers,
+          total: totalI,
+          doneByWorker: new Array(ap.workers).fill(0),
+          spanByWorker: new Array(ap.workers).fill(0),
+          ranges: [],
+        };
+        const msg = `Camada 4/4 · APR-CL Wasm (${wLabel}) · Passo 5 · potências N^i mod e(t) · 0 / ${formatN(totalI)} · 0%`;
+        $('lab-progress-label').textContent = msg;
+        $('lab-progress-pct').textContent = '0%';
+        $('lab-progress-bar').style.width = '0%';
+        $('result-description').textContent = msg;
+        for (let w = 0; w < ap.workers; w++) {
+          const size = base + (w < rem ? 1 : 0);
+          const startI = cursor;
+          const endI = cursor + size;
+          cursor = endI;
+          ap.step5.spanByWorker[w] = size;
+          postWasmTask(workerPool[w], {
+            id: job.id,
+            task: 'wasm_aprcl_step5_chunk',
+            workerIndex: w,
+            n: ap.plan.n,
+            t: ap.plan.t,
+            startI,
+            endI,
+          });
+        }
+        return;
+      }
       $('lab-progress-label').textContent = `Camada 4/4 · APR-CL Wasm (${wLabel}) · Finalizando prova (Passos 4 e 5)…`;
       $('lab-progress-pct').textContent = '99%';
       $('lab-progress-bar').style.width = '99%';
@@ -588,14 +832,211 @@ function handleWorkerMessage(worker, { data }) {
     return;
   }
 
-  if (data.type === 'aprcl_finalized' && activeJob.aprcl) {
+  if (data.type === 'aprcl_step5_tick' && activeJob.aprcl?.step5 && !activeJob.aprcl.aborted) {
+    const ap = activeJob.aprcl;
+    const s5 = ap.step5;
+    const idx = data.workerIndex ?? 0;
+    const span = s5.spanByWorker[idx] ?? 0;
+    s5.doneByWorker[idx] = Math.min(span, Math.max(s5.doneByWorker[idx] ?? 0, data.done ?? 0));
+    const totalDone = s5.doneByWorker.reduce((a, b) => a + b, 0);
+    const ratio = Math.min(100, (totalDone / Math.max(1, s5.total)) * 100);
+    const pct = Math.round(ratio);
+    const wLabel = `${ap.workers} ${ap.workers === 1 ? 'núcleo' : 'núcleos'}`;
+    const msg = `Camada 4/4 · APR-CL Wasm (${wLabel}) · Passo 5 · potências N^i mod e(t) · ${formatN(totalDone)} / ${formatN(s5.total)} · ${pct}%`;
+    $('lab-progress-label').textContent = msg;
+    $('lab-progress-pct').textContent = `${pct}%`;
+    $('lab-progress-bar').style.width = `${ratio.toFixed(1)}%`;
+    $('result-description').textContent = msg;
+    return;
+  }
+
+  if (data.type === 'aprcl_step5_chunk_done' && activeJob.aprcl?.step5 && !activeJob.aprcl.aborted) {
     const job = activeJob;
     const ap = job.aprcl;
+    const s5 = ap.step5;
+    const res = data.result;
+    if (res.composite) {
+      ap.aborted = true;
+      destroyWorker();
+      const finalRes = {
+        status: 'composite',
+        reason: 'aprcl_step5',
+        details: res.factor
+          ? `Passo 5 APR-CL revelou divisor não trivial ${res.factor} (i = ${res.i}).`
+          : `Passo 5 APR-CL detectou número composto (i = ${res.i}).`,
+        ...(res.factor ? { factor: res.factor } : {}),
+        certJson: null,
+        orbits: ap.orbits,
+        n: ap.plan.n,
+        method: 'aprcl',
+        map: ap.map,
+        workers: ap.workers,
+        bases: 0,
+        elapsed: performance.now() - job.started,
+      };
+      finishRun();
+      saveAndPresentPrimality(finalRes);
+      return;
+    }
+    const idx = data.workerIndex ?? 0;
+    s5.doneByWorker[idx] = s5.spanByWorker[idx] ?? 0;
+    s5.ranges.push([res.start_i, res.end_i]);
+    s5.remaining--;
+    if (s5.remaining <= 0) {
+      const step5Ms = performance.now() - s5.started;
+      s5.ranges.sort((a, b) => a[0] - b[0]);
+      const wLabel = `${ap.workers} ${ap.workers === 1 ? 'núcleo' : 'núcleos'}`;
+      $('lab-progress-label').textContent = `Camada 4/4 · APR-CL Wasm (${wLabel}) · Emitindo certificado…`;
+      $('lab-progress-pct').textContent = '99%';
+      $('lab-progress-bar').style.width = '99%';
+      postWasmTask(workerPool[0], {
+        id: job.id,
+        task: 'wasm_aprcl_finalize',
+        n: ap.plan.n,
+        t: ap.plan.t,
+        setup_ms: ap.plan.setup_ms,
+        jacobi_ms: ap.jacobiMs,
+        step5_ms: step5Ms,
+        step5_ranges: s5.ranges,
+        records: ap.records,
+      });
+    }
+    return;
+  }
+
+  if (data.type === 'ecpp_preflight_ready' && activeJob.kind === 'primality') {
+    const job = activeJob;
+    if (data.preflight.done) {
+      const r = data.preflight.result;
+      finishRun();
+      saveAndPresentPrimality({
+        status: r.status,
+        reason: r.reason,
+        details: r.details,
+        ...(r.factor ? { factor: r.factor } : {}),
+        certJson: r.cert_json || null,
+        orbits: data.orbits,
+        n: job.n,
+        method: 'ecpp',
+        map: data.map,
+        bases: 0,
+        elapsed: performance.now() - job.started,
+      });
+      return;
+    }
+    const workers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 12));
+    const rootBits = BigInt(data.preflight.n).toString(2).length;
+    job.ecpp = {
+      totalDiscs: data.preflight.total_discs,
+      orbits: data.orbits,
+      map: data.map,
+      workers,
+      rootN: data.preflight.n,
+      rootBits,
+      curN: data.preflight.n,
+      steps: [],
+      seq: 0,
+      phase2: false,
+      remaining: 0,
+      hits: [],
+      aborted: false,
+      depthLimit: 512,
+      backtracks: 0,
+    };
+    job.parallel = workers > 1;
+    ensureWorkerPool(workers);
+    dispatchEcppSearch(job, false);
+    return;
+  }
+
+  if (data.type === 'ecpp_search_done' && activeJob.ecpp && !activeJob.ecpp.aborted) {
+    const job = activeJob;
+    const ep = job.ecpp;
+    if (data.seq !== ep.seq) return;
+    if (Array.isArray(data.result?.hits)) {
+      for (const h of data.result.hits) ep.hits.push(h);
+    }
+    ep.remaining--;
+    if (ep.remaining > 0) return;
+    if (ep.hits.length === 0) {
+      if (!ep.phase2) {
+        dispatchEcppSearch(job, true);
+        return;
+      }
+      stopActive('error', `ECPP não encontrou curva CM válida na etapa ${ep.steps.length + 1} (${BigInt(ep.curN).toString(2).length} bits).`, true);
+      return;
+    }
+    ep.hits.sort((a, b) => (b.k_bits - a.k_bits) || (a.deg - b.deg));
+    const cands = ep.hits.slice(0, 16).map(h => ({ m: h.m, q: h.q, disc_idx: h.disc_idx }));
+    const curBits = BigInt(ep.curN).toString(2).length;
+    $('result-description').textContent = `ECPP · Etapa ${ep.steps.length + 1}: construindo curva CM (${curBits}b, ${ep.hits.length} candidatos)…`;
+    postWasmTask(workerPool[0], {
+      id: job.id,
+      task: 'wasm_ecpp_build_step',
+      seq: ep.seq,
+      n: ep.curN,
+      cands,
+    });
+    return;
+  }
+
+  if (data.type === 'ecpp_step_built' && activeJob.ecpp && !activeJob.ecpp.aborted) {
+    const job = activeJob;
+    const ep = job.ecpp;
+    if (data.seq !== ep.seq) return;
+    if (!data.result?.found) {
+      if (!ep.phase2) {
+        dispatchEcppSearch(job, true);
+        return;
+      }
+      stopActive('error', `ECPP não conseguiu validar curva/ponto na etapa ${ep.steps.length + 1}.`, true);
+      return;
+    }
+    const step = data.result.step;
+    const prevBits = BigInt(ep.curN).toString(2).length;
+    ep.steps.push(step);
+    ep.curN = step.q;
+    const qBits = BigInt(step.q).toString(2).length;
+    const span = Math.max(1, ep.rootBits - 64);
+    const pct = Math.min(98, Math.max(1, Math.round(((ep.rootBits - qBits) / span) * 100)));
+    const wLabel = `${ep.workers} ${ep.workers === 1 ? 'núcleo' : 'núcleos'}`;
+    const msg = `Camada 4/4 · ECPP Wasm (${wLabel}) · Etapa ${ep.steps.length}: ${prevBits}b → ${qBits}b (D = ${step.d}) · ${pct}%`;
+    $('lab-progress-wrap').hidden = false;
+    $('lab-progress-label').textContent = msg;
+    $('lab-progress-pct').textContent = `${pct}%`;
+    $('lab-progress-bar').style.width = `${pct}%`;
+    $('result-description').textContent = msg;
+
+    if (qBits <= 64) {
+      $('lab-progress-label').textContent = `Camada 4/4 · ECPP Wasm (${wLabel}) · Finalizando cadeia (${ep.steps.length} etapas) + base APR-CL…`;
+      $('lab-progress-pct').textContent = '99%';
+      $('lab-progress-bar').style.width = '99%';
+      postWasmTask(workerPool[0], {
+        id: job.id,
+        task: 'wasm_ecpp_finalize',
+        n: ep.rootN,
+        steps: ep.steps,
+        basePrime: step.q,
+        proveMs: performance.now() - job.started,
+      });
+      return;
+    }
+    if (ep.steps.length >= ep.depthLimit) {
+      stopActive('error', `Limite de profundidade ECPP (${ep.depthLimit} etapas) atingido.`, true);
+      return;
+    }
+    dispatchEcppSearch(job, false);
+    return;
+  }
+
+  if (data.type === 'ecpp_finalized' && activeJob.ecpp) {
+    const job = activeJob;
+    const ep = job.ecpp;
     const finalRes = {
       ...data.result,
-      orbits: ap.orbits,
-      map: ap.map,
-      workers: ap.workers,
+      orbits: ep.orbits,
+      map: ep.map,
+      workers: ep.workers,
       elapsed: performance.now() - job.started,
     };
     finishRun();
@@ -605,8 +1046,19 @@ function handleWorkerMessage(worker, { data }) {
 
   if (data.type === 'progress') {
     const count = data.total === undefined ? '' : ` · ${formatN(data.done)} de ${formatN(data.total)}`;
-    if (activeJob.kind === 'primality') $('result-description').textContent = data.stage + count;
-    else $('shor-description').textContent = data.stage + count;
+    const msg = data.stage + count;
+    if (activeJob.kind === 'primality') {
+      $('result-description').textContent = msg;
+      if (data.total > 0) {
+        const ratio = Math.min(100, (data.done / data.total) * 100);
+        $('lab-progress-wrap').hidden = false;
+        $('lab-progress-label').textContent = `Camada 4/4 · ${msg}`;
+        $('lab-progress-pct').textContent = `${Math.round(ratio)}%`;
+        $('lab-progress-bar').style.width = `${ratio.toFixed(1)}%`;
+      }
+    } else {
+      $('shor-description').textContent = msg;
+    }
   } else if (data.type === 'error') {
     stopActive('error', data.details, Boolean(activeJob?.parallel));
   } else if (data.type === 'result') {
@@ -618,9 +1070,43 @@ function handleWorkerMessage(worker, { data }) {
   }
 }
 
+function dispatchEcppSearch(job, phase2) {
+  const ep = job.ecpp;
+  ep.seq++;
+  ep.phase2 = phase2;
+  ep.hits = [];
+  ep.remaining = ep.workers;
+  const curBits = BigInt(ep.curN).toString(2).length;
+  const wLabel = `${ep.workers} ${ep.workers === 1 ? 'núcleo' : 'núcleos'}`;
+  const msg = `Camada 4/4 · ECPP Wasm (${wLabel}) · Etapa ${ep.steps.length + 1}: buscando curva CM (${curBits} bits${phase2 ? ', Fase 2 + ECM' : ''})…`;
+  $('lab-progress-wrap').hidden = false;
+  $('lab-progress-label').textContent = msg;
+  $('result-description').textContent = msg;
+  const total = ep.totalDiscs;
+  const base = Math.floor(total / ep.workers);
+  const rem = total % ep.workers;
+  let cursor = 0;
+  for (let w = 0; w < ep.workers; w++) {
+    const size = base + (w < rem ? 1 : 0);
+    const startIdx = cursor;
+    const endIdx = cursor + size;
+    cursor = endIdx;
+    postWasmTask(workerPool[w], {
+      id: job.id,
+      task: 'wasm_ecpp_search_chunk',
+      workerIndex: w,
+      seq: ep.seq,
+      n: ep.curN,
+      startIdx,
+      endIdx,
+      phase2Budget: phase2,
+    });
+  }
+}
+
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=23', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=24', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -641,9 +1127,22 @@ function ensureWorker() {
 }
 
 /* ==================== ABA 2: LABORATÓRIO ANIMADO EM 4 CAMADAS ==================== */
+const presetValueMap = new Map();
+function presetDecimalValue(btn) {
+  if (!presetValueMap.has(btn)) {
+    try {
+      presetValueMap.set(btn, parseInteger(btn.dataset.example));
+    } catch {
+      presetValueMap.set(btn, null);
+    }
+  }
+  return presetValueMap.get(btn);
+}
+
 function syncPresets(currentN = null) {
   for (const btn of presetButtons) {
-    btn.setAttribute('aria-pressed', String(currentN !== null && btn.dataset.example === currentN));
+    const match = currentN !== null && (btn.dataset.example === currentN || presetDecimalValue(btn) === currentN);
+    btn.setAttribute('aria-pressed', String(match));
   }
 }
 
@@ -665,6 +1164,10 @@ function updateHint() {
     return;
   }
   const bits = currentInputBits();
+  if (m === 'special') {
+    $('method-hint').textContent = 'Provas determinísticas em Rust Wasm para Mersenne (Lucas–Lehmer com Toom-3 + Goldilocks NTT), Proth, Pépin/Fermat e LLR (Riesel) até 100.000+ bits.';
+    return;
+  }
   if (m === 'aprcl') {
     const est = bits > 1500
       ? ` Estimativa (${bits}b): ~5–30 s em Rust Wasm paralelo.`
@@ -716,11 +1219,29 @@ function runButton(running) {
   $('run-icon').setAttribute('href', running ? '#i-stop' : '#i-play');
 }
 
+function renderNChip(el, prefix, n) {
+  if (!el) return;
+  const raw = String(n);
+  const absLen = raw.startsWith('-') ? raw.length - 1 : raw.length;
+  if (absLen < 24) {
+    el.textContent = prefix + formatN(raw);
+    return;
+  }
+  const chip = document.createElement('span');
+  chip.className = 'num-tip mono';
+  chip.tabIndex = 0;
+  chip.dataset.full = raw;
+  chip.dataset.digits = String(absLen);
+  chip.setAttribute('aria-label', `${absLen} dígitos: ${raw.slice(0, 7)}…${raw.slice(-5)}. Passe o mouse ou clique para ver completo.`);
+  chip.textContent = `${raw.slice(0, 7)}…${raw.slice(-5)} (${integers.format(absLen)} díg.)`;
+  el.replaceChildren(document.createTextNode(prefix), chip);
+}
+
 function panel(state, n, description) {
   $('result-panel').dataset.state = state;
   $('result-panel').setAttribute('aria-busy', String(state === 'running'));
   $('verdict').textContent = statusText[state];
-  $('result-n').textContent = 'N = ' + formatN(n);
+  renderNChip($('result-n'), 'N = ', n);
   renderCompactText($('result-description'), description);
   $('result-icon').setAttribute('href', '#i-' + (statusIcon[state] ?? 'info'));
   $('switch-fast').hidden = state !== 'running' || activeJob?.method === 'rapido';
@@ -876,7 +1397,8 @@ function methodLabel(result) {
   if (result.reason === 'residuo_orbita_d' || result.reason === 'divisor_orbita_d' || result.reason === 'orbita_rd') return 'Órbita Ortogonal R_D';
   if (result.reason === 'orbita_r8') return result.factor ? 'Órbita r = 8 · Fator MDC' : 'Observador r = 8';
   if (result.reason === 'aprcl_jacobi') return result.workers > 1 ? `APR-CL · ${result.workers} núcleos Wasm` : 'APR-CL · Rust Wasm';
-  if (result.reason === 'ecpp_cm') return 'ECPP · Rust Wasm';
+  if (result.reason === 'ecpp_cm') return result.workers > 1 ? `ECPP · ${result.workers} núcleos Wasm` : 'ECPP · Rust Wasm';
+  if (result.reason === 'special_form' || result.reason === 'mersenne_ll' || result.reason === 'proth' || result.reason === 'pepin' || result.reason === 'llr') return 'Formas Especiais · Rust Wasm';
   if (result.reason === 'poly_cert') return 'Ciclotômico Φᵣ · Wasm';
   if (result.reason === 'potencia_perfeita_orbita') return 'Quadrado Perfeito · Órbita';
   if (result.reason === 'congruencias_ciclotomicas') return result.workers > 1 ? `Ciclotômico Φᵣ · ${result.workers} núcleos` : 'Ciclotômico Φᵣ · Lenstra';
@@ -1075,7 +1597,7 @@ function finalizePrimality(res) {
   }
   $('duration').textContent = `Cálculo real: ${duration(result.elapsed)}`;
   $('result-method').textContent = methodLabel(result);
-  $('map-n').textContent = 'N = ' + formatShort(result.n);
+  renderNChip($('map-n'), 'N = ', result.n);
   const act = result.map.cells.filter(c => c.value !== '0').length;
   $('map-summary').textContent = result.map.cells.length === 0
     ? 'Sem coeficientes internos para esta entrada.'
@@ -1176,7 +1698,7 @@ function tickLabReplay(dt) {
 
 function showResult(result) {
   const stages = buildLabStages(result);
-  $('map-n').textContent = 'N = ' + formatShort(result.n);
+  renderNChip($('map-n'), 'N = ', result.n);
   const cellButtons = createCellButtons(result.map);
   const res = { result, stages, cellButtons };
   lastLabResult = res;
@@ -1186,7 +1708,7 @@ function showResult(result) {
     finalizePrimality(res);
   } else {
     $('result-panel').dataset.state = 'running';
-    $('result-n').textContent = 'N = ' + formatShort(result.n);
+    renderNChip($('result-n'), 'N = ', result.n);
     $('duration').textContent = `Cálculo real: ${duration(result.elapsed)} · replay didático`;
     $('result-method').textContent = methodLabel(result);
     evidence();
@@ -1272,10 +1794,10 @@ function startPrimality() {
     if (activeJob?.kind === 'primality') $('duration').textContent = duration(performance.now() - activeJob.started);
   }, 400);
   try {
-    if (method === 'aprcl' || method === 'ecpp' || method === 'phi-opt') {
+    if (method === 'aprcl' || method === 'ecpp' || method === 'phi-opt' || method === 'special') {
       ensureSharedWasmModule().then(() => {
         if (!activeJob || activeJob.id !== id) return;
-        const task = method === 'aprcl' ? 'wasm_aprcl_plan' : 'wasm_prove';
+        const task = method === 'aprcl' ? 'wasm_aprcl_plan' : method === 'ecpp' ? 'wasm_ecpp_preflight' : 'wasm_prove';
         postWasmTask(ensureWorker(), { id, task, n, method });
       }).catch(() => {
         if (activeJob?.id === id) stopActive('error', 'Falha ao carregar o módulo WebAssembly.', true);
@@ -1297,7 +1819,8 @@ form.addEventListener('submit', event => {
 });
 input.addEventListener('input', () => {
   clearError();
-  try { syncPresets(parseInteger(input.value.replace(/^\s*−/, '-'))); } catch { syncPresets(null); }
+  try { syncPresets(parseInteger(input.value)); } catch { syncPresets(null); }
+  updateExprPreview();
   updateHint();
 });
 methodSelect.addEventListener('change', updateHint);
@@ -1307,12 +1830,15 @@ $('switch-fast').addEventListener('click', () => {
   if (activeJob?.kind !== 'primality') return;
   input.value = formatN(activeJob.n);
   methodSelect.value = 'rapido';
+  updateExprPreview();
   updateHint();
   startPrimality();
 });
 presetButtons.forEach(button => button.addEventListener('click', () => {
-  input.value = formatN(button.dataset.example);
+  const ex = button.dataset.example;
+  input.value = /[+*×^()]/.test(ex) ? ex : formatN(ex);
   if (button.dataset.method) methodSelect.value = button.dataset.method;
+  updateExprPreview();
   updateHint();
   startPrimality();
 }));
@@ -1375,6 +1901,24 @@ function handleCertWorkerMessage(worker, { data }) {
     finishCertAuditSuccess(data.verification, performance.now() - certStarted, 1);
     return;
   }
+  if (data.type === 'cert_step5_chunk_verified') {
+    const v = data.verification;
+    if (!v.valid) {
+      const workersCount = certState.workers;
+      destroyCertWorkers();
+      finishCertAuditSuccess(v, performance.now() - certStarted, workersCount);
+      return;
+    }
+    certState.remaining--;
+    if (certState.remaining <= 0) {
+      const workersCount = certState.workers;
+      const msg = (certState.checksTotal > 0 && certState.bits > 0)
+        ? `Certificado APR-CL VÁLIDO: N (${certState.bits} bits), t=${certState.t}, e(t)=${certState.eBits} bits, ${certState.checksTotal} somas + Passo 5 auditados em ${workersCount} núcleos.`
+        : (certState.baseMessage || `Certificado APR-CL VÁLIDO: ${certState.checked} somas + Passo 5 auditados em ${workersCount} núcleos.`);
+      finishCertAuditSuccess({ valid: true, message: msg }, performance.now() - certStarted, workersCount);
+    }
+    return;
+  }
   if (data.type === 'cert_chunk_verified') {
     const v = data.verification;
     if (!v.valid) {
@@ -1417,7 +1961,7 @@ function handleCertWorkerMessage(worker, { data }) {
 
 function ensureCertWorkers(count = 1) {
   while (certWorkers.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=23', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=24', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleCertWorkerMessage(worker, event));
     const onFail = () => {
       if (!certWorkers.includes(worker)) return;
@@ -1492,6 +2036,7 @@ function runCertAudit(rawJson = null) {
 
   if (isParallelEcpp || isParallelAprcl) {
     const isAprcl = Boolean(isParallelAprcl);
+    const hasParallelStep5 = isAprcl && Number(parsed.t) > 100_000;
     const totalItems = isAprcl ? parsed.checks.length : parsed.steps.length;
     const workers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8, totalItems));
     const itemLabel = isAprcl ? 'somas' : 'passos';
@@ -1499,7 +2044,7 @@ function runCertAudit(rawJson = null) {
       id,
       kind: isAprcl ? 'aprcl' : 'ecpp',
       workers,
-      remaining: workers,
+      remaining: hasParallelStep5 ? workers * 2 : workers,
       checked: 0,
       stepsTotal: isAprcl ? 0 : totalItems,
       checksTotal: isAprcl ? totalItems : 0,
@@ -1509,10 +2054,14 @@ function runCertAudit(rawJson = null) {
       eBits: 0,
       baseMessage: '',
     };
-    $('cert-status-note').textContent = `Auditando ${totalItems} ${itemLabel} em ${workers} núcleos Wasm…`;
+    $('cert-status-note').textContent = hasParallelStep5
+      ? `Auditando ${totalItems} ${itemLabel} + Passo 5 em ${workers} núcleos Wasm…`
+      : `Auditando ${totalItems} ${itemLabel} em ${workers} núcleos Wasm…`;
     certClock = setInterval(() => {
       if (certState?.id === id) {
-        $('cert-status-note').textContent = `Auditando (${workers} núcleos)… ${duration(performance.now() - certStarted)}`;
+        $('cert-status-note').textContent = hasParallelStep5
+          ? `Auditando (${workers} núcleos · Jacobi + Passo 5)… ${duration(performance.now() - certStarted)}`
+          : `Auditando (${workers} núcleos)… ${duration(performance.now() - certStarted)}`;
       }
     }, 150);
     ensureSharedWasmModule().then(() => {
@@ -1528,15 +2077,28 @@ function runCertAudit(rawJson = null) {
         const endIdx = cursor + size;
         cursor = endIdx;
         if (isAprcl) {
-          postWasmTask(pool[w], {
-            id,
-            task: 'wasm_verify_aprcl_chunk',
-            workerIndex: w,
-            json,
-            startIdx,
-            endIdx,
-            checkMetaAndStep5: w === 0 ? 1 : 0,
-          });
+          if (hasParallelStep5) {
+            postWasmTask(pool[w], {
+              id,
+              task: 'wasm_verify_aprcl_chunk_ex',
+              workerIndex: w,
+              json,
+              startIdx,
+              endIdx,
+              checkMeta: w === 0 ? 1 : 0,
+              runStep5: 0,
+            });
+          } else {
+            postWasmTask(pool[w], {
+              id,
+              task: 'wasm_verify_aprcl_chunk',
+              workerIndex: w,
+              json,
+              startIdx,
+              endIdx,
+              checkMetaAndStep5: w === 0 ? 1 : 0,
+            });
+          }
         } else {
           postWasmTask(pool[w], {
             id,
@@ -1546,6 +2108,26 @@ function runCertAudit(rawJson = null) {
             startIdx,
             endIdx,
             checkMetaAndBase: w === 0 ? 1 : 0,
+          });
+        }
+      }
+      if (hasParallelStep5) {
+        const totalI = Number(parsed.t) - 1;
+        const sBase = Math.floor(totalI / workers);
+        const sRem = totalI % workers;
+        let sCur = 1;
+        for (let w = 0; w < workers; w++) {
+          const sSize = sBase + (w < sRem ? 1 : 0);
+          const startI = sCur;
+          const endI = sCur + sSize;
+          sCur = endI;
+          postWasmTask(pool[w], {
+            id,
+            task: 'wasm_verify_aprcl_step5_chunk',
+            workerIndex: w,
+            json,
+            startI,
+            endI,
           });
         }
       }
@@ -1624,6 +2206,8 @@ $('cert-tamper-btn')?.addEventListener('click', () => {
   if (tampered === cur) tampered = cur.replace(/"root_h": (\d)(\d*)/, (_, d0, rest) => `"root_h": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
   if (tampered === cur) tampered = cur.replace(/"order_t": (\d)(\d*)/, (_, d0, rest) => `"order_t": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
   if (tampered === cur) tampered = cur.replace(/"ell": (\d)(\d*)/, (_, d0, rest) => `"ell": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
+  if (tampered === cur) tampered = cur.replace(/"lucas_p": (\d)(\d*)/, (_, d0, rest) => `"lucas_p": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
+  if (tampered === cur) tampered = cur.replace(/"witness_a": (\d)(\d*)/, (_, d0, rest) => `"witness_a": ${d0 === '9' ? '8' : Number(d0) + 1}${rest}`);
   if (tampered === cur) tampered = cur.replace(/"n": "(\d)(\d+)"/, (_, d0, rest) => `"n": "${d0 === '9' ? '8' : Number(d0) + 1}${rest}"`);
   $('cert-json-input').value = tampered;
   runCertAudit(tampered);

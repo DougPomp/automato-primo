@@ -74,7 +74,16 @@ export function fastDecide(nInput, progress = () => {}) {
       details: `O número é divisível por ${p}.` };
   }
   const exact = n < LIMIT_64;
-  if (!exact && n < MERSENNE_LIMIT && (n & (n + 1n)) === 0n) return lucasLehmer(n, progress);
+  if (!exact && (n & (n + 1n)) === 0n) {
+    if (n < MERSENNE_LIMIT) return lucasLehmer(n, progress);
+    const p = n.toString(2).length;
+    return {
+      status: 'outside',
+      reason: 'use_special_wasm',
+      bases: 0,
+      details: `Mersenne N = 2^${p} − 1 (${p.toLocaleString('pt-BR')} bits) acima do limite JS de Lucas–Lehmer (4.096 bits). Selecione o método "Formas Especiais (Rust Wasm)" para certificar deterministicamente em alta velocidade.`,
+    };
+  }
 
   // n-1 = 2^twos * odd. Keep odd's bits for use in every modular power.
   const bits = (n - 1n).toString(2);
@@ -135,7 +144,16 @@ export function grhDecide(nInput, progress = () => {}) {
       details: `O número é divisível por ${p}.` };
   }
   if (n < LIMIT_64) return fastDecide(n, progress);
-  if (n < MERSENNE_LIMIT && (n & (n + 1n)) === 0n) return lucasLehmer(n, progress);
+  if ((n & (n + 1n)) === 0n) {
+    if (n < MERSENNE_LIMIT) return lucasLehmer(n, progress);
+    const p = n.toString(2).length;
+    return {
+      status: 'outside',
+      reason: 'use_special_wasm',
+      bases: 0,
+      details: `Mersenne N = 2^${p} − 1 (${p.toLocaleString('pt-BR')} bits) acima do limite JS de Lucas–Lehmer (4.096 bits). Selecione o método "Formas Especiais (Rust Wasm)" para certificar deterministicamente em alta velocidade.`,
+    };
+  }
 
   const bits = n.toString(2).length;
   const lnUpper = bits * Math.LN2;

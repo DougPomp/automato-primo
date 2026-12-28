@@ -45,7 +45,7 @@ export async function loadCyclotomicModule(bytesOverride = null) {
     if (bytesOverride) {
       bytes = bytesOverride instanceof Uint8Array ? bytesOverride : new Uint8Array(bytesOverride);
     } else {
-      const url = new URL('./cyclotomic.wasm?v=23', import.meta.url);
+      const url = new URL('./cyclotomic.wasm?v=24', import.meta.url);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Falha ao carregar cyclotomic.wasm (HTTP ${res.status}).`);
       bytes = new Uint8Array(await res.arrayBuffer());
@@ -183,5 +183,93 @@ export async function verifyAprclChunkWasm(jsonStr, startIdx, endIdx, checkMetaA
     return readResultJson(exports);
   } finally {
     exports.wasm_dealloc(jBuf.ptr, jBuf.len);
+  }
+}
+
+export async function aprclStep5ChunkWasm(req) {
+  const exports = await loadCyclotomicWasm();
+  const payload = typeof req === 'string' ? req : JSON.stringify(req);
+  const rBuf = writeUtf8(exports, payload);
+  try {
+    exports.wasm_aprcl_step5_chunk(rBuf.ptr, rBuf.byteLen);
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(rBuf.ptr, rBuf.len);
+  }
+}
+
+export async function verifyAprclStep5ChunkWasm(jsonStr, startI, endI) {
+  const exports = await loadCyclotomicWasm();
+  const jBuf = writeUtf8(exports, String(jsonStr));
+  try {
+    exports.wasm_verify_aprcl_step5_chunk(jBuf.ptr, jBuf.byteLen, startI >>> 0, endI >>> 0);
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(jBuf.ptr, jBuf.len);
+  }
+}
+
+export async function verifyAprclChunkExWasm(jsonStr, startIdx, endIdx, checkMeta = false, runStep5 = false) {
+  const exports = await loadCyclotomicWasm();
+  const jBuf = writeUtf8(exports, String(jsonStr));
+  try {
+    exports.wasm_verify_aprcl_chunk_ex(
+      jBuf.ptr,
+      jBuf.byteLen,
+      startIdx >>> 0,
+      endIdx >>> 0,
+      checkMeta ? 1 : 0,
+      runStep5 ? 1 : 0,
+    );
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(jBuf.ptr, jBuf.len);
+  }
+}
+
+export async function ecppPreflightWasm(nStr) {
+  const exports = await loadCyclotomicWasm();
+  const nBuf = writeUtf8(exports, String(nStr));
+  try {
+    exports.wasm_ecpp_preflight(nBuf.ptr, nBuf.byteLen);
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(nBuf.ptr, nBuf.len);
+  }
+}
+
+export async function ecppSearchChunkWasm(req) {
+  const exports = await loadCyclotomicWasm();
+  const payload = typeof req === 'string' ? req : JSON.stringify(req);
+  const rBuf = writeUtf8(exports, payload);
+  try {
+    exports.wasm_ecpp_search_chunk(rBuf.ptr, rBuf.byteLen);
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(rBuf.ptr, rBuf.len);
+  }
+}
+
+export async function ecppBuildStepWasm(req) {
+  const exports = await loadCyclotomicWasm();
+  const payload = typeof req === 'string' ? req : JSON.stringify(req);
+  const rBuf = writeUtf8(exports, payload);
+  try {
+    exports.wasm_ecpp_build_step(rBuf.ptr, rBuf.byteLen);
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(rBuf.ptr, rBuf.len);
+  }
+}
+
+export async function ecppFinalizeWasm(req) {
+  const exports = await loadCyclotomicWasm();
+  const payload = typeof req === 'string' ? req : JSON.stringify(req);
+  const rBuf = writeUtf8(exports, payload);
+  try {
+    exports.wasm_ecpp_finalize(rBuf.ptr, rBuf.byteLen);
+    return readResultJson(exports);
+  } finally {
+    exports.wasm_dealloc(rBuf.ptr, rBuf.len);
   }
 }

@@ -19,11 +19,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use crate::platform::Timer;
 
-/// Tabela de parametros euclidianos suaves `t` cobrindo ate >4.360 bits (`e(t)^2 > N`).
+/// Tabela de parametros euclidianos suaves `t` cobrindo ate >8.278 bits (`e(t)^2 > N`).
 pub const T_TABLE: &[u64] = &[
     2, 6, 12, 24, 30, 60, 120, 180, 360, 720, 1260, 2520, 5040, 15120, 27720, 55440, 110880,
     166320, 277200, 360360, 720720, 1441440, 2162160, 4324320, 6126120, 7207200, 10810800,
-    12252240, 18378360, 24504480,
+    12252240, 18378360, 24504480, 36756720, 49008960, 73513440, 122522400, 147026880, 245044800,
 ];
 
 #[inline]
@@ -1106,15 +1106,21 @@ pub fn run_jacobi_check(
     })
 }
 
-/// Passo 5 paralelo via Barrett (forma normal — zero `from_mont_into`!) + CRT (`e(t) = 2^s * e_odd`).
-/// Retorna `Some((i, divisor))` se algum `r_i = N^i mod e(t)` dividir `N`.
-pub fn verify_trial_powers_parallel(
+/// Verifica um intervalo `[start_i, end_i)` das potencias `r_i = N^i mod e(t)` (Passo 5 do APR-CL)
+/// via Barrett em forma normal + CRT (`e(t) = 2^s * e_odd`).
+/// Quando `report_prog == true`, emite `platform::report_progress` a cada `4096` passos.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn verify_trial_powers_range(
     n: &BigUint,
     t: u64,
     e: &BigUint,
-    threads: usize,
+    start_i: u64,
+    end_i: u64,
+    report_prog: bool,
 ) -> Option<(u64, BigUint)> {
-    if t <= 1 {
+    let lo = start_i.max(1);
+    let hi = end_i.min(t);
+    if lo >= hi {
         return None;
     }
     let mut s = 0usize;
@@ -1127,18 +1133,109 @@ pub fn verify_trial_powers_parallel(
         }
     }
     if s == 0 || s >= 63 {
-        let mut r_i = BigUint::one();
+        let mut r_i = n.mod_pow(&BigUint::from_u64(lo), e);
         let n_mod_e = n.rem(e);
-        for i in 1..t {
-            r_i = r_i.mul(&n_mod_e).rem(e);
+        let total = (hi - lo).min(u32::MAX as u64) as u32;
+        for (offset, i) in (lo..hi).enumerate() {
             if r_i.is_one() {
                 break;
             }
             if r_i < *n && n.rem(&r_i).is_zero() {
+                if report_prog {
+                    crate::platform::report_progress((offset + 1) as u32, total);
+                }
+                return Some((i, r_i));
+            }
+            if report_prog && ((offset + 1) & 4095) == 0 {
+                crate::platform::report_progress((offset + 1) as u32, total);
+            }
+            r_i = r_i.mul(&n_mod_e).rem(e);
+        }
+        if report_prog {
+            crate::platform::report_progress(total, total);
+        }
+        return None;
+    }
+    let e_odd = e.shr(s);
+    if e_odd.is_one() {
+        return None;
+    }
+    let mask: u64 = (1u64 << s) - 1;
+    let e_odd_inv_2s = mod_inv_u64(e_odd.rem_u64(1u64 << s), 1u64 << s);
+    let sqrt_n = n.isqrt();
+    let bctx = BarrettCtx::new(&e_odd);
+    let n_mod_eodd = n.rem(&e_odd);
+    let mut n_odd_arr = vec![0u64; bctx.k];
+    n_odd_arr[..n_mod_eodd.limbs.len()].copy_from_slice(&n_mod_eodd.limbs);
+    let n_2s = n.limbs.first().copied().unwrap_or(0) & mask;
+
+    let mut cur_odd = bctx.pow_u64(&n_mod_eodd, lo);
+    let mut cur_2s = mod_pow_u64(n_2s, lo, 1u64 << s);
+    let mut next_odd = vec![0u64; bctx.k];
+    let total = (hi - lo).min(u32::MAX as u64) as u32;
+
+    for (offset, i) in (lo..hi).enumerate() {
+        if MontCtx::cmp_slice_with_big(&cur_odd, &sqrt_n) != CmpOrdering::Greater {
+            let r_odd_low = cur_odd[0] & mask;
+            let u = (cur_2s.wrapping_sub(r_odd_low) & mask).wrapping_mul(e_odd_inv_2s) & mask;
+            let mut r_odd_big = BigUint {
+                limbs: cur_odd.clone(),
+            };
+            r_odd_big.normalize();
+            let r_i = if u == 0 {
+                r_odd_big
+            } else {
+                r_odd_big.add(&e_odd.mul_u64(u))
+            };
+            if r_i > BigUint::one()
+                && r_i <= sqrt_n
+                && !r_i.is_even()
+                && n.rem(&r_i).is_zero()
+            {
+                if report_prog {
+                    crate::platform::report_progress((offset + 1) as u32, total);
+                }
                 return Some((i, r_i));
             }
         }
+        if report_prog && ((offset + 1) & 4095) == 0 {
+            crate::platform::report_progress((offset + 1) as u32, total);
+        }
+        bctx.mul_mod_into(&cur_odd, &n_odd_arr, &mut next_odd);
+        std::mem::swap(&mut cur_odd, &mut next_odd);
+        cur_2s = cur_2s.wrapping_mul(n_2s) & mask;
+    }
+    if report_prog {
+        crate::platform::report_progress(total, total);
+    }
+    None
+}
+
+/// Passo 5 paralelo via Barrett (forma normal — zero `from_mont_into`!) + CRT (`e(t) = 2^s * e_odd`).
+/// Retorna `Some((i, divisor))` se algum `r_i = N^i mod e(t)` dividir `N`.
+pub fn verify_trial_powers_parallel(
+    n: &BigUint,
+    t: u64,
+    e: &BigUint,
+    threads: usize,
+) -> Option<(u64, BigUint)> {
+    if t <= 1 {
         return None;
+    }
+    if threads <= 1 {
+        return verify_trial_powers_range(n, t, e, 1, t, false);
+    }
+    let mut s = 0usize;
+    for &limb in &e.limbs {
+        if limb == 0 {
+            s += 64;
+        } else {
+            s += limb.trailing_zeros() as usize;
+            break;
+        }
+    }
+    if s == 0 || s >= 63 {
+        return verify_trial_powers_range(n, t, e, 1, t, false);
     }
     let e_odd = e.shr(s);
     if e_odd.is_one() {
@@ -1180,7 +1277,6 @@ pub fn verify_trial_powers_parallel(
             if (i & 2047) == 0 && found.load(Ordering::Relaxed) {
                 return;
             }
-            // Em forma normal (Barrett), comparar com sqrt(N) eh O(1) no limb de topo!
             if MontCtx::cmp_slice_with_big(&cur_odd, sqrt_ref) != CmpOrdering::Greater {
                 let r_odd_low = cur_odd[0] & mask;
                 let u = (cur_2s.wrapping_sub(r_odd_low) & mask).wrapping_mul(e_odd_inv_2s) & mask;
@@ -1574,6 +1670,33 @@ mod internal_tests {
             }
             assert_eq!(got, ref_p, "pow_big mismatch (p={}, k={})", p, k);
         }
+    }
+
+    #[test]
+    fn test_t_table_covers_8192_bits() {
+        let last_t = *T_TABLE.last().unwrap();
+        let (e, odd_qs) = compute_e_and_primes(last_t);
+        assert!(
+            e.bit_len() * 2 > 8192,
+            "Ultimo t={} so cobre {} bits (precisa > 8192)",
+            last_t,
+            e.bit_len() * 2
+        );
+        let max_deg = odd_qs
+            .iter()
+            .flat_map(|&q| prime_factors_u64(q - 1))
+            .map(|(p, k)| ring_degree(p, k))
+            .max()
+            .unwrap();
+        assert!(max_deg <= 64, "max_deg={} excede 64", max_deg);
+
+        // Valida verify_trial_powers_range vs verify_trial_powers_parallel em partes
+        let n_hit = BigUint::from_u64(5185);
+        let e_hit = BigUint::from_u64(5168);
+        assert_eq!(
+            verify_trial_powers_range(&n_hit, 12, &e_hit, 1, 12, false).map(|(_, f)| f),
+            Some(BigUint::from_u64(17))
+        );
     }
 
     #[test]

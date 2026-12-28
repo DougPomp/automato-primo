@@ -11,12 +11,19 @@ import {
   verifyCertificateWasm,
   aprclPlanWasm,
   aprclJacobiChunkWasm,
+  aprclStep5ChunkWasm,
   aprclFinalizeWasm,
   verifyEcppChunkWasm,
   verifyAprclChunkWasm,
+  verifyAprclChunkExWasm,
+  verifyAprclStep5ChunkWasm,
+  ecppPreflightWasm,
+  ecppSearchChunkWasm,
+  ecppBuildStepWasm,
+  ecppFinalizeWasm,
   setWasmProgressHandler,
   setWasmModule,
-} from './cyclotomic_wasm.mjs?v=23';
+} from './cyclotomic_wasm.mjs?v=24';
 import {
   runShor,
   recoverRsaFromFactors,
@@ -113,6 +120,139 @@ self.onmessage = async ({ data }) => {
         kind: 'aprcl',
         workerIndex: data.workerIndex ?? 0,
         verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_verify_aprcl_chunk_ex') {
+      const verification = await verifyAprclChunkExWasm(
+        data.json,
+        data.startIdx,
+        data.endIdx,
+        Boolean(data.checkMeta),
+        Boolean(data.runStep5),
+      );
+      self.postMessage({
+        type: 'cert_chunk_verified',
+        id,
+        kind: 'aprcl',
+        workerIndex: data.workerIndex ?? 0,
+        verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_verify_aprcl_step5_chunk') {
+      const verification = await verifyAprclStep5ChunkWasm(
+        data.json,
+        data.startI,
+        data.endI,
+      );
+      self.postMessage({
+        type: 'cert_step5_chunk_verified',
+        id,
+        workerIndex: data.workerIndex ?? 0,
+        verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_ecpp_preflight') {
+      const n = BigInt(raw);
+      const bits = n > 0n ? n.toString(2).length : 0;
+      let orbits = null;
+      const map = mapCells(n);
+      if (n >= 3n && n % 2n !== 0n && bits <= 4096) {
+        progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
+        orbits = observeOrbits(n);
+        if (orbits.status === 'composite') {
+          self.postMessage({
+            type: 'ecpp_preflight_ready',
+            id,
+            preflight: {
+              done: true,
+              result: { ...orbits, cert_json: null },
+            },
+            orbits,
+            map,
+          });
+          return;
+        }
+      } else if (bits > 4096) {
+        orbits = {
+          status: 'skipped_large',
+          details: 'Camada 0 delegada ao motor Rust Wasm para entrada > 4.096 bits.',
+        };
+      }
+      progress({ stage: 'Preparando busca ECPP (1.638 discriminantes Hilbert + Weber)…' });
+      const preflight = await ecppPreflightWasm(n.toString());
+      self.postMessage({
+        type: 'ecpp_preflight_ready',
+        id,
+        preflight,
+        orbits,
+        map,
+      });
+      return;
+    }
+
+    if (task === 'wasm_ecpp_search_chunk') {
+      const result = await ecppSearchChunkWasm({
+        n: data.n,
+        start_idx: data.startIdx,
+        end_idx: data.endIdx,
+        phase2_budget: Boolean(data.phase2Budget),
+      });
+      self.postMessage({
+        type: 'ecpp_search_done',
+        id,
+        seq: data.seq,
+        workerIndex: data.workerIndex ?? 0,
+        result,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_ecpp_build_step') {
+      const result = await ecppBuildStepWasm({
+        n: data.n,
+        cands: data.cands,
+      });
+      self.postMessage({
+        type: 'ecpp_step_built',
+        id,
+        seq: data.seq,
+        result,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_ecpp_finalize') {
+      progress({ stage: 'Validando cadeia ECPP e base APR-CL…' });
+      const result = await ecppFinalizeWasm({
+        n: data.n,
+        steps: data.steps,
+        base_prime: data.basePrime,
+        prove_ms: data.proveMs,
+      });
+      self.postMessage({
+        type: 'ecpp_finalized',
+        id,
+        result: {
+          status: result.status,
+          reason: result.reason,
+          details: result.details,
+          ...(result.factor ? { factor: result.factor } : {}),
+          certJson: result.cert_json || null,
+          n: data.n,
+          method: 'ecpp',
+          bases: 0,
+        },
         elapsed: performance.now() - started,
       });
       return;
@@ -276,15 +416,60 @@ self.onmessage = async ({ data }) => {
       return;
     }
 
+    if (task === 'wasm_aprcl_step5_chunk') {
+      activeAprclId = id;
+      let lastTick = 0;
+      setWasmProgressHandler((done, total) => {
+        if (activeAprclId !== id) return;
+        const now = performance.now();
+        if (done < total && done > 1 && now - lastTick < 50) return;
+        lastTick = now;
+        self.postMessage({
+          type: 'aprcl_step5_tick',
+          id,
+          workerIndex: data.workerIndex ?? 0,
+          done,
+          total,
+        });
+      });
+      let chunkRes;
+      try {
+        chunkRes = await aprclStep5ChunkWasm({
+          n: data.n,
+          t: data.t,
+          start_i: data.startI,
+          end_i: data.endI,
+        });
+      } finally {
+        setWasmProgressHandler(null);
+      }
+      if (activeAprclId !== id) return;
+      self.postMessage({
+        type: 'aprcl_step5_chunk_done',
+        id,
+        workerIndex: data.workerIndex ?? 0,
+        result: chunkRes,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
     if (task === 'wasm_aprcl_finalize') {
       progress({ stage: 'Finalizando prova APR-CL (Passos 4 e 5)…' });
-      const wasmRes = await aprclFinalizeWasm({
+      const payload = {
         n: data.n,
         t: data.t,
         setup_ms: data.setup_ms,
         jacobi_ms: data.jacobi_ms,
         records: data.records,
-      });
+      };
+      if (Array.isArray(data.step5_ranges)) {
+        payload.step5_ranges = data.step5_ranges;
+      }
+      if (typeof data.step5_ms === 'number') {
+        payload.step5_ms = data.step5_ms;
+      }
+      const wasmRes = await aprclFinalizeWasm(payload);
       self.postMessage({
         type: 'aprcl_finalized',
         id,
@@ -305,6 +490,7 @@ self.onmessage = async ({ data }) => {
 
     if (task === 'wasm_prove') {
       const n = BigInt(raw);
+      const bits = n > 0n ? n.toString(2).length : 0;
       let result;
       let orbits = null;
       if (n < 2n) {
@@ -314,14 +500,46 @@ self.onmessage = async ({ data }) => {
       } else if (n % 2n === 0n) {
         result = { status: 'composite', reason: 'par', details: 'O número é par e maior que 2.', factor: '2', certJson: null };
       } else {
-        progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
-        orbits = observeOrbits(n);
+        if (method === 'special' || bits > 4096) {
+          orbits = {
+            status: 'skipped_large',
+            details: 'Camada 0 delegada ao motor Rust Wasm para entrada de forma especial / >4.096 bits.',
+          };
+        } else {
+          progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
+          orbits = observeOrbits(n);
+        }
         if (orbits.status === 'composite') {
           result = { ...orbits, certJson: null };
         } else {
-          const label = method === 'ecpp' ? 'ECPP (420 polinômios de Hilbert)' : method === 'phi-opt' ? 'Ciclotômico Φᵣ assimétrico' : 'APR-CL (Somas de Jacobi)';
+          const label = method === 'special'
+            ? 'Formas Especiais (Mersenne / Proth / Pépin / LLR)'
+            : method === 'ecpp'
+              ? 'ECPP (1.638 discriminantes Hilbert + Weber)'
+              : method === 'phi-opt'
+                ? 'Ciclotômico Φᵣ assimétrico'
+                : 'APR-CL (Somas de Jacobi)';
           progress({ stage: `Executando ${label} em Rust WebAssembly…` });
-          const wasmRes = await proveCyclotomicWasm(n.toString(), method);
+          let lastTick = 0;
+          setWasmProgressHandler((done, total) => {
+            const now = performance.now();
+            if (done < total && done > 1 && now - lastTick < 50) return;
+            lastTick = now;
+            self.postMessage({
+              type: 'progress',
+              id,
+              stage: `${label} (Rust Wasm)`,
+              done,
+              total,
+              elapsed: now - started,
+            });
+          });
+          let wasmRes;
+          try {
+            wasmRes = await proveCyclotomicWasm(n.toString(), method);
+          } finally {
+            setWasmProgressHandler(null);
+          }
           result = {
             status: wasmRes.status,
             reason: wasmRes.reason,

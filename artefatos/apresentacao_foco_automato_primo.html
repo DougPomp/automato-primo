@@ -308,7 +308,7 @@
           </div>
           <div style="background: rgba(255,255,255,0.04); border: 1px solid #29362d; border-radius: 10px; padding: 12px 14px;">
             <div class="mono" style="font-size: 21px; font-weight: 800; color: #7dd3fc;">4.096 b</div>
-            <div style="font-size: 11.8px; color: #a7b8ad; margin-top: 3px;">APR-CL incondicional (132,3 s)<br>+ ECPP 1.024b (44,3 ms verify)</div>
+            <div style="font-size: 11.8px; color: #a7b8ad; margin-top: 3px;">ECPP 2.048b (223,6 ms verify)<br>+ APR-CL 8.278b + M₄₄₄₉₇</div>
           </div>
         </div>
       </div>
@@ -1355,9 +1355,9 @@
       </div>
 
       <div class="shot-frame">
-        <img src="capturas_interface/automato_v8_wasm_auditor.png" alt="Interface Web v8.1: Laboratório com APR-CL paralelo em Wasm, ECPP 331 ms e Auditor ECPP 1.024b">
+        <img src="capturas_interface/automato_v8_wasm_auditor.png" alt="Interface Web v9.0: Laboratório com APR-CL paralelo, ECPP 1.638 disc. e Auditor JSON">
         <div class="shot-cap">
-          <strong>Interface Web <span class="mono">v8.1</span> (Rust Wasm Multi-Worker · 1 fetch):</strong> <span class="mono">APR-CL 2¹⁰²⁴−105</span> em <strong>2,6 s</strong> (12W), <span class="mono">ECPP 2²⁵⁶−189</span> em <strong>331 ms</strong> e <strong>Auditor <span class="mono">ECPP 1.024b</span></strong> em <strong>258 ms</strong> (8W, 34 curvas CM).
+          <strong>Interface Web <span class="mono">v9.0</span> (796,7 KB · 18 exports):</strong> <strong>ECPP 2.048b</strong> (141 KB JSON), <strong>APR-CL 2.048b</strong> (Passo 5 paralelo), <strong>M₁₉₉₃₇</strong> (2,27 s Wasm) e Auditor nos 4 schemas.
         </div>
       </div>
     </div>
@@ -1425,41 +1425,42 @@
               </tr>
               <tr>
                 <td class="mono">2¹⁰²⁴−105</td>
-                <td class="mono">624,48 ms</td>
+                <td class="mono">632,2 ms</td>
                 <td class="mono">871,84 ms</td>
-                <td class="mono">11,49 s</td>
+                <td class="mono"><strong>5,1 s</strong></td>
                 <td class="mono">39,61 KB</td>
                 <td class="mono" style="color:#15803d;"><strong>44,27 ms</strong></td>
               </tr>
-              <tr>
-                <td class="mono">2²⁰⁴⁸−1557</td>
-                <td class="mono"><strong>9,22 s</strong></td>
-                <td class="mono">10,93 s</td>
-                <td colspan="3" style="color:#64748b;"><em>&gt;120 s c/ h ≤ 8 (use APR-CL)</em></td>
-              </tr>
-              <tr>
-                <td class="mono">2³⁰⁷²−47</td>
-                <td class="mono"><strong>38,82 s</strong></td>
-                <td class="mono">42,80 s</td>
-                <td colspan="3" style="color:#64748b;"><em>60,87 KB JSON verificado</em></td>
-              </tr>
               <tr style="background:#f4fbe8;">
-                <td class="mono"><strong>2⁴⁰⁹⁶−2549</strong></td>
-                <td class="mono"><strong>132,29 s</strong></td>
-                <td class="mono">126,95 s</td>
-                <td colspan="3" style="color:#365314;"><strong>1.234 díg. · 74,08 KB JSON</strong></td>
+                <td class="mono"><strong>2²⁰⁴⁸−1557</strong></td>
+                <td class="mono"><strong>8,54 s</strong></td>
+                <td class="mono"><strong>7,57 s</strong></td>
+                <td class="mono"><strong>197,8 s</strong></td>
+                <td class="mono"><strong>141,0 KB</strong></td>
+                <td class="mono" style="color:#15803d;"><strong>223,6 ms</strong></td>
+              </tr>
+              <tr>
+                <td class="mono">2⁴⁰⁹⁶−2549</td>
+                <td class="mono">~3–4 min*</td>
+                <td class="mono">—</td>
+                <td colspan="3" style="color:#64748b;"><em>T_TABLE 8.278b · 730 somas</em></td>
+              </tr>
+              <tr style="background:#eff6ff;">
+                <td class="mono"><strong>M₁₉₉₃₇</strong></td>
+                <td colspan="2" style="color:#0369a1;"><strong>LL: 1,25 s nat. / 2,27 s Wasm</strong></td>
+                <td colspan="3" style="color:#0369a1;"><strong>6,1 KB JSON · verify 1,15 s</strong></td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <div class="card-amber" style="padding: 12px 14px;">
-          <h3 style="margin-bottom: 5px;">4 Pilares de Engenharia em <span class="mono">rust-cyclotomic/</span></h3>
-          <ul class="clean" style="font-size: 11.8px; gap: 4px;">
-            <li><strong>Camada 0 (<span class="mono">orbits.rs</span>):</strong> <span class="mono">r=8 (2+√2)</span> + <span class="mono">R_D</span> silenciosa em primos reais até <strong>2.048b</strong>; descarta Carmichael em 0,02–0,06 ms.</li>
-            <li><strong>Pilar A (<span class="mono">phi-opt</span>):</strong> cota assimétrica (<span class="mono">p &lt; √N</span>) prova <span class="mono">2³¹−1</span> em <strong>510,2 ms</strong> (<strong>17,2×</strong> vs AKS) e <span class="mono">2⁶⁴−59</span> em 55,4 s.</li>
-            <li><strong>Pilar B (<span class="mono">aprcl.rs</span>):</strong> arena <span class="mono">CycScratch</span> <em>zero-alloc</em>, Karatsuba + <em>Lazy Montgomery</em> e <span class="mono">BarrettCtx</span> no Passo 5 (<strong>1,72–3,79×</strong>).</li>
-            <li><strong>Pilar C (<span class="mono">ecpp.rs</span>):</strong> <strong>420 polinômios de Hilbert</strong> (<span class="mono">h ≤ 8</span>, erro máx. <span class="mono">8,98×10⁻²¹⁵</span>), triagem <strong>250k + Pollard <span class="mono">p−1</span></strong> e cadeias O(log N).</li>
+          <h3 style="margin-bottom: 5px;">Pilares <span class="mono">v9.0.0</span> em <span class="mono">rust-cyclotomic/</span></h3>
+          <ul class="clean" style="font-size: 11.6px; gap: 4px;">
+            <li><strong>BigInt (<span class="mono">bigint.rs</span>):</strong> <span class="mono">MontCtx</span> até 8.192b, <strong>Toom-3</strong> + <strong>Goldilocks NTT</strong> (<span class="mono">2,3×</span> em <span class="mono">k=512</span>).</li>
+            <li><strong>APR-CL (<span class="mono">aprcl.rs</span>):</strong> <span class="mono">T_TABLE</span> até <span class="mono">t=245.044.800</span> (<strong>8.278b</strong>) + Passo 5 paralelo Wasm.</li>
+            <li><strong>ECPP (<span class="mono">ecpp.rs</span> + <span class="mono">weber_table.rs</span>):</strong> <strong>1.638 disc.</strong> (420 H + <strong>1.218 W</strong>, ECM Estágio 1), 1.024b em <strong>5,1 s (4,4×)</strong>.</li>
+            <li><strong>Especiais (<span class="mono">special.rs</span>):</strong> Mersenne (<strong>M₄₄₄₉₇</strong> em 36,56 s), Proth, Pépin e LLR com JSON auditável.</li>
           </ul>
         </div>
       </div>
@@ -1467,41 +1468,41 @@
       <div class="col" style="justify-content: space-between;">
         <div class="svg-card">
           <div class="svg-title">
-            <span>Auditoria <span class="mono">--verify</span> 1.024b (Nativo &amp; Wasm <span class="mono">v8.1</span>)</span>
-            <span class="pill pill-green">ECPP 19,7× MAIS RÁPIDO</span>
+            <span>Auditoria <span class="mono">--verify</span> 2.048b (Nativo &amp; Wasm <span class="mono">v9.0</span>)</span>
+            <span class="pill pill-green">ECPP 33,9× MAIS RÁPIDO</span>
           </div>
           <div class="svg-wrap">
             <svg viewBox="0 0 540 245">
               <line x1="36" y1="204" x2="508" y2="204" stroke="#cbd5e1" stroke-width="1.5"/>
-              <text x="36" y="34" font-size="12" font-weight="700" fill="#0f172a">APR-CL v3 Nativo (16T) · Somas de Jacobi (18,84 KB)</text>
+              <text x="36" y="34" font-size="12" font-weight="700" fill="#0f172a">APR-CL 2.048b Nativo (12T) · 399 Somas (40,4 KB)</text>
               <rect x="36" y="44" width="380" height="34" rx="7" fill="#0284c7"/>
-              <text x="426" y="66" font-size="13.5" font-weight="800" fill="#0369a1" font-family="Cascadia Mono, monospace">871,84 ms</text>
+              <text x="426" y="66" font-size="13.5" font-weight="800" fill="#0369a1" font-family="Cascadia Mono, monospace">7.572 ms</text>
 
-              <text x="36" y="106" font-size="12" font-weight="700" fill="#0f172a">ECPP Wasm v8.1 (8 Workers) · 34 Curvas CM (39,61 KB)</text>
-              <rect x="36" y="116" width="102" height="34" rx="6" fill="#16a34a"/>
-              <text x="148" y="138" font-size="13.5" font-weight="800" fill="#166534" font-family="Cascadia Mono, monospace">258 ms  (1 fetch compartilhado!)</text>
+              <text x="36" y="106" font-size="12" font-weight="700" fill="#0f172a">ECPP 2.048b Wasm (1T) · 71 Curvas CM (141,0 KB)</text>
+              <rect x="36" y="116" width="295" height="34" rx="6" fill="#16a34a"/>
+              <text x="341" y="138" font-size="13.5" font-weight="800" fill="#166534" font-family="Cascadia Mono, monospace">5.881 ms (browser!)</text>
 
-              <text x="36" y="176" font-size="11.5" font-weight="700" fill="#0f172a">ECPP Nativo (16T) · 34 Curvas CM (39,61 KB)</text>
-              <rect x="36" y="182" width="20" height="18" rx="4" fill="#4d7c0f"/>
-              <text x="64" y="196" font-size="12.5" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">44,27 ms  (19,7× menor!)</text>
+              <text x="36" y="176" font-size="11.5" font-weight="700" fill="#0f172a">ECPP 2.048b Nativo (12T) · 71 Curvas CM (141,0 KB)</text>
+              <rect x="36" y="182" width="14" height="18" rx="4" fill="#4d7c0f"/>
+              <text x="60" y="196" font-size="12.5" font-weight="800" fill="#365314" font-family="Cascadia Mono, monospace">223,6 ms  (33,9× menor!)</text>
 
-              <text x="36" y="226" font-size="10.2" fill="#475569">Wasm v8.1 (453,1 KB): APR-CL 1.024b em 2,6 s (12W) · ECPP 256b em 331 ms (~3,3×).</text>
+              <text x="36" y="226" font-size="10.2" fill="#475569">Wasm v9.0 (796,7 KB raw | 445,5 KB gzip): 18 exports, 8 certs, M₁₉₉₃₇ em 2,27 s.</text>
             </svg>
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
           <div class="card" style="text-align: center; padding: 12px 10px;">
-            <div class="mono" style="font-size: 20px; font-weight: 800; color: #0369a1;">453 KB</div>
-            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Wasm <span class="mono">opt-level="s"</span><br>(1 fetch · zero deps)</div>
+            <div class="mono" style="font-size: 20px; font-weight: 800; color: #0369a1;">797 KB</div>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Wasm (18 exports)<br>445,5 KB gzip-9</div>
           </div>
           <div class="card" style="text-align: center; padding: 12px 10px;">
-            <div class="mono" style="font-size: 20px; font-weight: 800; color: #365314;">2,6 s</div>
-            <div style="font-size: 11px; color: #475569; margin-top: 2px;"><span class="mono">APR-CL 1.024b</span><br>12 Workers no browser</div>
+            <div class="mono" style="font-size: 20px; font-weight: 800; color: #365314;">1.638</div>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Discriminantes CM<br>420 H + 1.218 W</div>
           </div>
           <div class="card" style="text-align: center; padding: 12px 10px;">
-            <div class="mono" style="font-size: 20px; font-weight: 800; color: #b45309;">13 + 17</div>
-            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Testes + 15 JSONs<br><span class="mono">rust-cyclotomic/certs/</span></div>
+            <div class="mono" style="font-size: 20px; font-weight: 800; color: #b45309;">23 + 27</div>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">Testes Rust (0 warn)<br>+ 8 certs web</div>
           </div>
         </div>
       </div>
@@ -1541,8 +1542,8 @@
         </div>
 
         <div class="card-amber">
-          <h3>Integração no Repositório Público (<span class="mono">v8.1.0</span>)</h3>
-          <p>O binário <span class="mono">automato-primo-siqs.exe</span> unifica <span class="mono">--automato</span>, <span class="mono">--weak-bits 1024</span> e <span class="mono">SIQS v6</span> (<strong>28.371 asserções</strong>). O motor <span class="mono">rust-cyclotomic/</span> agrega <strong>APR-CL 4.096b + ECPP 1.024b</strong> (<strong>13/13 lib + 17/17 bin testes</strong>, <strong>15 JSONs</strong>) e compila para <span class="mono">dist/cyclotomic.wasm</span> (<strong>453,1 KB</strong>) com Auditor paralelo (<span class="mono">ECPP</span> + <span class="mono">APR-CL</span>).</p>
+          <h3>Integração no Repositório Público (<span class="mono">v9.0.0</span>)</h3>
+          <p>O binário <span class="mono">automato-primo-siqs.exe</span> unifica <span class="mono">--automato</span>, <span class="mono">--weak-bits 1024</span> e <span class="mono">SIQS v6</span> (<strong>28.371 asserções</strong>). O motor <span class="mono">rust-cyclotomic/</span> agrega <strong>ECPP 2.048b (1.638 disc.) + APR-CL 8.278b + M₄₄₄₉₇</strong> (<strong>23/23 lib + 27/27 bin testes</strong>) e compila para <span class="mono">dist/cyclotomic.wasm</span> (<strong>796,7 KB · 18 exports</strong>) com Auditor nos 4 schemas.</p>
         </div>
       </div>
 
@@ -1556,7 +1557,7 @@
             <rect x="16" y="14" width="508" height="110" rx="10" fill="#f0f9ff" stroke="#38bdf8" stroke-width="1.5"/>
             <text x="32" y="38" font-size="13" font-weight="800" fill="#075985">1. Prova Pública de Anterioridade &amp; Demonstração</text>
             <text x="32" y="60" font-size="11.5" fill="#0f172a">• Código-fonte completo, demo WebAssembly SIMD e slides em PDF públicos.</text>
-            <text x="32" y="80" font-size="11.5" fill="#0f172a">• Histórico datado no GitHub e Release v8.1.0 com SHA256SUMS.txt.</text>
+            <text x="32" y="80" font-size="11.5" fill="#0f172a">• Histórico datado no GitHub e Release v9.0.0 com SHA256SUMS.txt.</text>
             <text x="32" y="100" font-size="11.5" font-weight="700" fill="#0369a1">Qualquer investigador pode auditar e reproduzir todos os resultados.</text>
 
             <rect x="16" y="138" width="508" height="110" rx="10" fill="#f4fbe8" stroke="#84cc16" stroke-width="1.5"/>
@@ -1606,7 +1607,7 @@
             <li><strong>3 · Anel Ciclotômico <span class="mono">Φᵣ(X)</span> + Lenstra:</strong> anéis até 24× menores com <strong>Pares Recíprocos</strong>.</li>
             <li><strong>4 · Paralelismo <span class="mono">16 Workers</span> + GPU PTX:</strong> <span class="mono">M₃₁</span> em <span class="mono">758 ms</span> e <span class="mono">M₆₁</span> em <span class="mono">1,99 s</span> na RTX 3070.</li>
             <li><strong>5 · Visualizador Geométrico:</strong> anéis e defeitos ao vivo na UI web.</li>
-            <li><strong>6 · <span class="mono">rust-cyclotomic</span> &amp; Wasm <span class="mono">v8.1</span>:</strong> <strong>APR-CL 4.096b</strong> (<span class="mono">132,3 s</span> nativo / <strong>2,6 s</strong> em 12W 1.024b) + <strong>ECPP 1.024b</strong> (<strong>44,3 ms</strong> nativo / <strong>258 ms</strong> em 8W; 256b em <strong>331 ms</strong>).</li>
+            <li><strong>6 · <span class="mono">rust-cyclotomic</span> &amp; Wasm <span class="mono">v9.0</span>:</strong> <strong>ECPP 2.048b</strong> (<span class="mono">197,8 s</span>, <span class="mono">223,6 ms</span> verify), <strong>APR-CL 8.278b</strong> (2.048b <span class="mono">8,54 s</span>) e <strong>M₁₉₉₃₇ / M₄₄₄₉₇</strong> (<span class="mono">1,25 s / 36,56 s</span>).</li>
           </ul>
         </div>
 
@@ -1616,7 +1617,7 @@
             <div class="mono" style="font-size: 14.5px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://dougpomp.github.io/automato-primo/</div>
           </div>
           <div style="background: rgba(125,211,252,0.08); border: 1px solid rgba(125,211,252,0.3); border-radius: 10px; padding: 11px 16px;">
-            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v8.1.0 (SIQS + CYCLOTOMIC)</div>
+            <div style="font-size: 11px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.08em;">REPOSITÓRIO &amp; RELEASE v9.0.0 (SIQS + CYCLOTOMIC)</div>
             <div class="mono" style="font-size: 14px; font-weight: 700; color: #ffffff; margin-top: 2px;">https://github.com/DougPomp/automato-primo</div>
           </div>
         </div>

@@ -9,13 +9,18 @@ mod ecpp;
 mod hilbert_table;
 mod orbits;
 mod platform;
+mod special;
+mod weber_table;
 
 use aks_cyclotomic::{prove_polynomial, PolyMode, PolyResult};
 use aprcl::{prove_aprcl, AprclResult};
 use bigint::BigUint;
-use cert::{verify_certificate, write_aprcl_cert, write_ecpp_cert, write_poly_cert};
+use cert::{
+    verify_certificate, write_aprcl_cert, write_ecpp_cert, write_poly_cert, write_special_cert,
+};
 use ecpp::{prove_ecpp, EcppResult};
 use orbits::{observe_orbits, OrbitOutcome};
+use special::{prove_special, SpecialResult};
 use std::env;
 use std::path::Path;
 use std::time::Instant;
@@ -29,7 +34,7 @@ fn default_threads() -> usize {
 fn print_usage() {
     println!("Automato Primo · Motor Ciclotomico Deterministico (Rust puro, zero dependencias)");
     println!("Uso:");
-    println!("  automato-primo-cyclotomic <N> [--method aprcl|ecpp|phi-opt|phi-lenstra|aks|all] [--threads K] [--cert arquivo.json]");
+    println!("  automato-primo-cyclotomic <N|expr> [--method aprcl|ecpp|special|phi-opt|phi-lenstra|aks|all] [--threads K] [--cert arquivo.json]");
     println!("  automato-primo-cyclotomic --verify <arquivo.json>");
     println!("  automato-primo-cyclotomic --bench [--threads K] [--max-bits B] [--cert-dir <pasta>]");
 }
@@ -40,6 +45,33 @@ fn run_single(n: &BigUint, method: &str, threads: usize, cert_path: Option<&Path
         threads
     );
     println!("Alvo N ({} bits) = {}", n.bit_len(), n);
+
+    if method == "special" {
+        let tm = Instant::now();
+        match prove_special(n) {
+            SpecialResult::Prime { details, cert } => {
+                println!(
+                    "[SPECIAL] PRIMO incondicional em {:.3} ms — {}",
+                    tm.elapsed().as_secs_f64() * 1000.0,
+                    details
+                );
+                if let Some(cp) = cert_path {
+                    if let Err(e) = write_special_cert(&cert, cp) {
+                        eprintln!("Erro salvando certificado: {}", e);
+                    } else {
+                        println!("  Certificado salvo em {}", cp.display());
+                    }
+                }
+            }
+            SpecialResult::Composite { details } => {
+                println!("[SPECIAL] COMPOSTO — {}", details);
+            }
+            SpecialResult::NotSpecial => {
+                println!("[SPECIAL] N nao pertence a uma forma especial suportada (Mersenne/Proth/Pepin/LLR).");
+            }
+        }
+        return;
+    }
 
     // Camada 0: Orbitas algebricas do Automato Primo
     let t0 = Instant::now();
@@ -532,6 +564,104 @@ fn run_bench(threads: usize, max_bits: usize, cert_dir: Option<&Path>) {
     }
 }
 
+fn parse_n_expr(s: &str) -> Result<BigUint, String> {
+    let clean: String = s.chars().filter(|c| !c.is_whitespace() && *c != '_').collect();
+    if clean.is_empty() {
+        return Err("Expressao vazia.".to_string());
+    }
+    if clean.bytes().all(|b| b.is_ascii_digit()) {
+        return BigUint::from_str_dec(&clean);
+    }
+    // Parser de descida recursiva simples para +, -, *, ^ e (...) (sem eval).
+    struct P<'a> {
+        b: &'a [u8],
+        i: usize,
+    }
+    impl<'a> P<'a> {
+        fn peek(&self) -> Option<u8> {
+            self.b.get(self.i).copied()
+        }
+        fn parse_expr(&mut self) -> Result<BigUint, String> {
+            let mut acc = self.parse_term()?;
+            while let Some(op @ (b'+' | b'-')) = self.peek() {
+                self.i += 1;
+                let rhs = self.parse_term()?;
+                acc = if op == b'+' {
+                    acc.add(&rhs)
+                } else {
+                    acc.sub_checked(&rhs)
+                        .ok_or("Subtracao negativa nao suportada na CLI.")?
+                };
+            }
+            Ok(acc)
+        }
+        fn parse_term(&mut self) -> Result<BigUint, String> {
+            let mut acc = self.parse_pow()?;
+            while let Some(b'*') = self.peek() {
+                self.i += 1;
+                let rhs = self.parse_pow()?;
+                acc = acc.mul(&rhs);
+            }
+            Ok(acc)
+        }
+        fn parse_pow(&mut self) -> Result<BigUint, String> {
+            let base = self.parse_atom()?;
+            if let Some(b'^') = self.peek() {
+                self.i += 1;
+                let exp = self.parse_pow()?;
+                let e_u32 = exp
+                    .to_u64()
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or("Expoente invalido ou muito grande.")?;
+                let est = (base.bit_len() as u64).saturating_mul(e_u32 as u64);
+                if est > 131_072 {
+                    return Err("Expressao excede o limite de 131.072 bits.".to_string());
+                }
+                if base == BigUint::from_u64(2) {
+                    Ok(BigUint::one().shl(e_u32 as usize))
+                } else {
+                    Ok(base.pow_u32(e_u32))
+                }
+            } else {
+                Ok(base)
+            }
+        }
+        fn parse_atom(&mut self) -> Result<BigUint, String> {
+            if let Some(b'(') = self.peek() {
+                self.i += 1;
+                let v = self.parse_expr()?;
+                if self.peek() != Some(b')') {
+                    return Err("')' ausente na expressao.".to_string());
+                }
+                self.i += 1;
+                return Ok(v);
+            }
+            let start = self.i;
+            while let Some(c) = self.peek() {
+                if c.is_ascii_digit() {
+                    self.i += 1;
+                } else {
+                    break;
+                }
+            }
+            if self.i == start {
+                return Err("Token invalido na expressao.".to_string());
+            }
+            let tok = std::str::from_utf8(&self.b[start..self.i]).unwrap();
+            BigUint::from_str_dec(tok)
+        }
+    }
+    let mut p = P {
+        b: clean.as_bytes(),
+        i: 0,
+    };
+    let val = p.parse_expr()?;
+    if p.i != p.b.len() {
+        return Err("Caracteres inesperados ao final da expressao.".to_string());
+    }
+    Ok(val)
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.is_empty() || args.iter().any(|a| a == "-h" || a == "--help") {
@@ -615,7 +745,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let n = BigUint::from_str_dec(&n_str).unwrap_or_else(|e| {
+    let n = parse_n_expr(&n_str).unwrap_or_else(|e| {
         eprintln!("Erro em N: {}", e);
         std::process::exit(1);
     });

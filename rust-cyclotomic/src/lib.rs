@@ -11,20 +11,28 @@ mod ecpp;
 mod hilbert_table;
 mod orbits;
 mod platform;
+mod special;
+mod weber_table;
 
 use aks_cyclotomic::{is_small_prime, prove_polynomial, PolyMode, PolyResult};
 use aprcl::{
     compute_e_and_primes, finalize_aprcl, plan_aprcl, prime_factors_u64, prove_aprcl,
-    run_jacobi_check, AprclPlan, AprclResult, JacobiCheckRecord,
+    run_jacobi_check, verify_trial_powers_range, AprclCertData, AprclPlan, AprclResult,
+    AprclTimings, JacobiCheckRecord,
 };
 use bigint::{BigUint, MontCtx};
 use cert::{
-    format_aprcl_cert, format_ecpp_cert, format_poly_cert, get_array_items, get_raw_field,
-    get_str_field, parse_json_array_items, parse_json_object_fields, verify_aprcl_chunk_str,
+    format_aprcl_cert, format_ecpp_cert, format_poly_cert, format_special_cert, get_array_items,
+    get_raw_field, get_str_field, parse_json_array_items, parse_json_object_fields,
+    verify_aprcl_chunk_ex_str, verify_aprcl_chunk_str, verify_aprcl_step5_chunk_str,
     verify_certificate_str, verify_ecpp_chunk_str,
 };
-use ecpp::{prove_ecpp, EcppResult};
+use ecpp::{
+    disc_entry_deg, ecpp_build_step_from_candidates, ecpp_search_chunk, is_probable_prime_mr,
+    prove_ecpp, total_discriminants, verify_ecpp_step, EcppCertData, EcppResult, EcppStep,
+};
 use orbits::{observe_orbits, OrbitOutcome};
+use special::{prove_special, SpecialResult};
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -265,22 +273,55 @@ pub unsafe extern "C" fn wasm_prove(
         return 0;
     }
 
-    // Camada 0: Escada ortogonal do Automato Primo (r=8 + R_D)
-    if let OrbitOutcome::Composite {
-        layer,
-        factor,
-        details,
-    } = observe_orbits(&n)
-    {
-        set_result(format_envelope(
-            "composite",
-            layer,
-            &details,
-            factor.map(|f| f.to_str_dec()),
-            method,
-            None,
-        ));
+    if method == "special" {
+        let env = match prove_special(&n) {
+            SpecialResult::Prime { details, cert } => format_envelope(
+                "prime",
+                match cert.form.kind_str() {
+                    "mersenne" => "special_mersenne",
+                    "proth" => "special_proth",
+                    "pepin" => "special_pepin",
+                    _ => "special_llr",
+                },
+                &details,
+                None,
+                method,
+                Some(format_special_cert(&cert)),
+            ),
+            SpecialResult::Composite { details } => {
+                format_envelope("composite", "special_composto", &details, None, method, None)
+            }
+            SpecialResult::NotSpecial => format_envelope(
+                "outside",
+                "nao_especial",
+                "N nao pertence a uma forma especial suportada (Mersenne, Proth, Pepin ou LLR).",
+                None,
+                method,
+                None,
+            ),
+        };
+        set_result(env);
         return 0;
+    }
+
+    // Camada 0: Escada ortogonal do Automato Primo (r=8 + R_D)
+    if n.bit_len() <= 4096 {
+        if let OrbitOutcome::Composite {
+            layer,
+            factor,
+            details,
+        } = observe_orbits(&n)
+        {
+            set_result(format_envelope(
+                "composite",
+                layer,
+                &details,
+                factor.map(|f| f.to_str_dec()),
+                method,
+                None,
+            ));
+            return 0;
+        }
     }
 
     let env = match method {
@@ -785,6 +826,245 @@ pub unsafe extern "C" fn wasm_aprcl_finalize(req_ptr: *const u8, req_len: usize)
         }
     }
 
+    // Se step5_ranges foi fornecido, valida cobertura contigua/completa de [1, t)
+    if let Some(ranges_raw) = fields.get("step5_ranges").copied() {
+        let range_items = match parse_json_array_items(ranges_raw) {
+            Ok(v) if !v.is_empty() => v,
+            _ => {
+                set_result(format_envelope(
+                    "error",
+                    "invalid_step5_ranges",
+                    "FALHA: step5_ranges invalido ou vazio.",
+                    None,
+                    "aprcl",
+                    None,
+                ));
+                return 1;
+            }
+        };
+        let mut ranges: Vec<(u64, u64)> = Vec::with_capacity(range_items.len());
+        for item in range_items {
+            let parts = match parse_json_array_items(item) {
+                Ok(p) if p.len() == 2 => p,
+                _ => {
+                    set_result(format_envelope(
+                        "error",
+                        "invalid_step5_ranges",
+                        "FALHA: item invalido em step5_ranges.",
+                        None,
+                        "aprcl",
+                        None,
+                    ));
+                    return 1;
+                }
+            };
+            let s = match parts[0].trim().parse::<u64>() {
+                Ok(v) => v,
+                Err(_) => {
+                    set_result(format_envelope(
+                        "error",
+                        "invalid_step5_ranges",
+                        "FALHA: start invalido em step5_ranges.",
+                        None,
+                        "aprcl",
+                        None,
+                    ));
+                    return 1;
+                }
+            };
+            let end = match parts[1].trim().parse::<u64>() {
+                Ok(v) => v,
+                Err(_) => {
+                    set_result(format_envelope(
+                        "error",
+                        "invalid_step5_ranges",
+                        "FALHA: end invalido em step5_ranges.",
+                        None,
+                        "aprcl",
+                        None,
+                    ));
+                    return 1;
+                }
+            };
+            if s < 1 || s >= end || end > t {
+                set_result(format_envelope(
+                    "error",
+                    "invalid_step5_ranges",
+                    &format!("FALHA: faixa [{}, {}) fora de [1, {}).", s, end, t),
+                    None,
+                    "aprcl",
+                    None,
+                ));
+                return 1;
+            }
+            ranges.push((s, end));
+        }
+        ranges.sort_unstable();
+        let mut covered = 1u64;
+        for &(s, end) in &ranges {
+            if s > covered {
+                set_result(format_envelope(
+                    "error",
+                    "incomplete_step5_ranges",
+                    &format!("FALHA: lacuna em step5_ranges antes de {}.", s),
+                    None,
+                    "aprcl",
+                    None,
+                ));
+                return 1;
+            }
+            if end > covered {
+                covered = end;
+            }
+        }
+        if covered != t {
+            set_result(format_envelope(
+                "error",
+                "incomplete_step5_ranges",
+                &format!("FALHA: step5_ranges cobriu ate {}, esperado {}.", covered, t),
+                None,
+                "aprcl",
+                None,
+            ));
+            return 1;
+        }
+        let step5_ms: f64 = get_raw_field(&fields, "step5_ms")
+            .ok()
+            .and_then(|s| s.parse::<f64>().ok())
+            .filter(|v| v.is_finite() && *v >= 0.0)
+            .unwrap_or(0.0);
+
+        // Executa Passo 4 (lp_extra) reusando finalize_aprcl? Nao, Passo 5 ja veio validado.
+        // Roda apenas Passo 4 via helper interno usando run_jacobi_check.
+        let ctx = MontCtx::new(&n);
+        let p_factors_of_t: Vec<u64> = prime_factors_u64(t).into_iter().map(|(p, _)| p).collect();
+        let mut lp: std::collections::HashMap<u64, bool> = std::collections::HashMap::new();
+        for &p in &p_factors_of_t {
+            let fast_ok = p >= 3
+                && !n
+                    .mod_pow(&BigUint::from_u64(p - 1), &BigUint::from_u64(p * p))
+                    .is_one();
+            lp.insert(p, fast_ok);
+        }
+        let mut tested_qs: HashSet<u64> = odd_qs.iter().copied().collect();
+        for rec in &records {
+            tested_qs.insert(rec.q);
+            if rec.primitive {
+                if let Some(entry) = lp.get_mut(&rec.p) {
+                    *entry = true;
+                }
+            }
+        }
+        let t_lp = platform::Timer::now();
+        for &p in &p_factors_of_t {
+            if *lp.get(&p).unwrap_or(&false) {
+                continue;
+            }
+            let mut found = false;
+            let mut step = 1u64;
+            let mut checked_extra = 0u64;
+            while checked_extra < 128 {
+                let q = step * (if p == 2 { 2 } else { 2 * p }) + 1;
+                step += 1;
+                if !is_small_prime(q) || tested_qs.contains(&q) || n == BigUint::from_u64(q) {
+                    continue;
+                }
+                if n.rem_u64(q) == 0 {
+                    set_result(aprcl_result_to_envelope(AprclResult::Composite {
+                        reason: "divisor_q_extra",
+                        factor: Some(BigUint::from_u64(q)),
+                        details: format!("Primo auxiliar q={} divide N.", q),
+                    }));
+                    return 0;
+                }
+                let mut k = 0u32;
+                let mut tmp = q - 1;
+                while tmp % p == 0 {
+                    tmp /= p;
+                    k += 1;
+                }
+                if k == 0 {
+                    continue;
+                }
+                if p == 2 && bigint::jacobi_symbol(q as i64, &n) != -1 {
+                    continue;
+                }
+                checked_extra += 1;
+                tested_qs.insert(q);
+                match run_jacobi_check(&n, &ctx, p, k, q, true) {
+                    Ok(rec) => {
+                        let ok = rec.primitive;
+                        records.push(rec);
+                        if ok {
+                            lp.insert(p, true);
+                            found = true;
+                            break;
+                        }
+                    }
+                    Err(comp) => {
+                        set_result(aprcl_result_to_envelope(comp));
+                        return 0;
+                    }
+                }
+            }
+            if !found {
+                set_result(aprcl_result_to_envelope(AprclResult::Outside {
+                    details: format!(
+                        "Nao foi possivel satisfazer lp[{}] apos 128 primos auxiliares.",
+                        p
+                    ),
+                }));
+                return 0;
+            }
+        }
+        let lp_extra_ms = t_lp.elapsed_ms();
+        records.sort_by_key(|r| (r.is_extra_lp, r.p, r.q, r.k));
+        let total_ms = setup_ms + jacobi_ms + lp_extra_ms + step5_ms;
+        let lp_vec: Vec<(u64, bool)> = p_factors_of_t
+            .iter()
+            .map(|&p| (p, *lp.get(&p).unwrap_or(&false)))
+            .collect();
+        let cert = AprclCertData {
+            n: n.clone(),
+            t,
+            e_bits: e.bit_len(),
+            checks: records,
+            lp_satisfied: lp_vec,
+            trial_powers_checked: t - 1,
+            timings: AprclTimings {
+                setup_ms,
+                jacobi_ms,
+                lp_extra_ms,
+                step5_ms,
+                total_ms,
+            },
+        };
+        let fmt_ms = |ms: f64| -> String {
+            if ms >= 10.0 {
+                format!("{:.1}ms", ms)
+            } else if ms >= 0.1 {
+                format!("{:.2}ms", ms)
+            } else {
+                format!("{:.3}ms", ms)
+            }
+        };
+        let details = format!(
+            "Primo certificado incondicionalmente via APR-CL (t={}, e(t)={} bits, {} somas; setup={} jacobi={} lp={} step5={}).",
+            t,
+            cert.e_bits,
+            cert.checks.len(),
+            fmt_ms(setup_ms),
+            fmt_ms(jacobi_ms),
+            fmt_ms(lp_extra_ms),
+            fmt_ms(step5_ms)
+        );
+        set_result(aprcl_result_to_envelope(AprclResult::Prime {
+            details,
+            cert: Some(cert),
+        }));
+        return 0;
+    }
+
     let res = finalize_aprcl(&n, t, &e, &odd_qs, setup_ms, jacobi_ms, records, 1);
     set_result(aprcl_result_to_envelope(res));
     0
@@ -807,6 +1087,177 @@ pub unsafe extern "C" fn wasm_verify(json_ptr: *const u8, json_len: usize) -> i3
             set_result(format!(
                 "{{\"valid\":true,\"message\":\"{}\"}}",
                 json_escape(&msg)
+            ));
+            0
+        }
+        Err(err) => {
+            set_result(format!(
+                "{{\"valid\":false,\"message\":\"{}\"}}",
+                json_escape(&err)
+            ));
+            1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_aprcl_step5_chunk(req_ptr: *const u8, req_len: usize) -> i32 {
+    let req = match read_utf8(req_ptr, req_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format!(
+                "{{\"composite\":false,\"error\":\"{}\"}}",
+                json_escape(&e)
+            ));
+            return 1;
+        }
+    };
+    let fields = match parse_json_object_fields(req) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!(
+                "{{\"composite\":false,\"error\":\"{}\"}}",
+                json_escape(&e)
+            ));
+            return 1;
+        }
+    };
+    let n = match get_str_field(&fields, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+        Ok(v) if v >= BigUint::from_u64(3) && !v.is_even() => v,
+        _ => {
+            set_result("{\"composite\":false,\"error\":\"N invalido em step5_chunk.\"}".to_string());
+            return 1;
+        }
+    };
+    let t: u64 = match get_raw_field(&fields, "t").and_then(|s| s.parse().map_err(|_| "t invalido".to_string())) {
+        Ok(v) if v >= 2 => v,
+        _ => {
+            set_result("{\"composite\":false,\"error\":\"t invalido em step5_chunk.\"}".to_string());
+            return 1;
+        }
+    };
+    let start_i: u64 = match get_raw_field(&fields, "start_i").and_then(|s| s.parse().map_err(|_| "start_i invalido".to_string())) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"composite\":false,\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let end_i: u64 = match get_raw_field(&fields, "end_i").and_then(|s| s.parse().map_err(|_| "end_i invalido".to_string())) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"composite\":false,\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    if start_i < 1 || start_i >= end_i || end_i > t {
+        set_result(format!(
+            "{{\"composite\":false,\"error\":\"Intervalo invalido [{}, {}) para t={}.\"}}",
+            start_i, end_i, t
+        ));
+        return 1;
+    }
+    let (e, _) = compute_e_and_primes(t);
+    match verify_trial_powers_range(&n, t, &e, start_i, end_i, true) {
+        Some((i, f)) => {
+            set_result(format!(
+                "{{\"composite\":true,\"i\":{},\"factor\":\"{}\",\"start_i\":{},\"end_i\":{}}}",
+                i,
+                f.to_str_dec(),
+                start_i,
+                end_i
+            ));
+        }
+        None => {
+            set_result(format!(
+                "{{\"composite\":false,\"start_i\":{},\"end_i\":{}}}",
+                start_i, end_i
+            ));
+        }
+    }
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_verify_aprcl_step5_chunk(
+    json_ptr: *const u8,
+    json_len: usize,
+    start_i: u32,
+    end_i: u32,
+) -> i32 {
+    let json = match read_utf8(json_ptr, json_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format!(
+                "{{\"valid\":false,\"message\":\"FALHA: {}\"}}",
+                json_escape(&e)
+            ));
+            return 1;
+        }
+    };
+    match verify_aprcl_step5_chunk_str(json, start_i as u64, end_i as u64) {
+        Ok((s, e, t)) => {
+            set_result(format!(
+                "{{\"valid\":true,\"message\":\"VALIDO [APR-CL Passo 5]: [{}, {}) de {} verificado.\",\"start_i\":{},\"end_i\":{},\"t\":{}}}",
+                s, e, t, s, e, t
+            ));
+            0
+        }
+        Err(err) => {
+            set_result(format!(
+                "{{\"valid\":false,\"message\":\"{}\"}}",
+                json_escape(&err)
+            ));
+            1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_verify_aprcl_chunk_ex(
+    json_ptr: *const u8,
+    json_len: usize,
+    start_idx: usize,
+    end_idx: usize,
+    check_meta: i32,
+    run_step5: i32,
+) -> i32 {
+    let json = match read_utf8(json_ptr, json_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format!(
+                "{{\"valid\":false,\"message\":\"FALHA: {}\"}}",
+                json_escape(&e)
+            ));
+            return 1;
+        }
+    };
+    match verify_aprcl_chunk_ex_str(json, start_idx, end_idx, check_meta != 0, run_step5 != 0) {
+        Ok((checked, checks_total, n_bits, t, e_bits)) => {
+            let msg = if check_meta != 0 {
+                format!(
+                    "VALIDO [APR-CL]: N ({} bits) certificado com t={}, e(t)={} bits (chunk {} de {} somas{}).",
+                    n_bits,
+                    t,
+                    e_bits,
+                    checked,
+                    checks_total,
+                    if run_step5 != 0 { " + Passo 5" } else { "" }
+                )
+            } else {
+                format!(
+                    "VALIDO [APR-CL chunk]: {} de {} somas verificadas.",
+                    checked, checks_total
+                )
+            };
+            set_result(format!(
+                "{{\"valid\":true,\"message\":\"{}\",\"checked\":{},\"checks_total\":{},\"bits\":{},\"t\":{},\"e_bits\":{}}}",
+                json_escape(&msg),
+                checked,
+                checks_total,
+                n_bits,
+                t,
+                e_bits
             ));
             0
         }
@@ -866,6 +1317,532 @@ pub unsafe extern "C" fn wasm_verify_aprcl_chunk(
             set_result(format!(
                 "{{\"valid\":false,\"message\":\"{}\"}}",
                 json_escape(&err)
+            ));
+            1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_ecpp_preflight(n_ptr: *const u8, n_len: usize) -> i32 {
+    let n_str = match read_utf8(n_ptr, n_len) {
+        Ok(s) => s.trim(),
+        Err(e) => {
+            let env = format_envelope("error", "utf8", &e, None, "ecpp", None);
+            set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+            return 1;
+        }
+    };
+    if is_negative_decimal(n_str) {
+        let env = format_envelope(
+            "outside",
+            "menor_que_dois",
+            "A primalidade esta definida para inteiros a partir de 2.",
+            None,
+            "ecpp",
+            None,
+        );
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+    let n = match BigUint::from_str_dec(n_str) {
+        Ok(v) => v,
+        Err(e) => {
+            let env = format_envelope("error", "parse_n", &e, None, "ecpp", None);
+            set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+            return 1;
+        }
+    };
+    if n < BigUint::from_u64(2) {
+        let env = format_envelope(
+            "outside",
+            "menor_que_dois",
+            "A primalidade esta definida para inteiros a partir de 2.",
+            None,
+            "ecpp",
+            None,
+        );
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+    if n == BigUint::from_u64(2) {
+        let env = format_envelope(
+            "prime",
+            "dois",
+            "2 eh o unico numero primo par.",
+            None,
+            "ecpp",
+            None,
+        );
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+    if n.is_even() {
+        let env = format_envelope(
+            "composite",
+            "par",
+            "O numero eh par e maior que 2.",
+            Some("2".to_string()),
+            "ecpp",
+            None,
+        );
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+    if n.bit_len() <= 4096 {
+        if let OrbitOutcome::Composite {
+            layer,
+            factor,
+            details,
+        } = observe_orbits(&n)
+        {
+            let env = format_envelope(
+                "composite",
+                layer,
+                &details,
+                factor.map(|f| f.to_str_dec()),
+                "ecpp",
+                None,
+            );
+            set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+            return 0;
+        }
+    }
+    if let Some((base, exp)) = n.is_perfect_power() {
+        let env = format_envelope(
+            "composite",
+            "potencia_perfeita",
+            &format!("N = {}^{}", base, exp),
+            Some(base.to_str_dec()),
+            "ecpp",
+            None,
+        );
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+    if !is_probable_prime_mr(&n) {
+        let env = format_envelope(
+            "composite",
+            "ecpp_composto",
+            "N falhou no pre-filtro Miller-Rabin.",
+            None,
+            "ecpp",
+            None,
+        );
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+    if n.bit_len() <= 64 {
+        let env = match prove_aprcl(&n, 1) {
+            AprclResult::Prime { .. } => {
+                let cert = EcppCertData {
+                    n: n.clone(),
+                    steps: Vec::new(),
+                    base_prime: n.clone(),
+                    prove_ms: 0.1,
+                };
+                format_envelope(
+                    "prime",
+                    "ecpp_cm",
+                    &format!("Base prima {} bits certificada diretamente via APR-CL.", n.bit_len()),
+                    None,
+                    "ecpp",
+                    Some(format_ecpp_cert(&cert)),
+                )
+            }
+            AprclResult::Composite {
+                reason,
+                factor,
+                details,
+            } => format_envelope(
+                "composite",
+                reason,
+                &details,
+                factor.map(|f| f.to_str_dec()),
+                "ecpp",
+                None,
+            ),
+            AprclResult::Outside { details } => {
+                format_envelope("outside", "fora_do_dominio", &details, None, "ecpp", None)
+            }
+        };
+        set_result(format!("{{\"done\":true,\"result\":{}}}", env));
+        return 0;
+    }
+
+    set_result(format!(
+        "{{\"done\":false,\"n\":\"{}\",\"bits\":{},\"total_discs\":{}}}",
+        n.to_str_dec(),
+        n.bit_len(),
+        total_discriminants()
+    ));
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_ecpp_search_chunk(req_ptr: *const u8, req_len: usize) -> i32 {
+    let req = match read_utf8(req_ptr, req_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format!("{{\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let fields = match parse_json_object_fields(req) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let n = match get_str_field(&fields, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+        Ok(v) if v >= BigUint::from_u64(3) && !v.is_even() => v,
+        _ => {
+            set_result("{\"error\":\"N invalido em wasm_ecpp_search_chunk.\"}".to_string());
+            return 1;
+        }
+    };
+    let start_idx: usize = match get_raw_field(&fields, "start_idx")
+        .and_then(|s| s.parse().map_err(|_| "start_idx invalido".to_string()))
+    {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let end_idx: usize = match get_raw_field(&fields, "end_idx")
+        .and_then(|s| s.parse().map_err(|_| "end_idx invalido".to_string()))
+    {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let phase2 = fields.get("phase2_budget").copied().unwrap_or("false") == "true";
+    let total = total_discriminants();
+    if start_idx >= end_idx || end_idx > total {
+        set_result(format!(
+            "{{\"error\":\"Intervalo invalido [{}, {}) para {} discriminantes.\"}}",
+            start_idx, end_idx, total
+        ));
+        return 1;
+    }
+
+    let res = ecpp_search_chunk(&n, start_idx, end_idx, phase2);
+    platform::report_progress(end_idx as u32, total as u32);
+
+    let mut out = String::with_capacity(256);
+    out.push_str("{\"hits\":[");
+    for (i, (k, m, q, disc_idx)) in res.hits.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&format!(
+            "{{\"k\":\"{}\",\"k_bits\":{},\"m\":\"{}\",\"q\":\"{}\",\"disc_idx\":{},\"deg\":{}}}",
+            k.to_str_dec(),
+            k.bit_len(),
+            m.to_str_dec(),
+            q.to_str_dec(),
+            disc_idx,
+            disc_entry_deg(*disc_idx)
+        ));
+    }
+    out.push_str("],\"fallbacks_count\":");
+    out.push_str(&res.fallbacks.len().to_string());
+    out.push('}');
+    set_result(out);
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_ecpp_build_step(req_ptr: *const u8, req_len: usize) -> i32 {
+    let req = match read_utf8(req_ptr, req_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format!("{{\"found\":false,\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let fields = match parse_json_object_fields(req) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"found\":false,\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let n = match get_str_field(&fields, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+        Ok(v) if v >= BigUint::from_u64(3) && !v.is_even() => v,
+        _ => {
+            set_result("{\"found\":false,\"error\":\"N invalido em wasm_ecpp_build_step.\"}".to_string());
+            return 1;
+        }
+    };
+    let cand_items = match get_array_items(&fields, "cands") {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format!("{{\"found\":false,\"error\":\"{}\"}}", json_escape(&e)));
+            return 1;
+        }
+    };
+    let mut cands = Vec::with_capacity(cand_items.len());
+    let total_discs = total_discriminants();
+    for item in cand_items {
+        let cf = match parse_json_object_fields(item) {
+            Ok(v) => v,
+            Err(e) => {
+                set_result(format!("{{\"found\":false,\"error\":\"{}\"}}", json_escape(&e)));
+                return 1;
+            }
+        };
+        let m = match get_str_field(&cf, "m").and_then(|s| BigUint::from_str_dec(&s)) {
+            Ok(v) => v,
+            Err(e) => {
+                set_result(format!("{{\"found\":false,\"error\":\"{}\"}}", json_escape(&e)));
+                return 1;
+            }
+        };
+        let q = match get_str_field(&cf, "q").and_then(|s| BigUint::from_str_dec(&s)) {
+            Ok(v) => v,
+            Err(e) => {
+                set_result(format!("{{\"found\":false,\"error\":\"{}\"}}", json_escape(&e)));
+                return 1;
+            }
+        };
+        let disc_idx: usize = match get_raw_field(&cf, "disc_idx")
+            .and_then(|s| s.parse().map_err(|_| "disc_idx invalido".to_string()))
+        {
+            Ok(v) if v < total_discs => v,
+            _ => {
+                set_result("{\"found\":false,\"error\":\"disc_idx fora de faixa.\"}".to_string());
+                return 1;
+            }
+        };
+        cands.push((m, q, disc_idx));
+    }
+
+    match ecpp_build_step_from_candidates(&n, &cands) {
+        Some(st) => {
+            set_result(format!(
+                "{{\"found\":true,\"step\":{{\"n\":\"{}\",\"d\":{},\"m\":\"{}\",\"q\":\"{}\",\"a\":\"{}\",\"b\":\"{}\",\"px\":\"{}\",\"py\":\"{}\"}}}}",
+                st.n, st.d, st.m, st.q, st.a, st.b, st.px, st.py
+            ));
+        }
+        None => {
+            set_result("{\"found\":false}".to_string());
+        }
+    }
+    0
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wasm_ecpp_finalize(req_ptr: *const u8, req_len: usize) -> i32 {
+    let req = match read_utf8(req_ptr, req_len) {
+        Ok(s) => s,
+        Err(e) => {
+            set_result(format_envelope("error", "utf8", &e, None, "ecpp", None));
+            return 1;
+        }
+    };
+    let fields = match parse_json_object_fields(req) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format_envelope("error", "parse_json", &e, None, "ecpp", None));
+            return 1;
+        }
+    };
+    let n = match get_str_field(&fields, "n").and_then(|s| BigUint::from_str_dec(&s)) {
+        Ok(v) if v >= BigUint::from_u64(3) && !v.is_even() => v,
+        _ => {
+            set_result(format_envelope(
+                "error",
+                "invalid_n",
+                "N invalido em wasm_ecpp_finalize.",
+                None,
+                "ecpp",
+                None,
+            ));
+            return 1;
+        }
+    };
+    if let Some((base, exp)) = n.is_perfect_power() {
+        set_result(format_envelope(
+            "composite",
+            "potencia_perfeita",
+            &format!("N = {}^{}", base, exp),
+            Some(base.to_str_dec()),
+            "ecpp",
+            None,
+        ));
+        return 0;
+    }
+    let base_prime = match get_str_field(&fields, "base_prime").and_then(|s| BigUint::from_str_dec(&s)) {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format_envelope("error", "parse_base", &e, None, "ecpp", None));
+            return 1;
+        }
+    };
+    if base_prime.bit_len() > 64 {
+        set_result(format_envelope(
+            "error",
+            "base_too_large",
+            &format!("FALHA: base_prime ({} bits) excede 64 bits.", base_prime.bit_len()),
+            None,
+            "ecpp",
+            None,
+        ));
+        return 1;
+    }
+    let prove_ms: f64 = get_raw_field(&fields, "prove_ms")
+        .ok()
+        .and_then(|s| s.parse::<f64>().ok())
+        .filter(|v| v.is_finite() && *v >= 0.0)
+        .unwrap_or(0.0);
+
+    let step_items = match get_array_items(&fields, "steps") {
+        Ok(v) => v,
+        Err(e) => {
+            set_result(format_envelope("error", "parse_steps", &e, None, "ecpp", None));
+            return 1;
+        }
+    };
+    let mut steps = Vec::with_capacity(step_items.len());
+    for (idx, item) in step_items.iter().enumerate() {
+        let parsed = (|| -> Result<EcppStep, String> {
+            let sf = parse_json_object_fields(item)?;
+            Ok(EcppStep {
+                n: BigUint::from_str_dec(&get_str_field(&sf, "n")?)?,
+                d: get_raw_field(&sf, "d")?.parse().map_err(|_| "d invalido")?,
+                m: BigUint::from_str_dec(&get_str_field(&sf, "m")?)?,
+                q: BigUint::from_str_dec(&get_str_field(&sf, "q")?)?,
+                a: BigUint::from_str_dec(&get_str_field(&sf, "a")?)?,
+                b: BigUint::from_str_dec(&get_str_field(&sf, "b")?)?,
+                px: BigUint::from_str_dec(&get_str_field(&sf, "px")?)?,
+                py: BigUint::from_str_dec(&get_str_field(&sf, "py")?)?,
+            })
+        })();
+        match parsed {
+            Ok(st) => steps.push(st),
+            Err(e) => {
+                set_result(format_envelope(
+                    "error",
+                    "parse_step",
+                    &format!("FALHA no passo {}: {}", idx, e),
+                    None,
+                    "ecpp",
+                    None,
+                ));
+                return 1;
+            }
+        }
+    }
+
+    if steps.is_empty() {
+        if n != base_prime {
+            set_result(format_envelope(
+                "error",
+                "broken_chain",
+                "FALHA: ECPP vazio com base_prime != N.",
+                None,
+                "ecpp",
+                None,
+            ));
+            return 1;
+        }
+    } else {
+        if steps[0].n != n {
+            set_result(format_envelope(
+                "error",
+                "broken_chain",
+                "FALHA: primeiro passo ECPP nao corresponde a N.",
+                None,
+                "ecpp",
+                None,
+            ));
+            return 1;
+        }
+        for i in 0..steps.len() {
+            if steps[i].q >= steps[i].n {
+                set_result(format_envelope(
+                    "error",
+                    "broken_chain",
+                    &format!("FALHA: passo {} nao reduz o tamanho.", i),
+                    None,
+                    "ecpp",
+                    None,
+                ));
+                return 1;
+            }
+            if i + 1 < steps.len() && steps[i].q != steps[i + 1].n {
+                set_result(format_envelope(
+                    "error",
+                    "broken_chain",
+                    &format!("FALHA: cadeia quebrada entre passos {} e {}.", i, i + 1),
+                    None,
+                    "ecpp",
+                    None,
+                ));
+                return 1;
+            }
+            if let Err(err) = verify_ecpp_step(&steps[i]) {
+                set_result(format_envelope(
+                    "error",
+                    "invalid_step",
+                    &format!("FALHA no passo ECPP {}: {}", i, err),
+                    None,
+                    "ecpp",
+                    None,
+                ));
+                return 1;
+            }
+        }
+        if steps.last().unwrap().q != base_prime {
+            set_result(format_envelope(
+                "error",
+                "broken_chain",
+                "FALHA: ultimo q != base_prime.",
+                None,
+                "ecpp",
+                None,
+            ));
+            return 1;
+        }
+    }
+
+    match prove_aprcl(&base_prime, 1) {
+        AprclResult::Prime { .. } => {
+            let cert = EcppCertData {
+                n: n.clone(),
+                steps,
+                base_prime,
+                prove_ms,
+            };
+            let details = format!(
+                "Primo certificado via ECPP ({} etapas, base {} bits provada por APR-CL) em {:.2} ms.",
+                cert.steps.len(),
+                cert.base_prime.bit_len(),
+                prove_ms
+            );
+            set_result(format_envelope(
+                "prime",
+                "ecpp_cm",
+                &details,
+                None,
+                "ecpp",
+                Some(format_ecpp_cert(&cert)),
+            ));
+            0
+        }
+        other => {
+            set_result(format_envelope(
+                "error",
+                "invalid_base",
+                &format!("FALHA: base_prime nao passou APR-CL: {:?}", other),
+                None,
+                "ecpp",
+                None,
             ));
             1
         }

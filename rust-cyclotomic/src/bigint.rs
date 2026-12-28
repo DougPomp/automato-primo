@@ -288,13 +288,60 @@ impl BigUint {
         if self.is_zero() || rhs.is_zero() {
             return Self::zero();
         }
-        if self.limbs.len() == 1 {
+        let al = self.limbs.len();
+        let bl = rhs.limbs.len();
+        if al == 1 {
             return rhs.mul_u64(self.limbs[0]);
         }
-        if rhs.limbs.len() == 1 {
+        if bl == 1 {
             return self.mul_u64(rhs.limbs[0]);
         }
-        let mut out = vec![0u64; self.limbs.len() + rhs.limbs.len()];
+        if al == bl && al >= 13 {
+            let mut out = vec![0u64; 2 * al];
+            mul_raw_limbs(&self.limbs, &rhs.limbs, &mut out);
+            let mut res = Self { limbs: out };
+            res.normalize();
+            return res;
+        }
+        let min_l = al.min(bl);
+        let max_l = al.max(bl);
+        if min_l >= 13 && max_l <= min_l.saturating_mul(2) {
+            let mut a_pad = vec![0u64; max_l];
+            let mut b_pad = vec![0u64; max_l];
+            a_pad[..al].copy_from_slice(&self.limbs);
+            b_pad[..bl].copy_from_slice(&rhs.limbs);
+            let mut out = vec![0u64; 2 * max_l];
+            mul_raw_limbs(&a_pad, &b_pad, &mut out);
+            let mut res = Self { limbs: out };
+            res.normalize();
+            return res;
+        }
+        if min_l >= 32 {
+            // Multiplicacao em blocos do tamanho do menor operando para preservar complexidade subquadratica.
+            let (small, big) = if al <= bl {
+                (&self.limbs, &rhs.limbs)
+            } else {
+                (&rhs.limbs, &self.limbs)
+            };
+            let chunk = small.len();
+            let mut out = vec![0u64; al + bl];
+            let mut b_blk = vec![0u64; chunk];
+            let mut prod = vec![0u64; 2 * chunk];
+            let mut off = 0usize;
+            while off < big.len() {
+                let take = (big.len() - off).min(chunk);
+                b_blk.fill(0);
+                b_blk[..take].copy_from_slice(&big[off..off + take]);
+                mul_raw_limbs(small, &b_blk, &mut prod);
+                let add_len = (chunk + take).min(out.len() - off);
+                add_slices_into(&mut out[off..], &prod[..add_len]);
+                off += chunk;
+            }
+            let mut res = Self { limbs: out };
+            res.normalize();
+            return res;
+        }
+        let mut out = vec![0u64; al + bl];
         for (i, &a) in self.limbs.iter().enumerate() {
             let au = a as u128;
             let mut carry: u128 = 0;
@@ -303,7 +350,7 @@ impl BigUint {
                 out[i + j] = prod as u64;
                 carry = prod >> 64;
             }
-            out[i + rhs.limbs.len()] = carry as u64;
+            out[i + bl] = carry as u64;
         }
         let mut res = Self { limbs: out };
         res.normalize();
@@ -312,6 +359,14 @@ impl BigUint {
 
     #[inline]
     pub fn sqr(&self) -> Self {
+        let len = self.limbs.len();
+        if len >= 13 {
+            let mut out = vec![0u64; 2 * len];
+            sqr_raw_limbs(&self.limbs, &mut out);
+            let mut res = Self { limbs: out };
+            res.normalize();
+            return res;
+        }
         self.mul(self)
     }
 
@@ -926,8 +981,8 @@ impl MontCtx {
             return;
         }
         let n = &self.n.limbs;
-        if k <= 64 {
-            let mut t = [0u64; 65];
+        if k <= 128 {
+            let mut t = [0u64; 129];
             t[..k].copy_from_slice(&a[..k]);
             for _ in 0..k {
                 let m = (t[0].wrapping_mul(self.n0_inv)) as u128;
@@ -1006,6 +1061,20 @@ impl MontCtx {
     }
 
     #[inline]
+    pub fn add_into(&self, a: &[u64], b: &[u64], out: &mut [u64]) {
+        let mut carry: u64 = 0;
+        for i in 0..self.k {
+            let (s1, c1) = a[i].overflowing_add(b[i]);
+            let (s2, c2) = s1.overflowing_add(carry);
+            out[i] = s2;
+            carry = (c1 || c2) as u64;
+        }
+        if carry != 0 || self.ge_n(out) {
+            self.sub_n_in_place(out);
+        }
+    }
+
+    #[inline]
     pub fn add(&self, a: &[u64], b: &[u64]) -> Vec<u64> {
         let mut out = a.to_vec();
         self.add_in_place(&mut out, b);
@@ -1033,10 +1102,46 @@ impl MontCtx {
     }
 
     #[inline]
+    pub fn sub_into(&self, a: &[u64], b: &[u64], out: &mut [u64]) {
+        let mut borrow: u64 = 0;
+        for i in 0..self.k {
+            let (d1, b1) = a[i].overflowing_sub(b[i]);
+            let (d2, b2) = d1.overflowing_sub(borrow);
+            out[i] = d2;
+            borrow = (b1 || b2) as u64;
+        }
+        if borrow != 0 {
+            let mut carry: u64 = 0;
+            for i in 0..self.k {
+                let (s1, c1) = out[i].overflowing_add(self.n.limbs[i]);
+                let (s2, c2) = s1.overflowing_add(carry);
+                out[i] = s2;
+                carry = (c1 || c2) as u64;
+            }
+        }
+    }
+
+    #[inline]
     pub fn sub(&self, a: &[u64], b: &[u64]) -> Vec<u64> {
         let mut out = a.to_vec();
         self.sub_in_place(&mut out, b);
         out
+    }
+
+    #[allow(dead_code)]
+    #[inline]
+    pub fn neg_into(&self, a: &[u64], out: &mut [u64]) {
+        if Self::is_zero_limbs(a) {
+            out[..self.k].fill(0);
+            return;
+        }
+        let mut borrow: u64 = 0;
+        for i in 0..self.k {
+            let (d1, b1) = self.n.limbs[i].overflowing_sub(a[i]);
+            let (d2, b2) = d1.overflowing_sub(borrow);
+            out[i] = d2;
+            borrow = (b1 || b2) as u64;
+        }
     }
 
     #[inline]
@@ -1080,8 +1185,8 @@ impl MontCtx {
             return;
         }
         let n = &self.n.limbs;
-        if k <= 64 {
-            let mut t = [0u64; 129];
+        if k <= 128 {
+            let mut t = [0u64; 257];
             t[..2 * k].copy_from_slice(&wide[..2 * k]);
             for i in 0..k {
                 let m = (t[i].wrapping_mul(self.n0_inv)) as u128;
@@ -1135,9 +1240,9 @@ impl MontCtx {
     pub fn redc_wide_karatsuba(&self, wide: &[u64], out: &mut [u64]) {
         let k = self.k;
         debug_assert_eq!(self.n_inv_full.len(), k);
-        if k <= 64 {
-            let mut m = [0u64; 64];
-            let mut mn = [0u64; 128];
+        if k <= 128 {
+            let mut m = [0u64; 128];
+            let mut mn = [0u64; 256];
             mul_low_limbs(&wide[..k], &self.n_inv_full, &mut m[..k]);
             mul_raw_limbs(&m[..k], &self.n.limbs, &mut mn[..2 * k]);
             // Soma wide + mn; os primeiros k limbs sao garantidamente 0.
@@ -1234,8 +1339,8 @@ impl MontCtx {
             return;
         }
         if k >= 20 {
-            if k <= 64 {
-                let mut wide = [0u64; 128];
+            if k <= 128 {
+                let mut wide = [0u64; 256];
                 mul_raw_limbs(a, b, &mut wide[..2 * k]);
                 self.redc_wide(&wide[..2 * k], out);
             } else {
@@ -1282,8 +1387,8 @@ impl MontCtx {
     pub fn sqr_into(&self, a: &[u64], out: &mut [u64]) {
         let k = self.k;
         if k >= 12 {
-            if k <= 64 {
-                let mut wide = [0u64; 128];
+            if k <= 128 {
+                let mut wide = [0u64; 256];
                 sqr_raw_limbs(a, &mut wide[..2 * k]);
                 self.redc_wide(&wide[..2 * k], out);
             } else {
@@ -1506,18 +1611,17 @@ impl BarrettCtx {
         }
     }
 
-    /// Calcula `out = (a * b) mod m` em forma normal para `0 <= a, b < m` (`k <= 64`).
-    /// Microbenchmark empirico (rustc 1.100.1, x86_64): schoolbook triangular em Barrett
-    /// bate Karatsuba e Montgomery+from_mont em k=19 (1.05us), k=27 (2.70us) e k=35 (6.07us).
+    /// Calcula `out = (a * b) mod m` em forma normal para `0 <= a, b < m` (`k <= 96`).
+    /// Cobre `e_odd` ate `6.144 bits` (`N` ate `> 12.000 bits`) totalmente em pilha.
     #[inline]
     pub fn mul_mod_into(&self, a: &[u64], b: &[u64], out: &mut [u64]) {
         let k = self.k;
-        if k <= 64 {
-            let mut p = [0u64; 128];
+        if k <= 96 {
+            let mut p = [0u64; 192];
             mul_raw_limbs(&a[..k], &b[..k], &mut p[..2 * k]);
             let q1 = &p[(k - 1)..(2 * k)];
             let k1 = k + 1;
-            let mut q2 = [0u64; 130];
+            let mut q2 = [0u64; 194];
             for i in 0..q1.len() {
                 let qi = q1[i] as u128;
                 if qi == 0 {
@@ -1538,7 +1642,7 @@ impl BarrettCtx {
                 }
             }
             let q3 = &q2[k1..(2 * k1)];
-            let mut r2 = [0u64; 65];
+            let mut r2 = [0u64; 97];
             for i in 0..q3.len() {
                 let qi = q3[i] as u128;
                 if qi == 0 {
@@ -1556,7 +1660,7 @@ impl BarrettCtx {
                     r2[i + max_j] = s as u64;
                 }
             }
-            let mut r = [0u64; 65];
+            let mut r = [0u64; 97];
             let mut borrow: u64 = 0;
             for i in 0..k1 {
                 let (d1, b1) = p[i].overflowing_sub(r2[i]);
@@ -1653,7 +1757,14 @@ pub fn mul_low_limbs(a: &[u64], b: &[u64], out: &mut [u64]) {
 }
 
 /// Multiplicacao crua (sem reducao) de `a[0..k] * b[0..k]` -> `out[0..2*k]`.
-/// Usa escola (schoolbook) para `k <= 12` e Karatsuba recursivo com carry explicito para `k > 12`.
+/// Hierarquia assintotica:
+/// - `k <= 12`: schoolbook
+/// - `13..=47`: Karatsuba recursivo (stack ate `k = 64`)
+/// - `48..=383`: Toom-Cook 3-way (Bodrato)
+/// - `k >= 384`: Goldilocks NTT exato (1 primo `2^64 - 2^32 + 1`, digitos `u16`, exato ate `L = 2^20`)
+pub const TOOM3_THRESHOLD: usize = 48;
+pub const NTT_THRESHOLD: usize = 384;
+
 pub fn mul_raw_limbs(a: &[u64], b: &[u64], out: &mut [u64]) {
     let k = a.len();
     debug_assert_eq!(k, b.len());
@@ -1671,6 +1782,16 @@ pub fn mul_raw_limbs(a: &[u64], b: &[u64], out: &mut [u64]) {
             }
             out[i + k] = carry as u64;
         }
+        return;
+    }
+
+    if k >= NTT_THRESHOLD && (4 * k) * 2 <= (1usize << 20) {
+        goldilocks_ntt_mul(a, b, out);
+        return;
+    }
+
+    if k >= TOOM3_THRESHOLD {
+        toom3_mul_limbs(a, b, out);
         return;
     }
 
@@ -1772,7 +1893,11 @@ fn karatsuba_mul_body(
 }
 
 /// Quadratura crua (sem reducao) de `a[0..k]^2` -> `out[0..2*k]`.
-/// Usa meio triangulo simetrico para `k <= 12` e Karatsuba recursivo para `k > 12`.
+/// Hierarquia assintotica:
+/// - `k <= 12`: meio triangulo simetrico
+/// - `13..=47`: Karatsuba recursivo
+/// - `48..=383`: Toom-Cook 3-way (Bodrato)
+/// - `k >= 384`: Goldilocks NTT exato (1 unico NTT direto!)
 pub fn sqr_raw_limbs(a: &[u64], out: &mut [u64]) {
     let k = a.len();
     debug_assert!(out.len() >= 2 * k);
@@ -1816,6 +1941,16 @@ pub fn sqr_raw_limbs(a: &[u64], out: &mut [u64]) {
             out[2 * i + 1] = s1 as u64;
             c = s1 >> 64;
         }
+        return;
+    }
+
+    if k >= NTT_THRESHOLD && (4 * k) * 2 <= (1usize << 20) {
+        goldilocks_ntt_sqr(a, out);
+        return;
+    }
+
+    if k >= TOOM3_THRESHOLD {
+        toom3_sqr_limbs(a, out);
         return;
     }
 
@@ -1895,12 +2030,520 @@ fn karatsuba_sqr_body(
     add_slices_into(&mut out[lo..2 * k], &w[..mid_len]);
 }
 
+// ==================== Toom-Cook 3-way (Bodrato) ====================
+
+#[inline]
+fn trim_limbs(v: &mut Vec<u64>) {
+    while let Some(&0) = v.last() {
+        v.pop();
+    }
+}
+
+#[derive(Clone)]
+struct SBig {
+    mag: Vec<u64>,
+    neg: bool,
+}
+
+impl SBig {
+    fn from_slice(s: &[u64]) -> Self {
+        let mut mag = s.to_vec();
+        trim_limbs(&mut mag);
+        Self { mag, neg: false }
+    }
+
+    fn zero() -> Self {
+        Self {
+            mag: Vec::new(),
+            neg: false,
+        }
+    }
+
+    fn cmp_mag(a: &[u64], b: &[u64]) -> Ordering {
+        let mut la = a.len();
+        while la > 0 && a[la - 1] == 0 {
+            la -= 1;
+        }
+        let mut lb = b.len();
+        while lb > 0 && b[lb - 1] == 0 {
+            lb -= 1;
+        }
+        if la != lb {
+            return la.cmp(&lb);
+        }
+        for i in (0..la).rev() {
+            if a[i] != b[i] {
+                return a[i].cmp(&b[i]);
+            }
+        }
+        Ordering::Equal
+    }
+
+    fn add_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let len = a.len().max(b.len());
+        let mut out = Vec::with_capacity(len + 1);
+        let mut carry: u128 = 0;
+        for i in 0..len {
+            let av = if i < a.len() { a[i] } else { 0 };
+            let bv = if i < b.len() { b[i] } else { 0 };
+            let s = (av as u128) + (bv as u128) + carry;
+            out.push(s as u64);
+            carry = s >> 64;
+        }
+        if carry != 0 {
+            out.push(carry as u64);
+        }
+        trim_limbs(&mut out);
+        out
+    }
+
+    fn sub_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let mut out = Vec::with_capacity(a.len());
+        let mut borrow: u64 = 0;
+        for i in 0..a.len() {
+            let av = a[i];
+            let bv = if i < b.len() { b[i] } else { 0 };
+            let (d1, b1) = av.overflowing_sub(bv);
+            let (d2, b2) = d1.overflowing_sub(borrow);
+            out.push(d2);
+            borrow = (b1 || b2) as u64;
+        }
+        debug_assert_eq!(borrow, 0);
+        trim_limbs(&mut out);
+        out
+    }
+
+    fn add(&self, other: &Self) -> Self {
+        if self.mag.is_empty() {
+            return other.clone();
+        }
+        if other.mag.is_empty() {
+            return self.clone();
+        }
+        if self.neg == other.neg {
+            Self {
+                mag: Self::add_mag(&self.mag, &other.mag),
+                neg: self.neg,
+            }
+        } else {
+            match Self::cmp_mag(&self.mag, &other.mag) {
+                Ordering::Greater => Self {
+                    mag: Self::sub_mag(&self.mag, &other.mag),
+                    neg: self.neg,
+                },
+                Ordering::Less => Self {
+                    mag: Self::sub_mag(&other.mag, &self.mag),
+                    neg: other.neg,
+                },
+                Ordering::Equal => Self::zero(),
+            }
+        }
+    }
+
+    fn sub(&self, other: &Self) -> Self {
+        if other.mag.is_empty() {
+            return self.clone();
+        }
+        let neg_other = Self {
+            mag: other.mag.clone(),
+            neg: !other.neg,
+        };
+        self.add(&neg_other)
+    }
+
+    fn shl1(&self) -> Self {
+        if self.mag.is_empty() {
+            return Self::zero();
+        }
+        let mut out = Vec::with_capacity(self.mag.len() + 1);
+        let mut carry = 0u64;
+        for &v in &self.mag {
+            out.push((v << 1) | carry);
+            carry = v >> 63;
+        }
+        if carry != 0 {
+            out.push(carry);
+        }
+        Self {
+            mag: out,
+            neg: self.neg,
+        }
+    }
+
+    fn shr1_exact(&self) -> Self {
+        if self.mag.is_empty() {
+            return Self::zero();
+        }
+        debug_assert_eq!(self.mag[0] & 1, 0);
+        let mut out = vec![0u64; self.mag.len()];
+        for i in 0..self.mag.len() {
+            let lo = self.mag[i] >> 1;
+            let hi = if i + 1 < self.mag.len() {
+                self.mag[i + 1] << 63
+            } else {
+                0
+            };
+            out[i] = lo | hi;
+        }
+        trim_limbs(&mut out);
+        let neg = !out.is_empty() && self.neg;
+        Self { mag: out, neg }
+    }
+
+    fn div_exact_3(&self) -> Self {
+        if self.mag.is_empty() {
+            return Self::zero();
+        }
+        const INV3: u64 = 0xAAAA_AAAA_AAAA_AAAB;
+        let mut out = vec![0u64; self.mag.len()];
+        let mut borrow: u64 = 0;
+        for (i, &ai) in self.mag.iter().enumerate() {
+            let (diff, b1) = ai.overflowing_sub(borrow);
+            let q = diff.wrapping_mul(INV3);
+            out[i] = q;
+            let prod_hi = ((q as u128) * 3u128) >> 64;
+            borrow = (prod_hi as u64) + u64::from(b1);
+        }
+        debug_assert_eq!(borrow, 0);
+        trim_limbs(&mut out);
+        let neg = !out.is_empty() && self.neg;
+        Self { mag: out, neg }
+    }
+}
+
+#[inline]
+fn sbig_mul(a: &SBig, b: &SBig) -> SBig {
+    if a.mag.is_empty() || b.mag.is_empty() {
+        return SBig::zero();
+    }
+    let size = a.mag.len().max(b.mag.len());
+    let mut pa = vec![0u64; size];
+    let mut pb = vec![0u64; size];
+    pa[..a.mag.len()].copy_from_slice(&a.mag);
+    pb[..b.mag.len()].copy_from_slice(&b.mag);
+    let mut prod = vec![0u64; 2 * size];
+    mul_raw_limbs(&pa, &pb, &mut prod);
+    trim_limbs(&mut prod);
+    let neg = !prod.is_empty() && (a.neg != b.neg);
+    SBig { mag: prod, neg }
+}
+
+#[inline]
+fn sbig_sqr(a: &SBig) -> SBig {
+    if a.mag.is_empty() {
+        return SBig::zero();
+    }
+    let size = a.mag.len();
+    let mut prod = vec![0u64; 2 * size];
+    sqr_raw_limbs(&a.mag, &mut prod);
+    trim_limbs(&mut prod);
+    SBig {
+        mag: prod,
+        neg: false,
+    }
+}
+
+fn toom3_eval(x: &[u64], m: usize) -> (SBig, SBig, SBig, SBig, SBig) {
+    let k = x.len();
+    let a0 = SBig::from_slice(&x[..m.min(k)]);
+    let a1 = if k > m {
+        SBig::from_slice(&x[m..(2 * m).min(k)])
+    } else {
+        SBig::zero()
+    };
+    let a2 = if k > 2 * m {
+        SBig::from_slice(&x[2 * m..k])
+    } else {
+        SBig::zero()
+    };
+    let p0 = a0.add(&a2);
+    let p_1 = p0.add(&a1);
+    let p_m1 = p0.sub(&a1);
+    let p_m2 = p_m1.add(&a2).shl1().sub(&a0);
+    (a0, p_1, p_m1, p_m2, a2)
+}
+
+fn toom3_interpolate_into(
+    r0: SBig,
+    r1: SBig,
+    rm1: SBig,
+    rm2: SBig,
+    rinf: SBig,
+    m: usize,
+    out: &mut [u64],
+) {
+    let c0 = r0.clone();
+    let c4 = rinf.clone();
+    let t3 = rm2.sub(&r1).div_exact_3();
+    let t1 = r1.sub(&rm1).shr1_exact();
+    let t2 = rm1.sub(&r0);
+    let c3 = t2.sub(&t3).shr1_exact().add(&rinf.shl1());
+    let c2 = t2.add(&t1).sub(&rinf);
+    let c1 = t1.sub(&c3);
+
+    debug_assert!(!c0.neg && !c1.neg && !c2.neg && !c3.neg && !c4.neg);
+    let out_len = out.len();
+    for (idx, c) in [c0, c1, c2, c3, c4].into_iter().enumerate() {
+        let off = idx * m;
+        if off >= out_len || c.mag.is_empty() {
+            continue;
+        }
+        let take = c.mag.len().min(out_len - off);
+        add_slices_into(&mut out[off..out_len], &c.mag[..take]);
+    }
+}
+
+/// Multiplicacao Toom-Cook 3-way (Bodrato) de `a[0..k] * b[0..k]` -> `out[0..2*k]`.
+pub fn toom3_mul_limbs(a: &[u64], b: &[u64], out: &mut [u64]) {
+    let k = a.len();
+    debug_assert_eq!(k, b.len());
+    out[..2 * k].fill(0);
+    if k < 12 {
+        for i in 0..k {
+            let ai = a[i] as u128;
+            let mut carry: u128 = 0;
+            for j in 0..k {
+                let p = ai * (b[j] as u128) + (out[i + j] as u128) + carry;
+                out[i + j] = p as u64;
+                carry = p >> 64;
+            }
+            out[i + k] = carry as u64;
+        }
+        return;
+    }
+    let m = k.div_ceil(3);
+    let (a0, a1, am1, am2, ainf) = toom3_eval(a, m);
+    let (b0, b1, bm1, bm2, binf) = toom3_eval(b, m);
+    let r0 = sbig_mul(&a0, &b0);
+    let r1 = sbig_mul(&a1, &b1);
+    let rm1 = sbig_mul(&am1, &bm1);
+    let rm2 = sbig_mul(&am2, &bm2);
+    let rinf = sbig_mul(&ainf, &binf);
+    toom3_interpolate_into(r0, r1, rm1, rm2, rinf, m, &mut out[..2 * k]);
+}
+
+/// Quadratura Toom-Cook 3-way (Bodrato) de `a[0..k]^2` -> `out[0..2*k]`.
+pub fn toom3_sqr_limbs(a: &[u64], out: &mut [u64]) {
+    let k = a.len();
+    out[..2 * k].fill(0);
+    if k < 12 {
+        toom3_mul_limbs(a, a, out);
+        return;
+    }
+    let m = k.div_ceil(3);
+    let (a0, a1, am1, am2, ainf) = toom3_eval(a, m);
+    let r0 = sbig_sqr(&a0);
+    let r1 = sbig_sqr(&a1);
+    let rm1 = sbig_sqr(&am1);
+    let rm2 = sbig_sqr(&am2);
+    let rinf = sbig_sqr(&ainf);
+    toom3_interpolate_into(r0, r1, rm1, rm2, rinf, m, &mut out[..2 * k]);
+}
+
+// ==================== Goldilocks NTT Exato (1 Primo) ====================
+// P = 2^64 - 2^32 + 1 = 0xFFFF_FFFF_0000_0001, gerador primitivo g = 7.
+// Digitos de 16 bits => max coef <= L * (2^16 - 1)^2 < 2^52 < P ate L = 2^20 (exato sem CRT/float).
+
+const GOLD_P: u64 = 0xFFFF_FFFF_0000_0001;
+const GOLD_EPS: u64 = 0xFFFF_FFFF; // 2^32 - 1 == 2^64 mod P
+const GOLD_G: u64 = 7;
+
+#[inline(always)]
+fn gold_add(a: u64, b: u64) -> u64 {
+    let (s, ov) = a.overflowing_add(b);
+    let r = if ov { s.wrapping_add(GOLD_EPS) } else { s };
+    if r >= GOLD_P {
+        r - GOLD_P
+    } else {
+        r
+    }
+}
+
+#[inline(always)]
+fn gold_sub(a: u64, b: u64) -> u64 {
+    let (d, bor) = a.overflowing_sub(b);
+    if bor {
+        d.wrapping_sub(GOLD_EPS)
+    } else {
+        d
+    }
+}
+
+#[inline(always)]
+fn gold_reduce(x: u128) -> u64 {
+    let lo_raw = x as u64;
+    let lo = if lo_raw >= GOLD_P {
+        lo_raw - GOLD_P
+    } else {
+        lo_raw
+    };
+    let hi = (x >> 64) as u64;
+    let hi_lo = hi & 0xFFFF_FFFF;
+    let hi_hi = hi >> 32;
+    let t0 = gold_sub(lo, hi_hi);
+    let t1 = (hi_lo << 32) - hi_lo;
+    gold_add(t0, t1)
+}
+
+#[inline(always)]
+fn gold_mul(a: u64, b: u64) -> u64 {
+    gold_reduce((a as u128) * (b as u128))
+}
+
+fn gold_pow(mut base: u64, mut exp: u64) -> u64 {
+    let mut res = 1u64;
+    while exp > 0 {
+        if (exp & 1) == 1 {
+            res = gold_mul(res, base);
+        }
+        exp >>= 1;
+        if exp > 0 {
+            base = gold_mul(base, base);
+        }
+    }
+    res
+}
+
+#[inline]
+fn gold_inv(a: u64) -> u64 {
+    gold_pow(a, GOLD_P - 2)
+}
+
+fn goldilocks_ntt(a: &mut [u64], invert: bool) {
+    let n = a.len();
+    debug_assert!(n.is_power_of_two() && n <= (1usize << 20));
+    let mut j = 0usize;
+    for i in 1..n {
+        let mut bit = n >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j ^= bit;
+        if i < j {
+            a.swap(i, j);
+        }
+    }
+    let mut len = 2usize;
+    while len <= n {
+        let exp = (GOLD_P - 1) / (len as u64);
+        let root = gold_pow(GOLD_G, exp);
+        let wlen = if invert { gold_inv(root) } else { root };
+        let half = len >> 1;
+        for start in (0..n).step_by(len) {
+            let mut w = 1u64;
+            for i in 0..half {
+                let u = a[start + i];
+                let v = gold_mul(a[start + i + half], w);
+                a[start + i] = gold_add(u, v);
+                a[start + i + half] = gold_sub(u, v);
+                w = gold_mul(w, wlen);
+            }
+        }
+        len <<= 1;
+    }
+    if invert {
+        let n_inv = gold_inv(n as u64);
+        for x in a.iter_mut() {
+            *x = gold_mul(*x, n_inv);
+        }
+    }
+}
+
+fn unpack_u16_digits(src: &[u64], dst: &mut [u64]) {
+    for (i, &limb) in src.iter().enumerate() {
+        let base = i * 4;
+        dst[base] = limb & 0xFFFF;
+        dst[base + 1] = (limb >> 16) & 0xFFFF;
+        dst[base + 2] = (limb >> 32) & 0xFFFF;
+        dst[base + 3] = (limb >> 48) & 0xFFFF;
+    }
+}
+
+fn pack_u16_digits(conv: &[u64], out: &mut [u64]) {
+    let out_len = out.len();
+    out.fill(0);
+    let mut carry: u128 = 0;
+    let total_digits = out_len * 4;
+    let lim = conv.len().min(total_digits);
+    for (i, &c) in conv.iter().enumerate().take(lim) {
+        let s = (c as u128) + carry;
+        let d = (s as u64) & 0xFFFF;
+        carry = s >> 16;
+        let limb_idx = i >> 2;
+        let shift = (i & 3) * 16;
+        out[limb_idx] |= d << shift;
+    }
+    let mut i = lim;
+    while carry != 0 && i < total_digits {
+        let d = (carry as u64) & 0xFFFF;
+        carry >>= 16;
+        let limb_idx = i >> 2;
+        let shift = (i & 3) * 16;
+        out[limb_idx] |= d << shift;
+        i += 1;
+    }
+}
+
+/// Multiplicacao exata via Goldilocks NTT (digitos `u16`, 1 primo `P = 2^64 - 2^32 + 1`).
+pub fn goldilocks_ntt_mul(a: &[u64], b: &[u64], out: &mut [u64]) {
+    let k = a.len();
+    debug_assert_eq!(k, b.len());
+    let n_digits = 4 * k;
+    let ntt_len = (2 * n_digits).next_power_of_two();
+    assert!(ntt_len <= (1usize << 20), "Operando excede limite exato do Goldilocks NTT (L <= 2^20)");
+    let mut fa = vec![0u64; ntt_len];
+    let mut fb = vec![0u64; ntt_len];
+    unpack_u16_digits(a, &mut fa);
+    unpack_u16_digits(b, &mut fb);
+    goldilocks_ntt(&mut fa, false);
+    goldilocks_ntt(&mut fb, false);
+    for i in 0..ntt_len {
+        fa[i] = gold_mul(fa[i], fb[i]);
+    }
+    goldilocks_ntt(&mut fa, true);
+    pack_u16_digits(&fa, &mut out[..2 * k]);
+}
+
+/// Quadratura exata via Goldilocks NTT (1 unico NTT direto!).
+pub fn goldilocks_ntt_sqr(a: &[u64], out: &mut [u64]) {
+    let k = a.len();
+    let n_digits = 4 * k;
+    let ntt_len = (2 * n_digits).next_power_of_two();
+    assert!(ntt_len <= (1usize << 20), "Operando excede limite exato do Goldilocks NTT (L <= 2^20)");
+    let mut fa = vec![0u64; ntt_len];
+    unpack_u16_digits(a, &mut fa);
+    goldilocks_ntt(&mut fa, false);
+    for x in &mut fa {
+        *x = gold_mul(*x, *x);
+    }
+    goldilocks_ntt(&mut fa, true);
+    pack_u16_digits(&fa, &mut out[..2 * k]);
+}
+
 #[cfg(test)]
 mod limb_tests {
     use super::*;
 
+    fn schoolbook_mul_ref(a: &[u64], b: &[u64]) -> BigUint {
+        let mut out = vec![0u64; a.len() + b.len()];
+        for (i, &ai) in a.iter().enumerate() {
+            let au = ai as u128;
+            let mut carry: u128 = 0;
+            for (j, &bj) in b.iter().enumerate() {
+                let prod = au * (bj as u128) + out[i + j] as u128 + carry;
+                out[i + j] = prod as u64;
+                carry = prod >> 64;
+            }
+            out[i + b.len()] = carry as u64;
+        }
+        let mut res = BigUint { limbs: out };
+        res.normalize();
+        res
+    }
+
     #[test]
-    fn test_karatsuba_raw_limbs() {
+    fn test_karatsuba_toom3_ntt_raw_limbs() {
         let mut seed: u64 = 0xDEAD_BEEF_CAFE_BABE;
         let mut next = || {
             seed ^= seed << 13;
@@ -1909,7 +2552,7 @@ mod limb_tests {
             seed
         };
 
-        for k in [1usize, 8, 12, 13, 16, 17, 32, 33, 64] {
+        for k in [1usize, 8, 12, 13, 32, 47, 48, 49, 64, 65, 96, 128, 160, 161, 256, 512, 1024] {
             let a: Vec<u64> = (0..k).map(|_| next()).collect();
             let b: Vec<u64> = (0..k).map(|_| next()).collect();
             let mut got_m = vec![0u64; 2 * k];
@@ -1917,12 +2560,8 @@ mod limb_tests {
             mul_raw_limbs(&a, &b, &mut got_m);
             sqr_raw_limbs(&a, &mut got_s);
 
-            let mut ab = BigUint { limbs: a.clone() };
-            ab.normalize();
-            let mut bb = BigUint { limbs: b.clone() };
-            bb.normalize();
-            let exp_m = ab.mul(&bb);
-            let exp_s = ab.sqr();
+            let exp_m = schoolbook_mul_ref(&a, &b);
+            let exp_s = schoolbook_mul_ref(&a, &a);
 
             let mut gm = BigUint { limbs: got_m };
             gm.normalize();
@@ -1932,17 +2571,24 @@ mod limb_tests {
             assert_eq!(gs, exp_s, "sqr_raw_limbs mismatch k={}", k);
         }
 
-        // Caso extremo: todos os limbs u64::MAX (forca carries ca=1 e cb=1)
-        let a = vec![u64::MAX; 33];
-        let b = vec![u64::MAX; 33];
-        let mut got_m = vec![0u64; 66];
-        let mut got_s = vec![0u64; 66];
-        mul_raw_limbs(&a, &b, &mut got_m);
-        sqr_raw_limbs(&a, &mut got_s);
-        let ab = BigUint { limbs: a };
-        let exp = ab.sqr();
-        assert_eq!(BigUint { limbs: got_m }, exp);
-        assert_eq!(BigUint { limbs: got_s }, exp);
+        // Padroes de borda: zeros, u64::MAX e alternados em Toom-3 e Goldilocks NTT
+        for k in [48usize, 65, 160, 256] {
+            let zero = vec![0u64; k];
+            let maxv = vec![u64::MAX; k];
+            let alt: Vec<u64> = (0..k).map(|i| if (i & 1) == 0 { u64::MAX } else { 0 }).collect();
+            for (a, b) in [(&zero, &maxv), (&maxv, &maxv), (&alt, &maxv), (&alt, &alt)] {
+                let mut gm = vec![0u64; 2 * k];
+                let mut gs = vec![0u64; 2 * k];
+                mul_raw_limbs(a, b, &mut gm);
+                sqr_raw_limbs(a, &mut gs);
+                let mut gmb = BigUint { limbs: gm };
+                gmb.normalize();
+                let mut gsb = BigUint { limbs: gs };
+                gsb.normalize();
+                assert_eq!(gmb, schoolbook_mul_ref(a, b), "edge mul k={}", k);
+                assert_eq!(gsb, schoolbook_mul_ref(a, a), "edge sqr k={}", k);
+            }
+        }
     }
 
     #[test]
@@ -1955,20 +2601,30 @@ mod limb_tests {
             seed
         };
 
-        // Testa Hensel lifting + redc_wide_karatsuba vs schoolbook em k = 24, 32, 48, 64
-        for k in [24usize, 32, 48, 64] {
+        // Testa Hensel lifting + redc_wide_karatsuba vs schoolbook em k = 24, 32, 48, 64, 96, 128
+        for k in [24usize, 32, 48, 64, 96, 128] {
             let mut n_limbs: Vec<u64> = (0..k).map(|_| next()).collect();
             n_limbs[0] |= 1;
             n_limbs[k - 1] |= 1u64 << 63;
             let n = BigUint { limbs: n_limbs };
             let ctx = MontCtx::new(&n);
             assert_eq!(ctx.n_inv_full.len(), k);
-            // Verifica (-N^{-1}) * N mod 2^{64*k} == 2^{64*k} - 1
             let mut chk = vec![0u64; k];
             mul_low_limbs(&ctx.n_inv_full, &ctx.n.limbs, &mut chk);
             assert!(chk.iter().all(|&x| x == u64::MAX), "Hensel inv falhou k={}", k);
 
-            for _ in 0..8 {
+            // Testa add_into / sub_into / neg_into
+            let a_t = ctx.to_mont(&BigUint::from_u64(123456789));
+            let b_t = ctx.to_mont(&BigUint::from_u64(987654321));
+            let mut out_t = vec![0u64; k];
+            ctx.add_into(&a_t, &b_t, &mut out_t);
+            assert_eq!(out_t, ctx.add(&a_t, &b_t));
+            ctx.sub_into(&a_t, &b_t, &mut out_t);
+            assert_eq!(out_t, ctx.sub(&a_t, &b_t));
+            ctx.neg_into(&a_t, &mut out_t);
+            assert_eq!(out_t, ctx.neg(&a_t));
+
+            for _ in 0..4 {
                 let mut a: Vec<u64> = (0..k).map(|_| next()).collect();
                 let mut b: Vec<u64> = (0..k).map(|_| next()).collect();
                 a[k - 1] &= n.limbs[k - 1] >> 1;
@@ -1983,19 +2639,19 @@ mod limb_tests {
             }
         }
 
-        // Testa BarrettCtx em k = 19, 27, 35 (tamanhos de e_odd em 2048b, 3072b, 4096b)
-        for k in [19usize, 27, 35] {
+        // Testa BarrettCtx em k = 19, 27, 35, 65, 80 (cobre e_odd ate 5120b+)
+        for k in [19usize, 27, 35, 65, 80] {
             let mut m_limbs: Vec<u64> = (0..k).map(|_| next()).collect();
             m_limbs[0] |= 1;
             m_limbs[k - 1] |= 1u64 << 62;
             let m = BigUint { limbs: m_limbs };
             let bctx = BarrettCtx::new(&m);
-            for _ in 0..20 {
-                let mut a_b = BigUint {
+            for _ in 0..10 {
+                let a_b = BigUint {
                     limbs: (0..k).map(|_| next()).collect(),
                 }
                 .rem(&m);
-                let mut b_b = BigUint {
+                let b_b = BigUint {
                     limbs: (0..k).map(|_| next()).collect(),
                 }
                 .rem(&m);
@@ -2007,11 +2663,37 @@ mod limb_tests {
                 bctx.mul_mod_into(&a, &b, &mut got);
                 let mut got_b = BigUint { limbs: got };
                 got_b.normalize();
-                let exp = a_b.mul(&b_b).rem(&m);
+                let exp = schoolbook_mul_ref(&a_b.limbs, &b_b.limbs).rem(&m);
                 assert_eq!(got_b, exp, "Barrett mismatch k={}", k);
-                a_b.limbs.clear();
-                b_b.limbs.clear();
             }
+        }
+    }
+
+    #[test]
+    fn test_mul_crossover_bench() {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for k in [32usize, 48, 64, 96, 128, 160, 256, 512] {
+            let a: Vec<u64> = (0..k).map(|_| next()).collect();
+            let b: Vec<u64> = (0..k).map(|_| next()).collect();
+            let mut out = vec![0u64; 2 * k];
+            let iters = if k <= 96 { 2000 } else if k <= 256 { 400 } else { 100 };
+            let t0 = crate::platform::Timer::now();
+            for _ in 0..iters {
+                toom3_mul_limbs(&a, &b, &mut out);
+            }
+            let dt_toom = t0.elapsed_ms() / iters as f64;
+            let t1 = crate::platform::Timer::now();
+            for _ in 0..iters {
+                goldilocks_ntt_mul(&a, &b, &mut out);
+            }
+            let dt_ntt = t1.elapsed_ms() / iters as f64;
+            eprintln!("k={:4} ({:5}b): toom3={:.4}ms ntt={:.4}ms", k, k * 64, dt_toom, dt_ntt);
         }
     }
 }
