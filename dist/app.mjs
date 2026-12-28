@@ -1,4 +1,4 @@
-import { initTourView } from './tour.mjs?v=20';
+import { initTourView } from './tour.mjs?v=22';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -160,7 +160,16 @@ function stopParallelSignals(id) {
     try { w.postMessage({ id, task: 'siqs_stop' }); } catch {}
     try { w.postMessage({ id, task: 'poly_stop' }); } catch {}
     try { w.postMessage({ id, task: 'orbit_stop' }); } catch {}
+    try { w.postMessage({ id, task: 'aprcl_stop' }); } catch {}
   }
+}
+
+function hideCertExportBar() {
+  const certBar = $('cert-export-bar');
+  if (!certBar) return;
+  certBar.hidden = true;
+  delete certBar.dataset.certJson;
+  delete certBar.dataset.certName;
 }
 
 function destroyWorker() {
@@ -172,6 +181,7 @@ function destroyWorker() {
 
 function abortActive() {
   labReplay = null;
+  hideCertExportBar();
   if (activeJob) {
     destroyGpuDriver(activeJob);
     if (activeJob.parallel) stopParallelSignals(activeJob.id);
@@ -189,6 +199,7 @@ function stopActive(state, details, killWorker = true) {
   finishRun();
   const elapsed = duration(performance.now() - job.started);
   if (job.kind === 'primality') {
+    hideCertExportBar();
     panel(state, job.n, details);
     evidence();
     $('result-method').textContent = methods[job.method];
@@ -394,12 +405,152 @@ function handleWorkerMessage(worker, { data }) {
     return;
   }
 
+  if (data.type === 'aprcl_plan_ready' && activeJob.kind === 'primality') {
+    const job = activeJob;
+    if (data.immediate) {
+      finishRun();
+      saveAndPresentPrimality(data.immediate);
+      return;
+    }
+    const { plan, orbits, map } = data;
+    const tasks = Array.isArray(plan.tasks) ? plan.tasks : [];
+    const total = tasks.length;
+    if (total === 0) {
+      job.aprcl = { plan, orbits, map, workers: 1, total: 0, done: 0, remaining: 0, jacobiStarted: performance.now(), records: [], aborted: false };
+      workerPool[0].postMessage({
+        id: job.id,
+        task: 'wasm_aprcl_finalize',
+        n: plan.n,
+        t: plan.t,
+        setup_ms: plan.setup_ms,
+        jacobi_ms: 0,
+        records: [],
+      });
+      return;
+    }
+    const workers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 12, total));
+    const buckets = Array.from({ length: workers }, () => []);
+    for (let i = 0; i < total; i++) {
+      buckets[i % workers].push(tasks[i]);
+    }
+    job.aprcl = {
+      plan,
+      orbits,
+      map,
+      workers,
+      total,
+      done: 0,
+      remaining: workers,
+      jacobiStarted: performance.now(),
+      records: [],
+      aborted: false,
+    };
+    job.parallel = workers > 1;
+    const wLabel = `${workers} ${workers === 1 ? 'núcleo' : 'núcleos'}`;
+    const initMsg = `Camada 4/4 · APR-CL Wasm (${wLabel}) · 0 / ${formatN(total)} somas de Jacobi · 0%`;
+    $('lab-progress-wrap').hidden = false;
+    $('lab-progress-label').textContent = initMsg;
+    $('lab-progress-pct').textContent = '0%';
+    $('lab-progress-bar').style.width = '0%';
+    $('result-description').textContent = initMsg;
+    const pool = ensureWorkerPool(workers);
+    for (let w = 0; w < workers; w++) {
+      pool[w].postMessage({
+        id: job.id,
+        task: 'wasm_aprcl_jacobi_chunk',
+        workerIndex: w,
+        n: plan.n,
+        tasks: buckets[w],
+      });
+    }
+    return;
+  }
+
+  if (data.type === 'aprcl_tick' && activeJob.aprcl && !activeJob.aprcl.aborted) {
+    const ap = activeJob.aprcl;
+    ap.done = Math.min(ap.total, ap.done + data.delta);
+    const ratio = (ap.done / Math.max(1, ap.total)) * 100;
+    const pct = Math.min(100, Math.round(ratio));
+    const wLabel = `${ap.workers} ${ap.workers === 1 ? 'núcleo' : 'núcleos'}`;
+    const msg = `Camada 4/4 · APR-CL Wasm (${wLabel}) · ${formatN(ap.done)} / ${formatN(ap.total)} somas de Jacobi · ${pct}%`;
+    $('lab-progress-wrap').hidden = false;
+    $('lab-progress-label').textContent = msg;
+    $('lab-progress-pct').textContent = `${pct}%`;
+    $('lab-progress-bar').style.width = `${Math.min(100, ratio).toFixed(1)}%`;
+    $('result-description').textContent = msg;
+    return;
+  }
+
+  if (data.type === 'aprcl_chunk_done' && activeJob.aprcl && !activeJob.aprcl.aborted) {
+    const job = activeJob;
+    const ap = job.aprcl;
+    const res = data.result;
+    if (res.composite) {
+      ap.aborted = true;
+      destroyWorker();
+      const finalRes = {
+        status: 'composite',
+        reason: res.reason || 'aprcl_jacobi',
+        details: res.details || 'Teste de somas de Jacobi detectou número composto.',
+        ...(res.factor ? { factor: res.factor } : {}),
+        certJson: null,
+        orbits: ap.orbits,
+        n: ap.plan.n,
+        method: 'aprcl',
+        map: ap.map,
+        workers: ap.workers,
+        bases: 0,
+        elapsed: performance.now() - job.started,
+      };
+      finishRun();
+      saveAndPresentPrimality(finalRes);
+      return;
+    }
+    if (Array.isArray(res.records)) {
+      for (const rec of res.records) ap.records.push(rec);
+    }
+    ap.remaining--;
+    if (ap.remaining <= 0) {
+      const jacobiMs = performance.now() - ap.jacobiStarted;
+      const wLabel = `${ap.workers} ${ap.workers === 1 ? 'núcleo' : 'núcleos'}`;
+      $('lab-progress-label').textContent = `Camada 4/4 · APR-CL Wasm (${wLabel}) · Finalizando prova (Passos 4 e 5)…`;
+      $('lab-progress-pct').textContent = '99%';
+      $('lab-progress-bar').style.width = '99%';
+      $('result-description').textContent = 'Finalizando prova APR-CL (Passo 4 e Passo 5)…';
+      workerPool[0].postMessage({
+        id: job.id,
+        task: 'wasm_aprcl_finalize',
+        n: ap.plan.n,
+        t: ap.plan.t,
+        setup_ms: ap.plan.setup_ms,
+        jacobi_ms: jacobiMs,
+        records: ap.records,
+      });
+    }
+    return;
+  }
+
+  if (data.type === 'aprcl_finalized' && activeJob.aprcl) {
+    const job = activeJob;
+    const ap = job.aprcl;
+    const finalRes = {
+      ...data.result,
+      orbits: ap.orbits,
+      map: ap.map,
+      workers: ap.workers,
+      elapsed: performance.now() - job.started,
+    };
+    finishRun();
+    saveAndPresentPrimality(finalRes);
+    return;
+  }
+
   if (data.type === 'progress') {
     const count = data.total === undefined ? '' : ` · ${formatN(data.done)} de ${formatN(data.total)}`;
     if (activeJob.kind === 'primality') $('result-description').textContent = data.stage + count;
     else $('shor-description').textContent = data.stage + count;
   } else if (data.type === 'error') {
-    stopActive('error', data.details, false);
+    stopActive('error', data.details, Boolean(activeJob?.parallel));
   } else if (data.type === 'result') {
     const kind = activeJob.kind;
     const { result } = data;
@@ -411,7 +562,7 @@ function handleWorkerMessage(worker, { data }) {
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=21', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=22', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -458,13 +609,13 @@ function updateHint() {
   const bits = currentInputBits();
   if (m === 'aprcl') {
     const est = bits > 1500
-      ? ` Estimativa (${bits}b): ~10–120 s (1 thread Wasm).`
+      ? ` Estimativa (${bits}b): ~5–30 s em Rust Wasm paralelo.`
       : bits > 700
-        ? ` Estimativa (${bits}b): ~5–15 s em Rust Wasm.`
+        ? ` Estimativa (${bits}b): ~2–6 s em Rust Wasm paralelo.`
         : bits > 300
-          ? ` Estimativa (${bits}b): ~0,5–2 s em Rust Wasm.`
+          ? ` Estimativa (${bits}b): ~0,2–1,5 s em Rust Wasm paralelo.`
           : ' Estimativa: instantâneo (< 100 ms) em Rust Wasm.';
-    $('method-hint').textContent = 'APR-CL v3 por Somas de Jacobi em ℤ_N[ζ_{p^k}] (incondicional, sem GRH) compilado para WebAssembly puro.' + est;
+    $('method-hint').textContent = 'APR-CL v3 por Somas de Jacobi em ℤ_N[ζ_{p^k}] (incondicional, sem GRH) compilado para WebAssembly multi-worker.' + est;
     return;
   }
   if (m === 'ecpp') {
@@ -531,7 +682,7 @@ function methodLabel(result) {
   if (result.reason === 'residuo_r8') return result.factor ? 'Órbita r = 8 · Fator MDC' : 'Observador r = 8';
   if (result.reason === 'residuo_orbita_d' || result.reason === 'divisor_orbita_d' || result.reason === 'orbita_rd') return 'Órbita Ortogonal R_D';
   if (result.reason === 'orbita_r8') return result.factor ? 'Órbita r = 8 · Fator MDC' : 'Observador r = 8';
-  if (result.reason === 'aprcl_jacobi') return 'APR-CL · Rust Wasm';
+  if (result.reason === 'aprcl_jacobi') return result.workers > 1 ? `APR-CL · ${result.workers} núcleos Wasm` : 'APR-CL · Rust Wasm';
   if (result.reason === 'ecpp_cm') return 'ECPP · Rust Wasm';
   if (result.reason === 'poly_cert') return 'Ciclotômico Φᵣ · Wasm';
   if (result.reason === 'potencia_perfeita_orbita') return 'Quadrado Perfeito · Órbita';
@@ -908,6 +1059,7 @@ function startPrimality() {
   }
   abortActive();
   clearError();
+  hideCertExportBar();
   syncPresets(n);
   const method = methodSelect.value;
   const id = ++nextRunId;
@@ -923,9 +1075,15 @@ function startPrimality() {
     if (activeJob?.kind === 'primality') $('duration').textContent = duration(performance.now() - activeJob.started);
   }, 400);
   try {
-    const useWasm = ['aprcl', 'ecpp', 'phi-opt'].includes(method);
-    const useMultiWorker = ['ciclotomico', 'reciprocos', 'aks', 'sinais'].includes(method);
-    ensureWorker().postMessage({ id, task: useWasm ? 'wasm_prove' : (useMultiWorker ? 'poly_prepare' : 'primality'), n, method });
+    if (method === 'aprcl') {
+      ensureWorker().postMessage({ id, task: 'wasm_aprcl_plan', n, method });
+    } else if (['ecpp', 'phi-opt'].includes(method)) {
+      ensureWorker().postMessage({ id, task: 'wasm_prove', n, method });
+    } else if (['ciclotomico', 'reciprocos', 'aks', 'sinais'].includes(method)) {
+      ensureWorker().postMessage({ id, task: 'poly_prepare', n, method });
+    } else {
+      ensureWorker().postMessage({ id, task: 'primality', n, method });
+    }
   } catch {
     stopActive('error', 'O navegador não conseguiu iniciar o cálculo local.', true);
   }
@@ -960,36 +1118,103 @@ presetButtons.forEach(button => button.addEventListener('click', () => {
 $('clear-history').addEventListener('click', () => { history.length = 0; showHistory(); });
 
 /* ==================== AUDITOR INDEPENDENTE DE CERTIFICADOS JSON (WASM) ==================== */
-let certWorker = null;
+let certWorkers = [];
 let certRunId = 0;
 let certClock = null;
 let certStarted = 0;
+let certState = null;
 
-function ensureCertWorker() {
-  if (certWorker) return certWorker;
-  certWorker = new Worker(new URL('./worker.mjs?v=21', import.meta.url), { type: 'module' });
-  certWorker.addEventListener('message', ({ data }) => {
-    if (data.type !== 'cert_verified' || data.id !== certRunId) return;
-    clearInterval(certClock);
-    certClock = null;
-    $('cert-verify-btn').disabled = false;
-    $('cert-status-note').textContent = '';
-    const box = $('cert-verify-box');
-    box.hidden = false;
-    box.classList.toggle('is-valid', Boolean(data.verification.valid));
-    box.classList.toggle('is-invalid', !data.verification.valid);
-    $('cert-verify-verdict').textContent = data.verification.valid ? '✓ VÁLIDO (Prova aceita)' : '✕ INVÁLIDO (Prova rejeitada)';
-    $('cert-verify-time').textContent = `Auditoria Wasm: ${duration(data.elapsed)}`;
-    $('cert-verify-msg').textContent = data.verification.message;
-    renderEcppChain($('cert-json-input').value);
-  });
-  certWorker.addEventListener('error', () => {
-    clearInterval(certClock);
-    certClock = null;
-    $('cert-verify-btn').disabled = false;
-    $('cert-status-note').textContent = 'Erro no Worker do Auditor.';
-  });
-  return certWorker;
+function destroyCertWorkers() {
+  for (const w of certWorkers) {
+    try { w.terminate(); } catch {}
+  }
+  certWorkers = [];
+}
+
+function finishCertAuditError(msg) {
+  clearInterval(certClock);
+  certClock = null;
+  certState = null;
+  destroyCertWorkers();
+  $('cert-verify-btn').disabled = false;
+  $('cert-status-note').textContent = '';
+  const box = $('cert-verify-box');
+  box.hidden = false;
+  box.classList.remove('is-valid');
+  box.classList.add('is-invalid');
+  $('cert-verify-verdict').textContent = '✕ ERRO (Auditoria interrompida)';
+  $('cert-verify-time').textContent = `Auditoria Wasm: ${duration(performance.now() - certStarted)}`;
+  $('cert-verify-msg').textContent = msg || 'Falha durante a auditoria do certificado em Rust WebAssembly.';
+}
+
+function finishCertAuditSuccess(verification, elapsed, workersCount = 1) {
+  clearInterval(certClock);
+  certClock = null;
+  certState = null;
+  $('cert-verify-btn').disabled = false;
+  $('cert-status-note').textContent = '';
+  const box = $('cert-verify-box');
+  box.hidden = false;
+  box.classList.toggle('is-valid', Boolean(verification.valid));
+  box.classList.toggle('is-invalid', !verification.valid);
+  $('cert-verify-verdict').textContent = verification.valid ? '✓ VÁLIDO (Prova aceita)' : '✕ INVÁLIDO (Prova rejeitada)';
+  const label = workersCount > 1 ? `Auditoria Wasm (${workersCount} núcleos)` : 'Auditoria Wasm';
+  $('cert-verify-time').textContent = `${label}: ${duration(elapsed)}`;
+  $('cert-verify-msg').textContent = verification.message;
+  renderEcppChain($('cert-json-input').value);
+}
+
+function handleCertWorkerMessage(worker, { data }) {
+  if (!certWorkers.includes(worker) || data.id !== certRunId || !certState) return;
+  if (data.type === 'error') {
+    finishCertAuditError(data.details);
+    return;
+  }
+  if (data.type === 'cert_verified') {
+    finishCertAuditSuccess(data.verification, performance.now() - certStarted, 1);
+    return;
+  }
+  if (data.type === 'cert_chunk_verified') {
+    const v = data.verification;
+    if (!v.valid) {
+      const workersCount = certState.workers;
+      destroyCertWorkers();
+      finishCertAuditSuccess(v, performance.now() - certStarted, workersCount);
+      return;
+    }
+    certState.checked += v.checked ?? 0;
+    certState.stepsTotal = v.steps_total ?? certState.stepsTotal;
+    certState.bits = v.bits ?? certState.bits;
+    certState.baseBits = v.base_bits ?? certState.baseBits;
+    if (v.message && data.workerIndex === 0) certState.baseMessage = v.message;
+    certState.remaining--;
+    if (certState.remaining <= 0) {
+      const workersCount = certState.workers;
+      const msg = (certState.stepsTotal > 0 && certState.bits > 0)
+        ? `Certificado ECPP VÁLIDO: ${certState.stepsTotal} passos (${certState.bits} bits → base APR-CL ${certState.baseBits} bits) auditados em ${workersCount} núcleos.`
+        : (certState.baseMessage || `Certificado ECPP VÁLIDO: ${certState.checked} passos auditados em ${workersCount} núcleos.`);
+      finishCertAuditSuccess({ valid: true, message: msg }, performance.now() - certStarted, workersCount);
+    }
+  }
+}
+
+function ensureCertWorkers(count = 1) {
+  while (certWorkers.length < count) {
+    const worker = new Worker(new URL('./worker.mjs?v=22', import.meta.url), { type: 'module' });
+    worker.addEventListener('message', event => handleCertWorkerMessage(worker, event));
+    const onFail = () => {
+      if (!certWorkers.includes(worker)) return;
+      if (certState && certState.id === certRunId) {
+        finishCertAuditError('O Worker do Auditor foi interrompido pelo navegador.');
+      } else {
+        destroyCertWorkers();
+      }
+    };
+    worker.addEventListener('error', onFail);
+    worker.addEventListener('messageerror', onFail);
+    certWorkers.push(worker);
+  }
+  return certWorkers;
 }
 
 function renderEcppChain(rawJson) {
@@ -1035,15 +1260,75 @@ function runCertAudit(rawJson = null) {
     $('cert-status-note').textContent = 'Cole ou selecione um certificado JSON primeiro.';
     return;
   }
+  if (certState) {
+    destroyCertWorkers();
+  }
   const id = ++certRunId;
   certStarted = performance.now();
   $('cert-verify-btn').disabled = true;
-  $('cert-status-note').textContent = 'Auditando em Rust Wasm…';
   clearInterval(certClock);
+
+  let parsed = null;
+  try { parsed = JSON.parse(json); } catch {}
+  const isParallelEcpp = parsed && parsed.method === 'ecpp' && Array.isArray(parsed.steps) && parsed.steps.length >= 6;
+  if (isParallelEcpp) {
+    const totalSteps = parsed.steps.length;
+    const workers = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8, totalSteps));
+    certState = {
+      id,
+      workers,
+      remaining: workers,
+      checked: 0,
+      stepsTotal: totalSteps,
+      bits: 0,
+      baseBits: 0,
+      baseMessage: '',
+    };
+    $('cert-status-note').textContent = `Auditando ${totalSteps} passos em ${workers} núcleos Wasm…`;
+    certClock = setInterval(() => {
+      if (certState?.id === id) {
+        $('cert-status-note').textContent = `Auditando (${workers} núcleos)… ${duration(performance.now() - certStarted)}`;
+      }
+    }, 150);
+    try {
+      const pool = ensureCertWorkers(workers);
+      const base = Math.floor(totalSteps / workers);
+      const rem = totalSteps % workers;
+      let cursor = 0;
+      for (let w = 0; w < workers; w++) {
+        // Give worker 0 a smaller slice because it also runs the APR-CL base check
+        const size = base + (w >= workers - rem ? 1 : 0);
+        const startIdx = cursor;
+        const endIdx = cursor + size;
+        cursor = endIdx;
+        pool[w].postMessage({
+          id,
+          task: 'wasm_verify_ecpp_chunk',
+          workerIndex: w,
+          json,
+          startIdx,
+          endIdx,
+          checkMetaAndBase: w === 0 ? 1 : 0,
+        });
+      }
+    } catch {
+      finishCertAuditError('O navegador não conseguiu iniciar os Workers do Auditor.');
+    }
+    return;
+  }
+
+  certState = { id, workers: 1, remaining: 1 };
+  $('cert-status-note').textContent = 'Auditando em Rust Wasm…';
   certClock = setInterval(() => {
-    $('cert-status-note').textContent = `Auditando… ${duration(performance.now() - certStarted)}`;
+    if (certState?.id === id) {
+      $('cert-status-note').textContent = `Auditando… ${duration(performance.now() - certStarted)}`;
+    }
   }, 150);
-  ensureCertWorker().postMessage({ id, task: 'wasm_verify', json });
+  try {
+    ensureCertWorkers(1)[0].postMessage({ id, task: 'wasm_verify', json });
+  } catch {
+    finishCertAuditError('O navegador não conseguiu iniciar o Worker do Auditor.');
+  }
 }
 
 async function loadCertPreset(url, btn = null) {
@@ -1088,6 +1373,12 @@ $('cert-tamper-btn')?.addEventListener('click', () => {
   runCertAudit(tampered);
 });
 $('cert-clear-btn')?.addEventListener('click', () => {
+  certRunId++;
+  clearInterval(certClock);
+  certClock = null;
+  certState = null;
+  destroyCertWorkers();
+  $('cert-verify-btn').disabled = false;
   $('cert-json-input').value = '';
   $('cert-verify-box').hidden = true;
   $('cert-ecpp-chain').hidden = true;

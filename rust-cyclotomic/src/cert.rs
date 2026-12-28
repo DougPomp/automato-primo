@@ -165,7 +165,7 @@ pub fn write_poly_cert(cert: &PolyCertData, path: &Path) -> Result<(), String> {
     fs::write(path, s).map_err(|e| format!("Erro gravando certificado: {}", e))
 }
 
-fn extract_str_field(json: &str, key: &str) -> Result<String, String> {
+pub(crate) fn extract_str_field(json: &str, key: &str) -> Result<String, String> {
     let pat = format!("\"{}\"", key);
     let pos = json
         .find(&pat)
@@ -185,7 +185,7 @@ fn extract_str_field(json: &str, key: &str) -> Result<String, String> {
     }
 }
 
-fn extract_raw_field(json: &str, key: &str) -> Result<String, String> {
+pub(crate) fn extract_raw_field(json: &str, key: &str) -> Result<String, String> {
     let pat = format!("\"{}\"", key);
     let pos = json
         .find(&pat)
@@ -201,7 +201,7 @@ fn extract_raw_field(json: &str, key: &str) -> Result<String, String> {
     Ok(after[..end].trim().to_string())
 }
 
-fn extract_array_section<'a>(json: &'a str, key: &str) -> Result<&'a str, String> {
+pub(crate) fn extract_array_section<'a>(json: &'a str, key: &str) -> Result<&'a str, String> {
     let pat = format!("\"{}\"", key);
     let pos = json
         .find(&pat)
@@ -211,13 +211,36 @@ fn extract_array_section<'a>(json: &'a str, key: &str) -> Result<&'a str, String
         .find('[')
         .ok_or_else(|| format!("'[' ausente no array '{}'.", key))?;
     let inner = &rest[start + 1..];
-    let end = inner
-        .find(']')
-        .ok_or_else(|| format!("']' ausente no array '{}'.", key))?;
-    Ok(&inner[..end])
+    let mut depth = 1usize;
+    let mut in_str = false;
+    let mut esc = false;
+    for (i, ch) in inner.char_indices() {
+        if in_str {
+            if esc {
+                esc = false;
+            } else if ch == '\\' {
+                esc = true;
+            } else if ch == '"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_str = true,
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok(&inner[..i]);
+                }
+            }
+            _ => {}
+        }
+    }
+    Err(format!("']' ausente no array '{}'.", key))
 }
 
-fn split_objects(section: &str) -> Vec<&str> {
+pub(crate) fn split_objects(section: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut depth = 0usize;
     let mut start = None;
@@ -275,32 +298,137 @@ pub fn verify_certificate(path: &Path, threads: usize) -> Result<String, String>
     verify_certificate_str(&json, threads)
 }
 
+fn parse_ecpp_step_obj(obj: &str) -> Result<EcppStep, String> {
+    let sn = BigUint::from_str_dec(&extract_str_field(obj, "n")?)?;
+    let d: i64 = extract_raw_field(obj, "d")?
+        .parse()
+        .map_err(|_| "Campo 'd' invalido no passo ECPP.")?;
+    let m = BigUint::from_str_dec(&extract_str_field(obj, "m")?)?;
+    let q = BigUint::from_str_dec(&extract_str_field(obj, "q")?)?;
+    let a = BigUint::from_str_dec(&extract_str_field(obj, "a")?)?;
+    let b = BigUint::from_str_dec(&extract_str_field(obj, "b")?)?;
+    let px = BigUint::from_str_dec(&extract_str_field(obj, "px")?)?;
+    let py = BigUint::from_str_dec(&extract_str_field(obj, "py")?)?;
+    Ok(EcppStep {
+        n: sn,
+        d,
+        m,
+        q,
+        a,
+        b,
+        px,
+        py,
+    })
+}
+
+/// Valida o intervalo `[start_idx, end_idx)` dos passos de um certificado ECPP sem re-serializar.
+/// Quando `check_meta_and_base` eh `true`, valida tambem schema, metodo, N, encadeamento completo
+/// e a base prima via APR-CL. Retorna `(checked, steps_total, n_bits, base_bits)`.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+pub(crate) fn verify_ecpp_chunk_str(
+    json: &str,
+    start_idx: usize,
+    end_idx: usize,
+    check_meta_and_base: bool,
+) -> Result<(usize, usize, usize, usize), String> {
+    let steps_sec = extract_array_section(json, "steps")?;
+    let objs = split_objects(steps_sec);
+    let steps_total = objs.len();
+
+    let (n_bits, base_bits) = if check_meta_and_base {
+        let schema = extract_str_field(json, "schema")?;
+        if schema != "automato-primo-cert-v1" {
+            return Err(format!("FALHA: schema desconhecido: {}", schema));
+        }
+        let method = extract_str_field(json, "method")?;
+        if method != "ecpp" {
+            return Err(format!("FALHA: metodo '{}' nao eh ecpp.", method));
+        }
+        let n = BigUint::from_str_dec(&extract_str_field(json, "n")?)?;
+        if n < BigUint::from_u64(3) || n.is_even() {
+            return Err("FALHA: N invalido no certificado (deve ser impar >= 3).".to_string());
+        }
+        if let Some((b, e)) = n.is_perfect_power() {
+            return Err(format!("FALHA: N eh potencia perfeita {}^{}!", b, e));
+        }
+        let base_prime = BigUint::from_str_dec(&extract_str_field(json, "base_prime")?)?;
+
+        if objs.is_empty() {
+            if n != base_prime {
+                return Err("FALHA: certificado ECPP vazio com base_prime != N.".to_string());
+            }
+        } else {
+            let mut prev_q: Option<BigUint> = None;
+            for (i, obj) in objs.iter().enumerate() {
+                let sn = BigUint::from_str_dec(&extract_str_field(obj, "n")?)?;
+                let sq = BigUint::from_str_dec(&extract_str_field(obj, "q")?)?;
+                if i == 0 && sn != n {
+                    return Err("FALHA: primeiro passo ECPP nao corresponde a N.".to_string());
+                }
+                if sq >= sn {
+                    return Err(format!("FALHA: passo {} nao reduz o tamanho (q >= n).", i));
+                }
+                if let Some(ref pq) = prev_q {
+                    if *pq != sn {
+                        return Err(format!(
+                            "FALHA: cadeia quebrada entre passos {} e {}.",
+                            i - 1,
+                            i
+                        ));
+                    }
+                }
+                prev_q = Some(sq);
+            }
+            if prev_q.as_ref() != Some(&base_prime) {
+                return Err("FALHA: ultimo q da cadeia ECPP != base_prime.".to_string());
+            }
+        }
+
+        match prove_aprcl(&base_prime, 1) {
+            AprclResult::Prime { .. } => {}
+            other => {
+                return Err(format!(
+                    "FALHA: base ECPP {} nao passou APR-CL: {:?}",
+                    base_prime, other
+                ));
+            }
+        }
+        (n.bit_len(), base_prime.bit_len())
+    } else {
+        let nb = extract_str_field(json, "n")
+            .ok()
+            .and_then(|s| BigUint::from_str_dec(&s).ok())
+            .map(|v| v.bit_len())
+            .unwrap_or(0);
+        let bb = extract_str_field(json, "base_prime")
+            .ok()
+            .and_then(|s| BigUint::from_str_dec(&s).ok())
+            .map(|v| v.bit_len())
+            .unwrap_or(0);
+        (nb, bb)
+    };
+
+    let s = start_idx.min(steps_total);
+    let e = end_idx.min(steps_total);
+    let mut checked = 0usize;
+    for (idx, obj) in objs.iter().enumerate().take(e).skip(s) {
+        let step = parse_ecpp_step_obj(obj)?;
+        if let Err(err) = verify_ecpp_step(&step) {
+            return Err(format!("FALHA no passo ECPP {}: {}", idx, err));
+        }
+        checked += 1;
+    }
+
+    Ok((checked, steps_total, n_bits, base_bits))
+}
+
 fn verify_ecpp_cert(json: &str, n: &BigUint, threads: usize) -> Result<String, String> {
     let base_str = extract_str_field(json, "base_prime")?;
     let base_prime = BigUint::from_str_dec(&base_str)?;
     let steps_sec = extract_array_section(json, "steps")?;
     let mut steps = Vec::new();
     for obj in split_objects(steps_sec) {
-        let sn = BigUint::from_str_dec(&extract_str_field(obj, "n")?)?;
-        let d: i64 = extract_raw_field(obj, "d")?
-            .parse()
-            .map_err(|_| "Campo 'd' invalido no passo ECPP.")?;
-        let m = BigUint::from_str_dec(&extract_str_field(obj, "m")?)?;
-        let q = BigUint::from_str_dec(&extract_str_field(obj, "q")?)?;
-        let a = BigUint::from_str_dec(&extract_str_field(obj, "a")?)?;
-        let b = BigUint::from_str_dec(&extract_str_field(obj, "b")?)?;
-        let px = BigUint::from_str_dec(&extract_str_field(obj, "px")?)?;
-        let py = BigUint::from_str_dec(&extract_str_field(obj, "py")?)?;
-        steps.push(EcppStep {
-            n: sn,
-            d,
-            m,
-            q,
-            a,
-            b,
-            px,
-            py,
-        });
+        steps.push(parse_ecpp_step_obj(obj)?);
     }
 
     // Valida ligacoes da cadeia Goldwasser-Kilian

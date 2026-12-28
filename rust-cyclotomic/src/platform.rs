@@ -19,17 +19,44 @@ impl Timer {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub struct Timer;
+#[link(wasm_import_module = "env")]
+extern "C" {
+    fn now_ms() -> f64;
+    fn on_progress(done: u32, total: u32);
+}
+
+#[cfg(target_arch = "wasm32")]
+pub struct Timer {
+    start_ms: f64,
+}
 
 #[cfg(target_arch = "wasm32")]
 impl Timer {
     pub fn now() -> Self {
-        Self
+        Self {
+            start_ms: unsafe { now_ms() },
+        }
     }
 
     pub fn elapsed_ms(&self) -> f64 {
-        0.0
+        let elapsed = unsafe { now_ms() } - self.start_ms;
+        if elapsed.is_finite() && elapsed > 0.0 {
+            elapsed
+        } else {
+            0.0
+        }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
+#[inline]
+pub fn report_progress(_done: u32, _total: u32) {}
+
+#[cfg(target_arch = "wasm32")]
+#[inline]
+pub fn report_progress(done: u32, total: u32) {
+    unsafe { on_progress(done, total) };
 }
 
 #[cfg(not(target_arch = "wasm32"))]

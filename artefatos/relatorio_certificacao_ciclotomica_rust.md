@@ -14,7 +14,7 @@ Este relatório documenta a implementação do zero, a análise empírica de gar
 - **Camada 0 (Órbitas Algébricas do Autômato Primo — `src/orbits.rs`):** descarta compostos e pseudoprimos de Carmichael (ex.: `561`, `162.401`, `172.947.529`) em **0,018–0,058 ms**, e foi validada como silenciosa em todos os primos reais de `31` até **`2.048 bits`** (após corrigir a base da órbita $r=8$ para `2 + √2`, idêntica a `dist/engine.mjs`).
 - **Pilar A ($\Phi_r(X)$ + Cota Assimétrica + Pares Recíprocos — `src/aks_cyclotomic.rs`):** certifica $2^{31}-1$ em **510,2 ms** (**17,2×** mais rápido que AKS clássico) e **64 bits incondicional** ($2^{64}-59$) em **55,4 s**.
 - **Pilar B (APR-CL v3 por Somas de Jacobi em $\mathbb{Z}_N[\zeta_{p^k}]$ — `src/aprcl.rs`):** certifica incondicionalmente até **4.096 bits (1.234 dígitos decimais)** com `CycScratch` zero-alloc, Karatsuba em dois níveis, Lazy Montgomery, Barrett no Passo 5 e telemetria por fase (`setup`, `jacobi`, `lp_extra`, `step5`).
-- **Pilar C (ECPP Compacto por Curvas Elípticas CM — `src/ecpp.rs` + `src/hilbert_table.rs`):** usa **420 polinômios de classe de Hilbert verificados** ($h(D) \in \{1..8\}$, erro máximo $8,98 \times 10^{-215}$), triagem em lote `u64` até `100.000`, Pollard rho em 2 fases e backtracking, gerando certificados $O(\log N)$ auditáveis em **milissegundos** — **19,7× mais rápido** para auditar em `1.024 bits` (`44,27 ms` vs. `871,84 ms` no APR-CL).
+- **Pilar C (ECPP Compacto por Curvas Elípticas CM — `src/ecpp.rs` + `src/hilbert_table.rs`):** usa **420 polinômios de classe de Hilbert verificados** ($h(D) \in \{1..8\}$, erro máximo $8,98 \times 10^{-215}$), triagem em lote `u64` expandida até **`250.000`** (na `v8.0`), pré-filtro Pollard `p-1` (`B1 = 1.500`), Pollard rho adaptativo (`12.000` iterações para `bits ≥ 768`) e backtracking, gerando certificados $O(\log N)$ auditáveis em **milissegundos** — **19,7× mais rápido** para auditar em `1.024 bits` (`44,27 ms` vs. `871,84 ms` no APR-CL).
 
 ---
 
@@ -112,7 +112,7 @@ Este relatório documenta a implementação do zero, a análise empírica de gar
 
 ## 6. Validação e Integridade (`cargo test --release`)
 
-**16/16 testes aprovados** (zero avisos de compilação):
+**`6/6` testes lib + `16/16` testes bin aprovados** (zero avisos de compilação):
 - `test_orbits_silent_on_real_primes`: Camada 0 (`r=8` com base `2+√2` + `R_D`) confirmada silenciosa em primos reais de `31b` até `1.024b` (e também verificada em `2.048b` via CLI).
 - `test_mul_low_redc_karatsuba_and_barrett`: levantamento de Hensel (`(-N^{-1})·N ≡ -1 mod 2^{64k}`), `redc_wide_karatsuba` vs `schoolbook` em `k = 24, 32, 48, 64` e `BarrettCtx` em `k = 19, 27, 35`.
 - `test_karatsuba_raw_limbs`, `test_wide_arithmetic_edge_4096b`, `test_scratch_karatsuba_all_ring_families`, `test_parallel_step5_detects_factor`, `test_bench_redc_and_barrett_thresholds`.
@@ -121,7 +121,30 @@ Este relatório documenta a implementação do zero, a análise empírica de gar
 
 ---
 
-## 7. Reprodução dos Resultados
+## 7. Evolução `v8.0` — WebAssembly Multi-Worker Sem `SharedArrayBuffer`
+
+Na `v8.0`, o mesmo núcleo `rust-cyclotomic` foi exposto via ABI WebAssembly minimalista (`src/lib.rs` + `src/platform.rs`) com `env.now_ms()` real, `env.on_progress(done, total)` e 4 novos exports particionados (`wasm_aprcl_plan`, `wasm_aprcl_jacobi_chunk`, `wasm_aprcl_finalize`, `wasm_verify_ecpp_chunk`), permitindo paralelismo LPT entre Web Workers sem exigir `COOP`/`COEP` nem `SharedArrayBuffer`.
+
+### 7.1 Comparativo `[profile.wasm-release]`: `opt-level = 3` vs `opt-level = "s"` (Node v24)
+
+| Perfil | Tamanho `.wasm` | APR-CL `256b` | APR-CL `1.024b` (pipeline) | ECPP `1.024b` verify (4 fatias) |
+|---|---:|---:|---:|---:|
+| `opt-level = 3` | `693.586 B` | `66,62 ms` | `12.450,62 ms` | `668,36 ms` |
+| **`opt-level = "s"` (adotado)** | **`542.914 B` (`530,2 KB`)** | **`61,26 ms`** | **`11.079,31 ms`** | **`506,61 ms`** |
+
+*(Economia de **`-97.766 B`** frente ao `.wasm` anterior de `640.680 B` e **`-21,7%`** frente a `opt-level = 3`, sendo simultaneamente mais rápido em `10–24%` no motor V8.)*
+
+### 7.2 Medições Reais E2E no Navegador (`Chromium`, 16 núcleos lógicos)
+
+- **`APR-CL` `2¹⁰²⁴ − 105` (12 Web Workers Wasm):** **`2,3 s`** (`setup=1.20ms jacobi=1945.6ms lp=0.000ms step5=245.7ms`) — **~5,7×** mais rápido que os `13,2 s` single-thread anteriores, com progresso ao vivo (`0/185 → 180/185 → 99%`). *(Nota: `lp=0.000ms` reflete clamping de timer `<10 µs` do Chromium; em Node mede `0.002 ms`.)*
+- **`ECPP` `2²⁵⁶ − 189` (triagem `250.000`):** **`1,1 s`** (`1.062,00 ms`, 6 etapas, base 47b APR-CL); auditoria local em **`89 ms` (6 Workers)**.
+- **Auditor Independente `prime_1024b_ecpp.json` (`39,6 KB`, 34 passos):** **`198 ms` em 8 Web Workers** (`1024 bits → base APR-CL 48 bits`); adulteração de 1 dígito rejeitada em **`17 ms`** (`FALHA no passo ECPP 0`).
+- **Suíte Node (`checks/cyclotomic.mjs`, exit 0):** `-7 → outside`, `APR-CL 1.024b` particionado 4 fatias (`12.162,5 ms` / 185 ticks), `256b` (`49,7 ms` / 55 ticks), `ECPP 128b` (`45,2 ms`), `ECPP 256b` (`1.055,4 ms`), `phi-opt 31b` (`967,4 ms`), `ECPP 1.024b verify` 4 fatias (`610,7 ms`).
+- **Captura da interface:** [`capturas_interface/automato_v8_wasm_auditor.png`](capturas_interface/automato_v8_wasm_auditor.png).
+
+---
+
+## 8. Reprodução dos Resultados
 
 ```powershell
 # Todos os 16 testes + microbenchmarks REDC e Barrett

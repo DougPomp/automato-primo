@@ -6,7 +6,15 @@ import {
 } from './engine.mjs';
 import { fastDecide, grhDecide } from './fast.mjs';
 import { mapCells } from './mapa.mjs';
-import { proveCyclotomicWasm, verifyCertificateWasm } from './cyclotomic_wasm.mjs?v=20';
+import {
+  proveCyclotomicWasm,
+  verifyCertificateWasm,
+  aprclPlanWasm,
+  aprclJacobiChunkWasm,
+  aprclFinalizeWasm,
+  verifyEcppChunkWasm,
+  setWasmProgressHandler,
+} from './cyclotomic_wasm.mjs?v=22';
 import {
   runShor,
   recoverRsaFromFactors,
@@ -20,6 +28,7 @@ import {
 let activeSieveId = 0;
 let activePolyId = 0;
 let activeOrbitId = 0;
+let activeAprclId = 0;
 
 self.onmessage = async ({ data }) => {
   const { id, task = 'primality', n: raw, method } = data;
@@ -34,6 +43,10 @@ self.onmessage = async ({ data }) => {
   }
   if (task === 'orbit_stop') {
     if (activeOrbitId === id) activeOrbitId = 0;
+    return;
+  }
+  if (task === 'aprcl_stop') {
+    if (activeAprclId === id) activeAprclId = 0;
     return;
   }
 
@@ -56,6 +69,208 @@ self.onmessage = async ({ data }) => {
         type: 'cert_verified',
         id,
         verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_verify_ecpp_chunk') {
+      const verification = await verifyEcppChunkWasm(
+        data.json,
+        data.startIdx,
+        data.endIdx,
+        Boolean(data.checkMetaAndBase),
+      );
+      self.postMessage({
+        type: 'cert_chunk_verified',
+        id,
+        workerIndex: data.workerIndex ?? 0,
+        verification,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_aprcl_plan') {
+      const n = BigInt(raw);
+      if (n < 2n) {
+        self.postMessage({
+          type: 'aprcl_plan_ready',
+          id,
+          immediate: {
+            status: 'outside',
+            reason: 'menor_que_dois',
+            details: 'A primalidade está definida para inteiros a partir de 2.',
+            certJson: null,
+            n: n.toString(),
+            method: 'aprcl',
+            map: mapCells(n),
+            bases: 0,
+            elapsed: performance.now() - started,
+          },
+        });
+        return;
+      }
+      if (n === 2n) {
+        self.postMessage({
+          type: 'aprcl_plan_ready',
+          id,
+          immediate: {
+            status: 'prime',
+            reason: 'dois',
+            details: '2 é o único número primo par.',
+            certJson: null,
+            n: n.toString(),
+            method: 'aprcl',
+            map: mapCells(n),
+            bases: 0,
+            elapsed: performance.now() - started,
+          },
+        });
+        return;
+      }
+      if (n % 2n === 0n) {
+        self.postMessage({
+          type: 'aprcl_plan_ready',
+          id,
+          immediate: {
+            status: 'composite',
+            reason: 'par',
+            details: 'O número é par e maior que 2.',
+            factor: '2',
+            certJson: null,
+            n: n.toString(),
+            method: 'aprcl',
+            map: mapCells(n),
+            bases: 0,
+            elapsed: performance.now() - started,
+          },
+        });
+        return;
+      }
+      progress({ stage: 'Calculando escada de órbitas (r = 8 e R_D)' });
+      const orbits = observeOrbits(n);
+      const map = mapCells(n);
+      if (orbits.status === 'composite') {
+        self.postMessage({
+          type: 'aprcl_plan_ready',
+          id,
+          immediate: {
+            ...orbits,
+            orbits,
+            certJson: null,
+            n: n.toString(),
+            method: 'aprcl',
+            map,
+            bases: 0,
+            elapsed: performance.now() - started,
+          },
+        });
+        return;
+      }
+      progress({ stage: 'Planejando somas de Jacobi (APR-CL Wasm)…' });
+      const plan = await aprclPlanWasm(n.toString());
+      if (plan.done) {
+        const r = plan.result;
+        self.postMessage({
+          type: 'aprcl_plan_ready',
+          id,
+          immediate: {
+            status: r.status,
+            reason: r.reason,
+            details: r.details,
+            ...(r.factor ? { factor: r.factor } : {}),
+            certJson: r.cert_json || null,
+            orbits,
+            n: n.toString(),
+            method: 'aprcl',
+            map,
+            bases: 0,
+            elapsed: performance.now() - started,
+          },
+        });
+        return;
+      }
+      self.postMessage({
+        type: 'aprcl_plan_ready',
+        id,
+        plan,
+        orbits,
+        map,
+      });
+      return;
+    }
+
+    if (task === 'wasm_aprcl_jacobi_chunk') {
+      activeAprclId = id;
+      let reported = 0;
+      let lastTick = 0;
+      setWasmProgressHandler((done, total) => {
+        if (activeAprclId !== id) return;
+        const delta = done - reported;
+        if (delta <= 0) return;
+        const now = performance.now();
+        if (done < total && done > 1 && now - lastTick < 40) return;
+        reported = done;
+        lastTick = now;
+        self.postMessage({
+          type: 'aprcl_tick',
+          id,
+          workerIndex: data.workerIndex ?? 0,
+          delta,
+        });
+      });
+      let chunkRes;
+      try {
+        chunkRes = await aprclJacobiChunkWasm({
+          n: data.n,
+          tasks: data.tasks,
+        });
+      } finally {
+        setWasmProgressHandler(null);
+      }
+      if (activeAprclId !== id) return;
+      const expectedTotal = Array.isArray(data.tasks) ? data.tasks.length : 0;
+      if (!chunkRes.composite && expectedTotal > reported) {
+        self.postMessage({
+          type: 'aprcl_tick',
+          id,
+          workerIndex: data.workerIndex ?? 0,
+          delta: expectedTotal - reported,
+        });
+      }
+      self.postMessage({
+        type: 'aprcl_chunk_done',
+        id,
+        workerIndex: data.workerIndex ?? 0,
+        result: chunkRes,
+        elapsed: performance.now() - started,
+      });
+      return;
+    }
+
+    if (task === 'wasm_aprcl_finalize') {
+      progress({ stage: 'Finalizando prova APR-CL (Passos 4 e 5)…' });
+      const wasmRes = await aprclFinalizeWasm({
+        n: data.n,
+        t: data.t,
+        setup_ms: data.setup_ms,
+        jacobi_ms: data.jacobi_ms,
+        records: data.records,
+      });
+      self.postMessage({
+        type: 'aprcl_finalized',
+        id,
+        result: {
+          status: wasmRes.status,
+          reason: wasmRes.reason,
+          details: wasmRes.details,
+          ...(wasmRes.factor ? { factor: wasmRes.factor } : {}),
+          certJson: wasmRes.cert_json || null,
+          n: data.n,
+          method: 'aprcl',
+          bases: 0,
+        },
         elapsed: performance.now() - started,
       });
       return;

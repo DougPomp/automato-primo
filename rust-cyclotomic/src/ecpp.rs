@@ -1,7 +1,7 @@
 //! Pilar C+: Certificacao deterministica compacta via ECPP (Atkin-Morain / Goldwasser-Kilian).
 //!
 //! Gera certificados O(log N) verificaveis em milissegundos usando curvas elipticas CM
-//! sobre os 151 discriminantes verificados em `hilbert_table.rs` (h(D) in {1, 2, 3, 4}),
+//! sobre os 420 discriminantes verificados em `hilbert_table.rs` (h(D) in {1..=8}),
 //! com base < 2^64 certificada incondicionalmente via APR-CL.
 
 use crate::aprcl::{prove_aprcl, AprclResult};
@@ -45,9 +45,9 @@ pub enum EcppResult {
     },
 }
 
-/// Primos pequenos ate 100.000 empacotados em produtos `u64` para triagem em lote ultrarrapida.
-fn small_prime_batches_100k() -> Vec<(u64, Vec<u64>)> {
-    let limit = 100_000usize;
+/// Primos pequenos ate 250.000 empacotados em produtos `u64` para triagem em lote ultrarrapida.
+fn small_prime_batches_250k() -> Vec<(u64, Vec<u64>)> {
+    let limit = 250_000usize;
     let mut is_p = vec![true; limit + 1];
     is_p[0] = false;
     is_p[1] = false;
@@ -261,7 +261,7 @@ fn satisfies_ecpp_bound(cand: &BigUint, n: &BigUint) -> bool {
     s >= BigUint::from_u64(2) && s.sub_u64(1).unwrap().pow_u32(4) > *n
 }
 
-/// Remove todos os fatores primos <= 100.000 usando produtos em lote `u64`.
+/// Remove todos os fatores primos <= 250.000 usando produtos em lote `u64`.
 /// Retorna `(k_stripped, q_remaining)`.
 fn strip_small_batched(m: &BigUint, batches: &[(u64, Vec<u64>)]) -> (BigUint, BigUint) {
     let mut q = m.clone();
@@ -283,6 +283,66 @@ fn strip_small_batched(m: &BigUint, batches: &[(u64, Vec<u64>)]) -> (BigUint, Bi
         }
     }
     (k, q)
+}
+
+fn mont_pow_u64(ctx: &MontCtx, base: &[u64], mut exp: u64) -> Vec<u64> {
+    let mut res = ctx.one.clone();
+    let mut b = base.to_vec();
+    while exp > 0 {
+        if (exp & 1) == 1 {
+            res = ctx.mul(&res, &b);
+        }
+        exp >>= 1;
+        if exp > 0 {
+            b = ctx.sqr(&b);
+        }
+    }
+    res
+}
+
+/// Pre-filtro rapido Pollard p-1 (estagio 1, limite B1) antes do Pollard rho.
+fn pollard_pm1_quick(n: &BigUint, b1: u64) -> Option<BigUint> {
+    if n.is_even() {
+        return Some(BigUint::from_u64(2));
+    }
+    let ctx = MontCtx::new(n);
+    let mut a = ctx.to_mont_u64(2);
+    let mut p = 2u64;
+    let mut count = 0usize;
+    while p <= b1 {
+        if crate::aks_cyclotomic::is_small_prime(p) {
+            let mut pe = p;
+            while let Some(next) = pe.checked_mul(p) {
+                if next > b1 {
+                    break;
+                }
+                pe = next;
+            }
+            a = mont_pow_u64(&ctx, &a, pe);
+            count += 1;
+            if (count & 63) == 0 {
+                let a_val = ctx.from_mont(&a);
+                if let Some(diff) = a_val.sub_u64(1) {
+                    let g = BigUint::gcd(&diff, n);
+                    if g > BigUint::one() && g < *n {
+                        return Some(g);
+                    }
+                    if g == *n {
+                        return None;
+                    }
+                }
+            }
+        }
+        p = if p == 2 { 3 } else { p + 2 };
+    }
+    let a_val = ctx.from_mont(&a);
+    let diff = a_val.sub_u64(1)?;
+    let g = BigUint::gcd(&diff, n);
+    if g > BigUint::one() && g < *n {
+        Some(g)
+    } else {
+        None
+    }
 }
 
 fn pollard_rho_quick(n: &BigUint, max_iters: usize) -> Option<BigUint> {
@@ -917,8 +977,8 @@ fn candidate_orders(n: &BigUint, d: i64, u: &BigUint, v: &BigUint) -> Vec<BigUin
 }
 
 /// Procura ate `max_cands` passos ECPP validos para `n` em duas fases paralelas:
-/// - Fase 1 (rapida): todos os discriminantes com triagem em lote ate 100.000 + Miller-Rabin.
-/// - Fase 2 (fallback se Fase 1 vazia): Pollard rho (8.000 iteracoes) nos 64 melhores cofatores.
+/// - Fase 1 (rapida): todos os discriminantes com triagem em lote ate 250.000 + Miller-Rabin.
+/// - Fase 2 (fallback se Fase 1 vazia): Pollard p-1 (B1=1500) + Pollard rho adaptativo nos 64 melhores cofatores.
 fn find_steps_parallel(
     n: &BigUint,
     threads: usize,
@@ -981,7 +1041,7 @@ fn find_steps_parallel(
 
     let mut hits = hits_mutex.into_inner().unwrap();
 
-    // Fase 2: fallback com Pollard rho nos 64 melhores cofatores se Fase 1 nao achou nenhum primo
+    // Fase 2: fallback com Pollard p-1 (B1=1500) + Pollard rho adaptativo nos 64 melhores cofatores
     if hits.is_empty() {
         let mut fbs = fallbacks_mutex.into_inner().unwrap();
         fbs.sort_by(|a, b| b.0.cmp_big(&a.0));
@@ -993,6 +1053,7 @@ fn find_steps_parallel(
             Mutex::new(Vec::new());
         let rho_hits = &rho_hits_mutex;
         let nt = threads.max(1).min(fbs.len().max(1));
+        let rho_iters = if n.bit_len() >= 768 { 12_000 } else { 8_000 };
 
         crate::platform::run_parallel(nt, |_| {
             let mut local = Vec::new();
@@ -1005,7 +1066,9 @@ fn find_steps_parallel(
                     break;
                 }
                 let (ref k, ref m, ref q_comp, idx) = fb_ref[i];
-                if let Some(f) = pollard_rho_quick(q_comp, 8000) {
+                let fac = pollard_pm1_quick(q_comp, 1500)
+                    .or_else(|| pollard_rho_quick(q_comp, rho_iters));
+                if let Some(f) = fac {
                     let other = q_comp.div_rem(&f).0;
                     let (ck, cq) = if other > f {
                         (k.mul(&f), other)
@@ -1111,7 +1174,7 @@ pub fn prove_ecpp(n: &BigUint, threads: usize) -> EcppResult {
         };
     }
 
-    let batches = small_prime_batches_100k();
+    let batches = small_prime_batches_250k();
     let mut steps: Vec<EcppStep> = Vec::new();
     let Some(base_prime) = ecpp_downrun(n, threads, &batches, &mut steps, 256) else {
         return EcppResult::Failed {

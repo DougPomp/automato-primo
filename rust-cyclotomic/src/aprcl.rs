@@ -1213,15 +1213,25 @@ pub fn verify_trial_powers_parallel(
     hit_mutex.into_inner().unwrap()
 }
 
-pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
-    let t_total = Timer::now();
+pub(crate) enum AprclPlan {
+    Done(AprclResult),
+    Ready {
+        t: u64,
+        e: BigUint,
+        odd_qs: Vec<u64>,
+        tasks: Vec<(u64, u32, u64)>,
+        setup_ms: f64,
+    },
+}
+
+pub(crate) fn plan_aprcl(n: &BigUint) -> AprclPlan {
     if *n < BigUint::from_u64(2) {
-        return AprclResult::Outside {
+        return AprclPlan::Done(AprclResult::Outside {
             details: "Primalidade definida para inteiros >= 2.".to_string(),
-        };
+        });
     }
     if n.is_even() {
-        return if *n == BigUint::from_u64(2) {
+        return AprclPlan::Done(if *n == BigUint::from_u64(2) {
             AprclResult::Prime {
                 details: "2 eh primo.".to_string(),
                 cert: None,
@@ -1232,26 +1242,26 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
                 factor: Some(BigUint::from_u64(2)),
                 details: "N eh par e maior que 2.".to_string(),
             }
-        };
+        });
     }
     if *n == BigUint::from_u64(3) {
-        return AprclResult::Prime {
+        return AprclPlan::Done(AprclResult::Prime {
             details: "3 eh primo.".to_string(),
             cert: None,
-        };
+        });
     }
     if let Some((base, exp)) = n.is_perfect_power() {
-        return AprclResult::Composite {
+        return AprclPlan::Done(AprclResult::Composite {
             reason: "potencia_perfeita",
             factor: Some(base.clone()),
             details: format!("N = {}^{}", base, exp),
-        };
+        });
     }
 
     let t_setup = Timer::now();
     let (t, e, odd_qs) = match choose_t(n) {
         Ok(v) => v,
-        Err(msg) => return AprclResult::Outside { details: msg },
+        Err(msg) => return AprclPlan::Done(AprclResult::Outside { details: msg }),
     };
 
     // Passo 1: MDC(t * e(t), N) == 1 (ou detecta primo pequeno exato).
@@ -1266,26 +1276,54 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
         for p in all_primes {
             let pb = BigUint::from_u64(p);
             if *n == pb {
-                return AprclResult::Prime {
+                return AprclPlan::Done(AprclResult::Prime {
                     details: format!("N={} eh um primo pequeno da base de parametros.", n),
                     cert: None,
-                };
+                });
             }
             if n.rem_u64(p) == 0 {
-                return AprclResult::Composite {
+                return AprclPlan::Done(AprclResult::Composite {
                     reason: "divisor_te",
                     factor: Some(pb),
                     details: format!("Fator pequeno p={} divide N.", p),
-                };
+                });
             }
         }
-        return AprclResult::Composite {
+        return AprclPlan::Done(AprclResult::Composite {
             reason: "divisor_te",
             factor: if g < *n { Some(g.clone()) } else { None },
             details: format!("MDC(t * e(t), N) = {}.", g),
-        };
+        });
     }
 
+    let mut tasks: Vec<(u64, u32, u64)> = Vec::new();
+    for &q in &odd_qs {
+        for (p, k) in prime_factors_u64(q - 1) {
+            tasks.push((p, k, q));
+        }
+    }
+    tasks.sort_by(|a, b| ring_degree(b.0, b.1).cmp(&ring_degree(a.0, a.1)));
+    let setup_ms = t_setup.elapsed_ms();
+
+    AprclPlan::Ready {
+        t,
+        e,
+        odd_qs,
+        tasks,
+        setup_ms,
+    }
+}
+
+pub(crate) fn finalize_aprcl(
+    n: &BigUint,
+    t: u64,
+    e: &BigUint,
+    odd_qs: &[u64],
+    setup_ms: f64,
+    jacobi_ms: f64,
+    mut all_records: Vec<JacobiCheckRecord>,
+    threads: usize,
+) -> AprclResult {
     let ctx = MontCtx::new(n);
 
     // Passo 2: Inicializa mapa lp[p] para todo primo p | t.
@@ -1299,59 +1337,12 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
         }
     }
 
-    let mut tasks: Vec<(u64, u32, u64)> = Vec::new();
     let mut tested_qs = std::collections::HashSet::new();
-    for &q in &odd_qs {
+    for &q in odd_qs {
         tested_qs.insert(q);
-        for (p, k) in prime_factors_u64(q - 1) {
-            tasks.push((p, k, q));
-        }
     }
-    tasks.sort_by(|a, b| ring_degree(b.0, b.1).cmp(&ring_degree(a.0, a.1)));
-    let setup_ms = t_setup.elapsed_ms();
-
-    // Passo 3: Somas de Jacobi em paralelo (LPT)
-    let t_jacobi = Timer::now();
-    let n_threads = threads.max(1).min(tasks.len().max(1));
-    let failed = &AtomicBool::new(false);
-    let next_idx = &AtomicUsize::new(0);
-    let fail_mutex: Mutex<Option<AprclResult>> = Mutex::new(None);
-    let records_mutex: Mutex<Vec<JacobiCheckRecord>> = Mutex::new(Vec::new());
-    let fail_out = &fail_mutex;
-    let records_out = &records_mutex;
-    let ctx_ref = &ctx;
-    let tasks_ref = &tasks;
-
-    crate::platform::run_parallel(n_threads, |_| {
-        let mut local = Vec::new();
-        loop {
-            if failed.load(Ordering::Relaxed) {
-                return;
-            }
-            let idx = next_idx.fetch_add(1, Ordering::Relaxed);
-            if idx >= tasks_ref.len() {
-                break;
-            }
-            let (p, k, q) = tasks_ref[idx];
-            match run_jacobi_check(n, ctx_ref, p, k, q, false) {
-                Ok(rec) => local.push(rec),
-                Err(comp) => {
-                    if !failed.swap(true, Ordering::SeqCst) {
-                        *fail_out.lock().unwrap() = Some(comp);
-                    }
-                    return;
-                }
-            }
-        }
-        records_out.lock().unwrap().extend(local);
-    });
-    let jacobi_ms = t_jacobi.elapsed_ms();
-
-    if let Some(comp) = fail_mutex.into_inner().unwrap() {
-        return comp;
-    }
-    let mut all_records = records_mutex.into_inner().unwrap();
     for rec in &all_records {
+        tested_qs.insert(rec.q);
         if rec.primitive {
             if let Some(entry) = lp.get_mut(&rec.p) {
                 *entry = true;
@@ -1418,7 +1409,7 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
 
     // Passo 5: Teste final paralelo via Barrett + CRT r_i = N^i mod e(t)
     let t_s5 = Timer::now();
-    if let Some((i, f)) = verify_trial_powers_parallel(n, t, &e, threads) {
+    if let Some((i, f)) = verify_trial_powers_parallel(n, t, e, threads) {
         return AprclResult::Composite {
             reason: "divisor_potencia_e",
             factor: Some(f.clone()),
@@ -1426,7 +1417,7 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
         };
     }
     let step5_ms = t_s5.elapsed_ms();
-    let total_ms = t_total.elapsed_ms();
+    let total_ms = setup_ms + jacobi_ms + lp_extra_ms + step5_ms;
 
     let lp_vec: Vec<(u64, bool)> = p_factors_of_t
         .iter()
@@ -1448,19 +1439,87 @@ pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
         },
     };
 
+    let fmt_ms = |ms: f64| -> String {
+        if ms >= 10.0 {
+            format!("{:.1}ms", ms)
+        } else if ms >= 0.1 {
+            format!("{:.2}ms", ms)
+        } else {
+            format!("{:.3}ms", ms)
+        }
+    };
+
     AprclResult::Prime {
         details: format!(
-            "Primo certificado incondicionalmente via APR-CL (t={}, e(t)={} bits, {} somas; setup={:.1}ms jacobi={:.1}ms lp={:.1}ms step5={:.1}ms).",
+            "Primo certificado incondicionalmente via APR-CL (t={}, e(t)={} bits, {} somas; setup={} jacobi={} lp={} step5={}).",
             t,
             cert.e_bits,
             cert.checks.len(),
-            cert.timings.setup_ms,
-            cert.timings.jacobi_ms,
-            cert.timings.lp_extra_ms,
-            cert.timings.step5_ms
+            fmt_ms(cert.timings.setup_ms),
+            fmt_ms(cert.timings.jacobi_ms),
+            fmt_ms(cert.timings.lp_extra_ms),
+            fmt_ms(cert.timings.step5_ms)
         ),
         cert: Some(cert),
     }
+}
+
+pub fn prove_aprcl(n: &BigUint, threads: usize) -> AprclResult {
+    let (t, e, odd_qs, tasks, setup_ms) = match plan_aprcl(n) {
+        AprclPlan::Done(res) => return res,
+        AprclPlan::Ready {
+            t,
+            e,
+            odd_qs,
+            tasks,
+            setup_ms,
+        } => (t, e, odd_qs, tasks, setup_ms),
+    };
+
+    let ctx = MontCtx::new(n);
+
+    // Passo 3: Somas de Jacobi em paralelo (LPT)
+    let t_jacobi = Timer::now();
+    let n_threads = threads.max(1).min(tasks.len().max(1));
+    let failed = &AtomicBool::new(false);
+    let next_idx = &AtomicUsize::new(0);
+    let fail_mutex: Mutex<Option<AprclResult>> = Mutex::new(None);
+    let records_mutex: Mutex<Vec<JacobiCheckRecord>> = Mutex::new(Vec::new());
+    let fail_out = &fail_mutex;
+    let records_out = &records_mutex;
+    let ctx_ref = &ctx;
+    let tasks_ref = &tasks;
+
+    crate::platform::run_parallel(n_threads, |_| {
+        let mut local = Vec::new();
+        loop {
+            if failed.load(Ordering::Relaxed) {
+                return;
+            }
+            let idx = next_idx.fetch_add(1, Ordering::Relaxed);
+            if idx >= tasks_ref.len() {
+                break;
+            }
+            let (p, k, q) = tasks_ref[idx];
+            match run_jacobi_check(n, ctx_ref, p, k, q, false) {
+                Ok(rec) => local.push(rec),
+                Err(comp) => {
+                    if !failed.swap(true, Ordering::SeqCst) {
+                        *fail_out.lock().unwrap() = Some(comp);
+                    }
+                    return;
+                }
+            }
+        }
+        records_out.lock().unwrap().extend(local);
+    });
+    let jacobi_ms = t_jacobi.elapsed_ms();
+
+    if let Some(comp) = fail_mutex.into_inner().unwrap() {
+        return comp;
+    }
+    let all_records = records_mutex.into_inner().unwrap();
+    finalize_aprcl(n, t, &e, &odd_qs, setup_ms, jacobi_ms, all_records, threads)
 }
 
 #[cfg(test)]
