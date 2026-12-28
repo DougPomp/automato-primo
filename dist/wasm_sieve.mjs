@@ -471,6 +471,7 @@ function writeLimbs384(view, slot, val) {
 }
 
 export function createWasmSieveKernel(ctx) {
+  if (ctx.bits > 700) return null;
   const mod = getSiqsWasmModule();
   if (!mod) return null;
 

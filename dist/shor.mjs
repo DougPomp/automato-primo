@@ -159,9 +159,9 @@ export function generateRsaPair(tier = 'quantum') {
       if (n >= 15n && n <= 900n) return buildRsaKey(p, q);
     }
   }
-  if (tier === 'weak_pp1_256' || tier === 'weak_pp1_512' || tier === 'weak_pp1_1024') {
-    const totalBits = tier === 'weak_pp1_1024' ? 1024 : tier === 'weak_pp1_512' ? 512 : 256;
-    const b1Gen = totalBits >= 900 ? 9000 : totalBits >= 480 ? 5000 : 2500;
+  if (tier === 'weak_pp1_256' || tier === 'weak_pp1_512' || tier === 'weak_pp1_1024' || tier === 'weak_pp1_2048') {
+    const totalBits = tier === 'weak_pp1_2048' ? 2048 : tier === 'weak_pp1_1024' ? 1024 : tier === 'weak_pp1_512' ? 512 : 256;
+    const b1Gen = totalBits >= 1800 ? 1600 : totalBits >= 900 ? 4500 : totalBits >= 480 ? 4000 : 2500;
     const half = Math.floor(totalBits / 2);
     while (true) {
       const p = generateSmoothPp1Prime(half, b1Gen);
@@ -169,7 +169,8 @@ export function generateRsaPair(tier = 'quantum') {
       if (p !== q) return buildRsaKey(p, q);
     }
   }
-  const primeBits = tier === '512' ? 256
+  const primeBits = tier === '1024' ? 512
+    : tier === '512' ? 256
     : tier === '256' ? 128
     : tier === '240' ? 120
     : tier === '212' ? 106
@@ -1706,6 +1707,170 @@ export function createSiqsSieveGenerator(ctx, workerIndex = 0) {
   }
 
   return { nextBatch, wasmAccelerated: Boolean(wasm) };
+}
+
+export function trialDivideSiqsHit(ctx, polyMeta, idx, scratchExp = new Uint32Array(256)) {
+  const { n, M, use2LP, sieveEnd, FTotal, P, PBIG, lpBound, lpBound2 } = ctx;
+  const { a, b, c, chosen, soln1, soln2, inA } = polyMeta;
+  const x = BigInt(idx - M);
+  const axPlusB = a * x + b;
+  let gx = a * x * x + 2n * b * x + c;
+  if (gx === 0n) return null;
+
+  let eLen = 0;
+  if (gx < 0n) {
+    scratchExp[eLen++] = 1;
+    gx = -gx;
+  }
+  {
+    let cnt = 0;
+    while ((gx & 1n) === 0n) { gx >>= 1n; cnt++; }
+    if (cnt > 0) scratchExp[eLen++] = (1 << 10) | cnt;
+  }
+  for (let j = 0; j < chosen.length; j++) {
+    const pIdx = chosen[j];
+    let cnt = 1;
+    if (gx > 1n) {
+      const pB = PBIG[pIdx];
+      while (gx % pB === 0n) { gx /= pB; cnt++; }
+    }
+    scratchExp[eLen++] = (pIdx << 10) | cnt;
+  }
+  for (let i = 2; i < sieveEnd && gx > 1n; i++) {
+    if (inA[i]) continue;
+    const rem = idx % P[i];
+    if (rem !== soln1[i] && rem !== soln2[i]) continue;
+    const pB = PBIG[i];
+    let cnt = 0;
+    do { gx /= pB; cnt++; } while (gx % pB === 0n);
+    scratchExp[eLen++] = (i << 10) | cnt;
+  }
+  for (let i = sieveEnd; i < FTotal && gx > 1n; i++) {
+    const pB = PBIG[i];
+    let cnt = 0;
+    while (gx % pB === 0n) { gx /= pB; cnt++; }
+    if (cnt > 0) scratchExp[eLen++] = (i << 10) | cnt;
+  }
+
+  if (gx > lpBound2) return null;
+  const exp = scratchExp.slice(0, eLen);
+  const lhs = mod(axPlusB, n);
+  if (gx === 1n) return { kind: 'full', data: { lhs, exp } };
+  if (gx <= lpBound) return { kind: 'partial', data: { lp: Number(gx), lhs, exp } };
+  if (use2LP) {
+    if (modPow(2n, gx - 1n, gx) === 1n) return null;
+    const rt = isqrt(gx);
+    if (rt * rt === gx) {
+      if (rt <= lpBound) return { kind: 'full', data: { lhs: (lhs * modInverse(rt, n)) % n, exp } };
+      return null;
+    }
+    const f1 = splitCofactorBounded(gx);
+    if (!f1) return null;
+    const f2 = gx / f1;
+    if (f1 <= lpBound && f2 <= lpBound) {
+      return { kind: 'partial2', data: { lp1: Number(f1), lp2: Number(f2), lhs, exp } };
+    }
+  }
+  return null;
+}
+
+export function createSiqsPolyBatcher(ctx, workerIndex = 999) {
+  const { n, kn, M, s, spanLow, spanHigh, sieveEnd, P, R, PBIG } = ctx;
+  const soln1 = new Int32Array(sieveEnd);
+  const soln2 = new Int32Array(sieveEnd);
+  const Bainv = new Int32Array(s * sieveEnd);
+  const inA = new Uint8Array(sieveEnd);
+  let rng = ((Number(n & 0x7fffffffn) ^ Math.imul(workerIndex + 1, 0x9e3779b9)) >>> 0) || 0x7654321;
+  const nextRand = () => {
+    rng ^= rng << 13; rng ^= rng >>> 17; rng ^= rng << 5;
+    return rng >>> 0;
+  };
+  let chosen = null;
+  let a = 1n, b = 0n, B = null, nu = 0;
+  const numPolys = 1 << Math.min(20, s - 1);
+
+  function setupNextA() {
+    chosen = [];
+    inA.fill(0);
+    const poolLen = spanHigh - spanLow + 1;
+    while (chosen.length < s) {
+      const idx = spanLow + (nextRand() % poolLen);
+      if (!inA[idx]) { inA[idx] = 1; chosen.push(idx); }
+    }
+    chosen.sort((u, v) => u - v);
+    a = 1n;
+    for (let j = 0; j < s; j++) a *= PBIG[chosen[j]];
+    B = new Array(s);
+    for (let j = 0; j < s; j++) {
+      const idx = chosen[j], q = P[idx], qB = PBIG[idx], Aj = a / qB;
+      let gamma = (R[idx] * invModSmall(Number(Aj % qB), q)) % q;
+      if (gamma > (q >> 1)) gamma = q - gamma;
+      B[j] = Aj * BigInt(gamma);
+    }
+    b = 0n;
+    for (let j = 0; j < s; j++) b += B[j];
+    for (let i = 2; i < sieveEnd; i++) {
+      if (inA[i]) continue;
+      const p = P[i], pB = PBIG[i];
+      const inv = invModSmall(Number(a % pB), p);
+      for (let j = 1; j < s; j++) {
+        Bainv[j * sieveEnd + i] = (2 * Number(B[j] % pB) * inv) % p;
+      }
+      const bMp = Number(((b % pB) + pB) % pB);
+      const r = R[i];
+      soln1[i] = (((r - bMp + p) % p) * inv + M) % p;
+      soln2[i] = (((p - r - bMp + p) % p) * inv + M) % p;
+    }
+    nu = 0;
+  }
+
+  return function nextPolyBatch(batchCount = 16) {
+    const polysMeta = [];
+    const soln1Flat = new Uint32Array(batchCount * sieveEnd);
+    const soln2Flat = new Uint32Array(batchCount * sieveEnd);
+    const inAFlat = new Uint32Array(batchCount * sieveEnd);
+
+    for (let k = 0; k < batchCount; k++) {
+      if (chosen === null || nu >= numPolys) setupNextA();
+      if (nu > 0) {
+        const ell = 31 - Math.clz32(nu & -nu);
+        const gray = nu ^ (nu >> 1);
+        const neg = (gray >>> ell) & 1;
+        const Bj = B[ell + 1];
+        const rowOff = (ell + 1) * sieveEnd;
+        if (neg) {
+          b -= 2n * Bj;
+          for (let i = 2; i < sieveEnd; i++) {
+            if (inA[i]) continue;
+            const p = P[i], d = Bainv[rowOff + i];
+            let s1 = soln1[i] + d; if (s1 >= p) s1 -= p; soln1[i] = s1;
+            let s2 = soln2[i] + d; if (s2 >= p) s2 -= p; soln2[i] = s2;
+          }
+        } else {
+          b += 2n * Bj;
+          for (let i = 2; i < sieveEnd; i++) {
+            if (inA[i]) continue;
+            const p = P[i], d = Bainv[rowOff + i];
+            let s1 = soln1[i] - d; if (s1 < 0) s1 += p; soln1[i] = s1;
+            let s2 = soln2[i] - d; if (s2 < 0) s2 += p; soln2[i] = s2;
+          }
+        }
+      }
+      nu++;
+      const c = (b * b - kn) / a;
+      const off = k * sieveEnd;
+      const s1Snap = soln1.slice();
+      const s2Snap = soln2.slice();
+      const inASnap = inA.slice();
+      for (let i = 0; i < sieveEnd; i++) {
+        soln1Flat[off + i] = s1Snap[i] >>> 0;
+        soln2Flat[off + i] = s2Snap[i] >>> 0;
+        inAFlat[off + i] = inASnap[i];
+      }
+      polysMeta.push({ a, b, c, chosen: chosen.slice(), soln1: s1Snap, soln2: s2Snap, inA: inASnap });
+    }
+    return { polysMeta, soln1Flat, soln2Flat, inAFlat };
+  };
 }
 
 export function createSiqsAggregator(ctx) {

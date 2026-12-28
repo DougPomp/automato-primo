@@ -2,17 +2,20 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
-  <meta name="description" content="Teste números inteiros, veja a evidência na linha de Pascal e explore a quebra de chaves RSA com o Algoritmo de Shor.">
-  <title>Autômato Primo · Laboratório de primalidade, RSA &amp; Shor</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=11">
+  <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, teste primalidade em 4 camadas animadas e quebre chaves RSA com QFT, Órbitas R_D e SIQS híbrido (WebGPU + Web Workers).">
+  <title>Autômato Primo · Primalidade, RSA &amp; Shor</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
  <symbol id="i-brand" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><path d="M13 2h6v6h-6zM9 11h6v6H9zM17 11h6v6h-6zM5 20h6v6H5zM13 20h6v6h-6zM21 20h6v6h-6z"/></g></symbol>
  <symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4V8z" fill="currentColor" stroke="none"/></symbol>
  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/></symbol>
  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h10m6 0h2"/><circle cx="10" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></symbol>
  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+ <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+ <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></symbol>
  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 6.5v6l4 2"/></symbol>
@@ -27,99 +30,293 @@
  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></symbol>
  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 16c2.5 0 2.5-10 5-10s2.5 12 5 12 2.5-14 5-14 2.5 12 5 12"/></symbol>
 </svg>
-<header class="topbar"><div class="wrap top-inner">
- <a class="brand" href="#laboratorio" id="brand-home" aria-label="Autômato Primo, início"><span class="brandmark"><svg><use href="#i-brand"/></svg></span><span>Autômato <b>Primo</b></span></a>
- <nav aria-label="Navegação principal">
-  <button type="button" class="nav-current" id="nav-primality" aria-current="page">Laboratório</button>
-  <button type="button" id="nav-shor">RSA &amp; Shor</button>
-  <button type="button" id="open-help">Como funciona</button>
- </nav>
- <div class="local-status"><span></span> Execução local</div>
-</div></header>
+
+<header class="topbar">
+ <div class="wrap top-inner">
+  <a class="brand" href="#como-funciona" id="brand-home" aria-label="Autômato Primo, início">
+   <span class="brandmark"><svg><use href="#i-brand"/></svg></span>
+   <span>Autômato <b>Primo</b></span>
+  </a>
+
+  <div class="top-right">
+   <div class="local-status" id="hw-status" title="Execução local no navegador"><span></span><b id="hw-status-text">Execução local</b></div>
+   <button type="button" id="open-help" class="help-circle" aria-label="Como funciona e fundamentos científicos" title="Ajuda científica">?</button>
+  </div>
+
+  <nav class="capsule-nav" aria-label="Navegação principal">
+   <div class="capsule-inner">
+    <button type="button" class="nav-pill nav-current" id="nav-tour" aria-current="page">
+     <svg class="ic sm"><use href="#i-play-circle"/></svg><span>Como Funciona</span>
+    </button>
+    <button type="button" class="nav-pill" id="nav-primality">
+     <svg class="ic sm"><use href="#i-grid"/></svg><span>Laboratório</span>
+    </button>
+    <button type="button" class="nav-pill" id="nav-shor">
+     <svg class="ic sm"><use href="#i-lock"/></svg><span>RSA &amp; Shor</span>
+    </button>
+   </div>
+  </nav>
+ </div>
+</header>
+
 <main class="wrap" id="inicio">
- <div id="view-primality">
-  <section class="hero" aria-labelledby="title">
-   <div class="hero-copy"><h1 id="title">Teste de primalidade<span>.</span></h1>
-   <p>Descubra se um número é primo e explore a evidência<br class="wide-break"> na linha de Pascal.</p></div>
-   <figure class="hero-figure"><canvas id="hero-art" aria-label="Triângulo de Pascal, resíduos módulo 2"></canvas><figcaption>Pascal <span>/</span> mod 2</figcaption></figure>
+ <!-- ==================== ABA 1: COMO FUNCIONA ==================== -->
+ <div id="view-tour">
+  <section class="panel tour-hero" aria-labelledby="tour-title">
+   <div class="tour-hero-copy">
+    <h1 id="tour-title">Da fita infinita de Pascal aos anéis fechados<span>.</span></h1>
+    <p>Cada uma das <b>4 etapas</b> traz sua própria animação contínua: varredura binomial, dobramento em anel, dupla órbita <span class="mono">r=8 × R_D</span> com extrator MDC e anel ciclotômico <span class="mono">Φᵣ</span> rodando em paralelo.</p>
+   </div>
+   <div class="tour-hero-actions">
+    <div class="autoplay-wrap">
+     <button id="tour-autoplay" type="button" class="run-pill">
+      <svg id="autoplay-svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg>
+      <span id="autoplay-label">Reproduzir Tour (1 → 4)</span>
+     </button>
+     <div id="autoplay-progress-wrap" hidden class="thin-progress"><div id="autoplay-progress-bar"></div></div>
+    </div>
+    <div class="tour-cases" role="group" aria-label="Exemplos do tour">
+     <button type="button" data-tour-n="7" class="case-pill">7 · Primo</button>
+     <button type="button" data-tour-n="35" class="case-pill">35 · Composto</button>
+     <button type="button" data-tour-n="1022117" class="case-pill is-active">1.022.117 · Oculto</button>
+     <button type="button" data-tour-n="162401" class="case-pill">162.401 · Carmichael</button>
+    </div>
+   </div>
   </section>
+
+  <div class="tour-steps-grid" role="tablist" aria-label="Etapas do Autômato Primo">
+   <button type="button" data-tour-step="0" class="tour-step-btn is-active">
+    <div class="step-meta"><span>ETAPA 1</span><small>Scanner O(N)</small></div>
+    <strong>Fita Infinita de Pascal</strong>
+    <p>Onda luminosa varre os restos de (1+X)ᴺ mod N procurando defeitos.</p>
+   </button>
+   <button type="button" data-tour-step="1" class="tour-step-btn">
+    <div class="step-meta"><span>ETAPA 2</span><small>Xʳ ≡ 1</small></div>
+    <strong>Dobramento em Anel</strong>
+    <p>Curvatura da fita dupla no octógono com partículas colidindo mod 8.</p>
+   </button>
+   <button type="button" data-tour-step="2" class="tour-step-btn">
+    <div class="step-meta"><span>ETAPA 3</span><small>r = 8 × R_D</small></div>
+    <strong>Dupla Órbita &amp; MDC</strong>
+    <p>Dois anéis acoplados com duto extrator de fator e caça a Carmichael.</p>
+   </button>
+   <button type="button" data-tour-step="3" class="tour-step-btn">
+    <div class="step-meta"><span>ETAPA 4</span><small>Φᵣ(X)</small></div>
+    <strong>Prova Final Paralela</strong>
+    <p>6 núcleos alimentam o anel ciclotômico irredutível e pares recíprocos.</p>
+   </button>
+  </div>
+
+  <div class="tour-stage-grid">
+   <section class="panel stage-panel">
+    <div class="stage-head">
+     <div>
+      <h2 id="stage-viz-title">Varredura Binomial na Fita de Pascal</h2>
+      <p id="stage-viz-sub">Scanner luminoso percorrendo os coeficientes internos de (1+X)ᴺ mod N.</p>
+     </div>
+     <button id="animate-fold" type="button" hidden class="compact-primary-btn">Dobrar / Abrir</button>
+    </div>
+    <div class="stage-svg-wrap">
+     <svg id="stage-svg" viewBox="0 0 660 300" role="img" aria-label="Animação interativa da etapa atual do Autômato Primo"></svg>
+    </div>
+    <div id="fold-controls" hidden class="fold-slider-row">
+     <label for="fold-slider">Dobramento</label>
+     <input id="fold-slider" type="range" min="0" max="100" value="100">
+     <span id="fold-pct" class="mono">100%</span>
+    </div>
+    <div class="stage-legend">
+     <span><i class="dot-ok"></i>Ressonância / Zero</span>
+     <span><i class="dot-warn"></i>Defeito / Fator</span>
+     <span><i class="dot-lime"></i>Pulso ativo</span>
+    </div>
+   </section>
+
+   <section class="panel detail-panel">
+    <div class="detail-top">
+     <div class="detail-badges">
+      <span id="tour-detail-badge" class="badge-lime mono">ETAPA 1 DE 4</span>
+      <span id="tour-detail-n" class="mono dim-note">N = 1.022.117</span>
+     </div>
+     <h3 id="tour-detail-title">A Fita Infinita de Pascal</h3>
+     <p id="tour-detail-body" class="detail-body"></p>
+     <div id="tour-detail-callout" class="detail-callout"></div>
+     <div id="tour-detail-math" class="detail-math mono"></div>
+    </div>
+    <div class="detail-nav">
+     <div class="tour-progress-row">
+      <span id="tour-progress-label">Progresso do guia · 1 de 4</span>
+      <div class="tour-dots" role="group" aria-label="Indicador de etapa">
+       <button type="button" data-tour-dot="0" aria-label="Ir para etapa 1" class="tour-dot is-active"></button>
+       <button type="button" data-tour-dot="1" aria-label="Ir para etapa 2" class="tour-dot"></button>
+       <button type="button" data-tour-dot="2" aria-label="Ir para etapa 3" class="tour-dot"></button>
+       <button type="button" data-tour-dot="3" aria-label="Ir para etapa 4" class="tour-dot"></button>
+      </div>
+     </div>
+     <div class="tour-nav-btns">
+      <button id="tour-prev" type="button" class="btn-outline-nav">
+       <svg class="ic sm"><use href="#i-chev-left"/></svg><span>Etapa anterior</span>
+      </button>
+      <button id="tour-next" type="button" class="btn-primary-nav">
+       <span id="tour-next-label">Próxima etapa</span>
+       <svg id="tour-next-icon" class="ic sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+      </button>
+     </div>
+    </div>
+   </section>
+  </div>
+ </div>
+
+ <!-- ==================== ABA 2: LABORATÓRIO ==================== -->
+ <div id="view-primality" hidden>
   <section class="panel entry" id="laboratorio" aria-labelledby="entrada-title">
-   <div class="section-title"><svg class="ic accent"><use href="#i-sliders"/></svg><h2 id="entrada-title">Entrada do teste</h2></div>
+   <div class="entry-header">
+    <div>
+     <div class="section-title"><svg class="ic accent"><use href="#i-sliders"/></svg><h2 id="entrada-title">Laboratório com Cascata em 4 Camadas</h2></div>
+     <p class="entry-sub">Veja cada camada sendo disparada em sequência e compare as 48 células de Pascal com o radar geométrico de órbitas.</p>
+    </div>
+    <label class="toggle-chip" for="lab-animate-toggle">
+     <input id="lab-animate-toggle" type="checkbox" checked>
+     <span>Animação didática</span>
+    </label>
+   </div>
    <form id="test-form" novalidate>
-     <div class="fields"><div class="number-field"><label for="number">Número inteiro</label><div class="numeric-wrap"><span aria-hidden="true">N</span><input id="number" name="numero" type="text" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" value="35" placeholder="Digite um inteiro" aria-describedby="input-error"></div></div>
-     <div class="method-field"><label for="method">Método de validação</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="method" name="metodo" aria-describedby="method-hint"><option value="rapido" selected>Teste rápido</option><option value="grh">Miller–Bach · GRH (2026)</option><optgroup label="Provas polinomiais do Autômato (multi-core)"><option value="ciclotomico">Ciclotômico Φᵣ + Recíprocos (Lenstra)</option><option value="reciprocos">Pares recíprocos (r mínimo)</option><option value="aks">AKS clássico</option><option value="sinais">Sinais opostos</option></optgroup></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
-     <button class="run" id="run" type="submit"><svg class="ic"><use id="run-icon" href="#i-play"/></svg><span id="run-label">Executar teste</span></button></div>
-     <div id="input-error" class="input-error" role="alert"></div>
-     <p id="method-hint" class="method-hint"></p>
-     <div class="presets"><span>Exemplos</span><button type="button" data-example="23">23</button><button type="button" data-example="35">35</button><button type="button" data-example="1009">1.009</button><button type="button" data-example="162401">162.401</button><button type="button" data-example="1022117">1.022.117</button></div>
+    <div class="fields">
+     <div class="number-field">
+      <label for="number">Número inteiro</label>
+      <div class="numeric-wrap"><span aria-hidden="true">N</span><input id="number" name="numero" type="text" inputmode="text" autocapitalize="off" spellcheck="false" autocomplete="off" value="1.022.117" placeholder="Digite um inteiro" aria-describedby="input-error"></div>
+     </div>
+     <div class="method-field">
+      <label for="method">Camada 4 · Método de validação</label>
+      <div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="method" name="metodo" aria-describedby="method-hint"><option value="rapido" selected>Teste rápido (Exato ≤ 64b / MR32)</option><option value="grh">Miller–Bach · GRH (2026)</option><optgroup label="Provas polinomiais do Autômato (multi-core)"><option value="ciclotomico">Ciclotômico Φᵣ + Recíprocos (Lenstra)</option><option value="reciprocos">Pares recíprocos (r mínimo)</option><option value="aks">AKS clássico</option><option value="sinais">Sinais opostos</option></optgroup></select><svg class="ic chev"><use href="#i-chevron"/></svg></div>
+     </div>
+     <button class="run" id="run" type="submit"><svg class="ic"><use id="run-icon" href="#i-play"/></svg><span id="run-label">Executar teste</span></button>
+    </div>
+    <div id="input-error" class="input-error" role="alert"></div>
+    <p id="method-hint" class="method-hint"></p>
+
+    <div class="phenom-grid" role="group" aria-label="Exemplos guiados por fenômeno">
+     <button type="button" data-example="35" class="phenom-card">
+      <div class="phenom-head"><b class="mono">35</b><span class="tag-warn">Visível</span></div>
+      <small>Célula 5 = 7 direto na janela de Pascal.</small>
+     </button>
+     <button type="button" data-example="1009" class="phenom-card">
+      <div class="phenom-head"><b class="mono">1.009</b><span class="tag-ok">Primo</span></div>
+      <small>Silêncio (0,0) em todas as 4 camadas.</small>
+     </button>
+     <button type="button" data-example="1022117" class="phenom-card">
+      <div class="phenom-head"><b class="mono">1.022.117</b><span class="tag-warn">Oculto</span></div>
+      <small>Pascal 1..48 zera, mas r=8 extrai fator via MDC.</small>
+     </button>
+     <button type="button" data-example="162401" class="phenom-card">
+      <div class="phenom-head"><b class="mono">162.401</b><span class="tag-err">Carmichael</span></div>
+      <small>Engana Fermat e r=8; pego pelo anel R_D.</small>
+     </button>
+     <button type="button" data-example="2147483647" class="phenom-card">
+      <div class="phenom-head"><b class="mono">M₃₁</b><span class="tag-ok">Mersenne</span></div>
+      <small>2³¹ − 1 · Primo de 31 bits certificado rápido.</small>
+     </button>
+    </div>
    </form>
   </section>
-  <div class="analysis">
-   <section class="panel result" id="result-panel" data-state="running" aria-labelledby="result-title">
-    <div class="section-title"><svg class="ic accent"><use href="#i-pulse"/></svg><h2 id="result-title">Resultado</h2><span class="duration"><svg class="ic"><use href="#i-clock"/></svg><span id="duration">—</span></span></div>
-    <div class="verdict-block" aria-live="polite" aria-atomic="true"><div id="result-n" class="mono meta">N = 35</div><div class="verdict-line"><span class="verdict-icon"><svg class="ic"><use id="result-icon" href="#i-clock"/></svg></span><h3 id="verdict">Calculando</h3></div><p id="result-description">Iniciando o observador.</p><p id="evidence" hidden></p></div>
-    <button type="button" id="switch-fast" class="test-action" hidden>Trocar para o teste rápido</button>
-    <div class="method-out"><span>Método aplicado</span><b id="result-method">—</b></div>
-   </section>
+
+  <section class="panel result-banner" id="result-panel" data-state="running" aria-labelledby="result-title">
+   <div class="verdict-banner-row">
+    <div class="verdict-banner-copy" aria-live="polite" aria-atomic="true">
+     <div class="meta-line">
+      <span id="result-n" class="mono">N = 1.022.117</span>
+      <span>·</span>
+      <span id="duration" class="mono">—</span>
+      <span>·</span>
+      <span id="result-method">—</span>
+     </div>
+     <div class="verdict-line">
+      <span class="verdict-icon"><svg class="ic"><use id="result-icon" href="#i-clock"/></svg></span>
+      <h3 id="verdict">Calculando</h3>
+     </div>
+     <p id="result-description">Iniciando o observador.</p>
+    </div>
+    <div class="verdict-banner-actions">
+     <button type="button" id="lab-skip-anim" class="skip-btn" hidden>Pular animação</button>
+     <button type="button" id="switch-fast" class="test-action" hidden>Trocar para o teste rápido</button>
+     <p id="evidence" hidden></p>
+    </div>
+   </div>
+   <div id="lab-progress-wrap" hidden class="progress-block">
+    <div class="progress-labels"><span id="lab-progress-label">Preparando…</span><span id="lab-progress-pct" class="mono">0%</span></div>
+    <div class="progress-track"><div id="lab-progress-bar"></div></div>
+   </div>
+  </section>
+
+  <div class="pipeline-grid" id="lab-pipeline" aria-label="Pipeline de 4 camadas"></div>
+
+  <div class="analysis-even">
    <section class="panel map" aria-labelledby="map-title">
-    <div class="section-title"><svg class="ic accent"><use href="#i-grid"/></svg><h2 id="map-title">Mapa de células</h2><span id="map-n" class="n-tag mono">N = 35</span></div>
+    <div class="section-title"><svg class="ic accent"><use href="#i-grid"/></svg><h2 id="map-title">Mapa de células de Pascal (k = 1..48)</h2><span id="map-n" class="n-tag mono">N = 1.022.117</span></div>
     <p id="map-summary">Resíduos da linha de Pascal antes do dobramento.</p>
     <div class="cell-grid" id="cell-grid" role="group" aria-label="Resíduos das células internas"></div>
     <div class="map-footer"><div id="cell-info" class="mono">Aguardando a linha.</div><div class="legend"><span><i></i>Zero</span><span><i></i>Ativa</span></div></div>
    </section>
+
+   <section class="panel orbit-panel" aria-labelledby="orbit-title">
+    <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="orbit-title">Radar Geométrico de Anéis &amp; Órbitas</h2><span id="orbit-tag" class="n-tag mono">r = 8 · R_D</span></div>
+    <p id="orbit-summary">Alvo esperado vs. estado observado em <span class="mono">r = 8</span> e <span class="mono">R_D</span>.</p>
+    <div class="orbit-svg-wrap"><svg id="orbit-svg" viewBox="0 0 560 245" role="img" aria-label="Radar geométrico dos anéis e órbitas"></svg></div>
+    <div class="map-footer"><span class="radar-note"><i class="dot-ok"></i>Alvo / Ressonância</span><span class="radar-note"><i class="dot-warn"></i>Desvio / Defeito detectado</span></div>
+   </section>
   </div>
-  <section class="panel orbit-panel" aria-labelledby="orbit-title">
-   <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="orbit-title">Geometria de Anéis &amp; Órbitas</h2><span id="orbit-tag" class="n-tag mono">r = 8 · R_D</span></div>
-   <p id="orbit-summary">Trajetória da órbita em ℤ_N[√2] (r = 8), anel ortogonal anti-Carmichael R_D e anel ciclotômico Φᵣ.</p>
-   <div class="orbit-svg-wrap"><svg id="orbit-svg" viewBox="0 0 920 220" role="img" aria-label="Visualização geométrica dos anéis e órbitas"></svg></div>
+
+  <section class="panel history-panel" aria-labelledby="history-title">
+   <div class="section-title"><svg class="ic accent"><use href="#i-history"/></svg><h2 id="history-title">Histórico da sessão</h2><button class="text-button" type="button" id="clear-history">Limpar</button></div>
+   <p id="history-empty">Os testes concluídos aparecem aqui.</p>
+   <div id="history"></div>
   </section>
-  <section class="panel history-panel" aria-labelledby="history-title"><div class="section-title"><svg class="ic accent"><use href="#i-history"/></svg><h2 id="history-title">Histórico da sessão</h2><button class="text-button" type="button" id="clear-history">Limpar</button></div><p id="history-empty">Os testes concluídos aparecem aqui.</p><div id="history"></div></section>
  </div>
 
+ <!-- ==================== ABA 3: RSA & SHOR (HÍBRIDO WEBGPU + WORKERS) ==================== -->
  <div id="view-shor" hidden>
-  <section class="hero shor-hero" aria-labelledby="shor-title">
-   <div class="hero-copy">
-    <h1 id="shor-title">RSA &amp; Algoritmo de Shor<span>.</span></h1>
-    <p>Crie um cadeado criptográfico RSA com números primos validados pelo Autômato,<br class="wide-break"> tranque uma mensagem e quebre a chave pública buscando o período quântico.</p>
+  <section class="panel flow-card" aria-labelledby="shor-title">
+   <div class="flow-head">
+    <div>
+     <h1 id="shor-title" class="flow-title">Jornada Visual RSA &amp; Algoritmo de Shor</h1>
+     <p class="entry-sub">Chaves de <b>15 até 2.048 bits</b> com pool paralelo real de Web Workers (Wasm SIMD) e aceleração opcional via <b>WebGPU</b>.</p>
+    </div>
+    <span id="shor-flow-badge" class="badge-lime">Cadeado trancado</span>
    </div>
+   <div class="flow-bar" id="shor-flow-bar"></div>
   </section>
 
-  <section class="panel entry" id="rsa-builder" aria-labelledby="rsa-builder-title">
-   <div class="section-title"><svg class="ic accent"><use href="#i-lock"/></svg><h2 id="rsa-builder-title">1 · Montar cadeado RSA e cifrar mensagem</h2></div>
+  <section class="panel entry shor-builder-card" id="rsa-builder" aria-labelledby="rsa-builder-title">
+   <div class="scenario-head">
+    <div class="section-title"><svg class="ic accent"><use href="#i-lock"/></svg><h2 id="rsa-builder-title">1 · Escolha o cenário e a chave RSA</h2></div>
+    <div class="scenario-tabs" role="tablist" aria-label="Cenários RSA">
+     <button type="button" data-scenario="qft" class="scen-tab">A · Quântico Didático (QFT)</button>
+     <button type="button" data-scenario="orbit" class="scen-tab is-active">B · Órbita p+1 (256–2048b)</button>
+     <button type="button" data-scenario="strong" class="scen-tab">C · Chave Forte (64–1024b)</button>
+    </div>
+   </div>
+
+   <div id="scenario-desc" class="scenario-desc"></div>
+   <div id="scenario-presets" class="preset-pills"></div>
+
    <form id="rsa-form" novalidate>
     <div class="rsa-fields">
      <div><label for="rsa-p">Primo secreto p</label><div class="numeric-wrap"><span aria-hidden="true">p</span><input id="rsa-p" type="text" inputmode="numeric" autocomplete="off" value="5"></div></div>
      <div><label for="rsa-q">Primo secreto q</label><div class="numeric-wrap"><span aria-hidden="true">q</span><input id="rsa-q" type="text" inputmode="numeric" autocomplete="off" value="7"></div></div>
-     <div><label for="rsa-msg">Mensagem secreta</label><div class="numeric-wrap text-wrap"><span aria-hidden="true">M</span><input id="rsa-msg" type="text" maxlength="24" autocomplete="off" value="OLA" placeholder="Ex.: OLA ou 42"></div></div>
+     <div><label for="rsa-msg">Mensagem secreta</label><div class="numeric-wrap text-wrap"><span aria-hidden="true">M</span><input id="rsa-msg" type="text" maxlength="24" autocomplete="off" value="AAAA BBBB AAAA" placeholder="Ex.: OLA ou AAAA BBBB AAAA"></div></div>
      <button class="run secondary-run" id="rsa-build" type="submit"><svg class="ic"><use href="#i-lock"/></svg><span>Gerar &amp; Cifrar</span></button>
     </div>
     <div id="rsa-error" class="input-error" role="alert" hidden></div>
-    <div class="presets">
-     <span>Pares RSA</span>
-     <button type="button" data-rsa="3,5">15 (3×5)</button>
-     <button type="button" data-rsa="5,7" aria-pressed="true">35 (5×7)</button>
-     <button type="button" data-rsa="11,13">143 (11×13)</button>
-     <button type="button" data-rsa="1009,1013">1.022.117</button>
-     <button type="button" id="rsa-rand-quantum" class="preset-accent">Sortear QFT</button>
-     <button type="button" id="rsa-rand-128" class="preset-accent">Sortear 128 bits</button>
-     <button type="button" id="rsa-rand-160" class="preset-accent">Sortear 160 bits</button>
-     <button type="button" id="rsa-rand-212" class="preset-accent">Desafio 212 bits</button>
-     <button type="button" id="rsa-rand-240" class="preset-accent">Desafio 240 bits</button>
-     <button type="button" id="rsa-rand-256" class="preset-accent">Desafio 256 bits</button>
-     <button type="button" id="rsa-rand-512" class="preset-accent">Desafio 512 bits</button>
-     <button type="button" id="rsa-weak-256" class="preset-accent">Órbita 256b (p+1 suave)</button>
-     <button type="button" id="rsa-weak-512" class="preset-accent">Órbita 512b (p+1 suave)</button>
-     <button type="button" id="rsa-weak-1024" class="preset-accent">Órbita 1024b (p+1 suave)</button>
-    </div>
    </form>
+
    <div class="rsa-summary">
     <div class="rsa-box">
      <div class="rsa-box-head"><span>Chave pública (aberta)</span><button type="button" id="inspect-n" class="inline-link">Ver N no Laboratório</button></div>
      <div id="rsa-public-out" class="mono rsa-val">N = 35 · e = 5</div>
     </div>
     <div class="rsa-box">
-     <div class="rsa-box-head"><span>Pacote cifrado (interceptado)</span><span id="rsa-cipher-meta" class="dim-note"></span></div>
-     <div id="rsa-cipher-out" class="mono rsa-val">—</div>
+     <div class="rsa-box-head"><span>Pacote cifrado &amp; anatomia</span><span id="rsa-cipher-meta" class="dim-note"></span></div>
+     <div id="rsa-pack-anatomy" class="pack-anatomy mono"></div>
+     <div id="rsa-cipher-out" class="mono rsa-val muted-val">—</div>
     </div>
     <div class="rsa-box">
      <div class="rsa-box-head"><span>Chave privada original</span><button type="button" id="toggle-secret" class="inline-link">Revelar segredo</button></div>
@@ -129,16 +326,29 @@
   </section>
 
   <section class="panel entry shor-attack" aria-labelledby="shor-attack-title">
-   <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="shor-attack-title">2 · Atacar chave pública com o Algoritmo de Shor</h2></div>
+   <div class="entry-header">
+    <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="shor-attack-title">2 · Atacar chave pública (CPU Paralela + WebGPU)</h2></div>
+    <div class="hw-controls">
+     <label class="toggle-chip" for="shor-webgpu" id="gpu-toggle-wrap">
+      <input id="shor-webgpu" type="checkbox">
+      <span>GPU WebGPU</span>
+     </label>
+     <span id="gpu-badge" class="hw-badge mono">Detectando GPU…</span>
+    </div>
+   </div>
    <form id="shor-form" novalidate>
     <div class="fields shor-fields">
      <div class="number-field"><label for="shor-n">Módulo público alvo</label><div class="numeric-wrap"><span aria-hidden="true">N</span><input id="shor-n" type="text" inputmode="text" autocomplete="off" value="35" placeholder="Digite o N público"></div></div>
-     <div class="method-field"><label for="shor-mode">Motor de ataque</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="shor-mode"><option value="auto" selected>Automático</option><option value="orbita">Órbitas Autômato (R_D · p±1 até 1024+ bits)</option><option value="mpqs">Crivo SIQS (128–512+ bits)</option><option value="chunks">Zero-Memória (Chunks)</option><option value="quantico">QFT Quântica (≤ 1.023)</option><option value="emulador">Emulador BSGS (≤ 40 bits)</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
-     <div class="cores-field"><label for="shor-cores">Núcleos (SIQS)</label><div class="select-wrap"><svg class="ic"><use href="#i-sliders"/></svg><select id="shor-cores"><option value="1">1 núcleo</option><option value="2">2 núcleos</option><option value="4">4 núcleos</option><option value="8">8 núcleos</option><option value="max" selected>Máximo</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
+     <div class="method-field"><label for="shor-mode">Motor de ataque</label><div class="select-wrap"><svg class="ic"><use href="#i-chip"/></svg><select id="shor-mode"><option value="auto" selected>Automático (Órbita → SIQS Híbrido)</option><option value="orbita">Órbitas Autômato (R_D · p±1 até 2048b)</option><option value="mpqs">Crivo SIQS Híbrido (WebGPU + Wasm SIMD)</option><option value="chunks">Zero-Memória (Chunks ≤ 72b)</option><option value="quantico">QFT Quântica (≤ 1.023)</option><option value="emulador">Emulador BSGS (≤ 40 bits)</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
+     <div class="cores-field"><label for="shor-cores">Núcleos CPU</label><div class="select-wrap"><svg class="ic"><use href="#i-sliders"/></svg><select id="shor-cores"><option value="1">1 núcleo</option><option value="2">2 núcleos</option><option value="4">4 núcleos</option><option value="8">8 núcleos</option><option value="max" selected>Máximo</option></select><svg class="ic chev"><use href="#i-chevron"/></svg></div></div>
      <button class="run" id="shor-run" type="submit"><svg class="ic"><use id="shor-run-icon" href="#i-play"/></svg><span id="shor-run-label">Quebrar com Shor</span></button>
     </div>
     <div id="shor-error" class="input-error" role="alert" hidden></div>
     <p id="shor-hint" class="method-hint"></p>
+    <div id="shor-progress-wrap" hidden class="progress-block">
+     <div class="progress-labels"><span id="shor-progress-label">Iniciando…</span><span id="shor-progress-pct" class="mono">0%</span></div>
+     <div class="progress-track"><div id="shor-progress-bar"></div></div>
+    </div>
    </form>
   </section>
 
@@ -160,10 +370,11 @@
    </section>
 
    <section class="panel map" aria-labelledby="shor-vis-title">
-    <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="shor-vis-title">Espectro quântico / Período</h2><span id="shor-vis-tag" class="n-tag mono">—</span></div>
+    <div class="section-title"><svg class="ic accent"><use href="#i-wave"/></svg><h2 id="shor-vis-title">Espectro quântico / Progresso do ataque</h2><span id="shor-vis-tag" class="n-tag mono">—</span></div>
     <p id="shor-vis-summary">A Transformada Quântica de Fourier concentra as probabilidades em múltiplos de Q / r.</p>
-    <div class="shor-canvas-wrap"><canvas id="shor-canvas" aria-label="Gráfico de interferência quântica ou ciclo modular de Shor"></canvas></div>
-    <div class="map-footer"><div id="shor-vis-info" class="mono">Aguardando execução.</div><div class="legend"><span><i class="leg-bar"></i>Amplitude</span><span><i class="leg-peak"></i>Medição / marco</span></div></div>
+    <div class="shor-canvas-wrap"><canvas id="shor-canvas" aria-label="Gráfico de interferência quântica, órbita ou progresso do crivo SIQS"></canvas></div>
+    <div class="map-footer"><div id="shor-vis-info" class="mono">Aguardando execução.</div><div class="legend"><span><i class="leg-bar"></i>Amplitude / Rel.</span><span><i class="leg-peak"></i>Medição / Marco</span></div></div>
+    <div id="shor-honesty-note" class="honesty-note"></div>
    </section>
   </div>
 
@@ -173,14 +384,15 @@
   </section>
  </div>
 </main>
+
 <footer class="wrap foot"><span>Autômato Primo · <a href="./Apresentacao_Foco_Automato_Primo.pdf" target="_blank" rel="noopener">Slides Autômato Primo (PDF)</a> · <a href="./apresentacao-automato.html" target="_blank" rel="noopener">Slides Autômato Primo (Web)</a> · <a href="./Apresentacao_Automato_Primo.pdf" target="_blank" rel="noopener">Slides Gerais (PDF)</a> · <a href="./apresentacao.html" target="_blank" rel="noopener">Slides Gerais (Web)</a> · <a href="https://github.com/DougPomp/automato-primo" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/LICENSE" target="_blank" rel="noopener">Licença</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/PATENTS.md" target="_blank" rel="noopener">Patentes</a></span><span>© 2026 Douglas Pompermayer · Uso Não-Comercial · Direitos de Patente Reservados</span></footer>
+
 <dialog id="help" aria-labelledby="help-title"><div class="dialog-inner"><div class="section-title"><svg class="ic accent"><use href="#i-help"/></svg><h2 id="help-title">Como funciona</h2><button type="button" id="close-help" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
 <h3>O que as células mostram?</h3><p>Cada célula exibe o resto de um coeficiente da linha de Pascal ao dividir pelo número testado. Para um primo, todos os restos internos são zero. Em um composto, a primeira célula ativa tem como índice o menor fator primo e como valor o outro fator — em 35, a célula 5 contém 7. Como o painel mostra até as 48 primeiras células, compostos cujo menor fator primo seja maior que 48 aparecem com todas as 48 células visíveis em zero.</p>
 <h3>O que significa “Provavelmente primo”?</h3><p>O teste rápido dá um resultado exato para inteiros positivos de até 64 bits. Acima dessa faixa, também consegue provar casos específicos, como certos números de Mersenne. Nos demais casos, o Miller–Rabin sorteia 32 bases. Se o número for composto, a chance de passar por todas é de no máximo 1 em 2⁶⁴. Quando uma base revela que o número é composto, o resultado é definitivo.</p>
-<h3>Como testar com o Autômato?</h3><p>Escolha um dos quatro métodos determinísticos de pesquisa. A escada de órbitas (<strong>r = 8</strong> e <strong>R_D</strong>) procura um resíduo ou fator direto via MDC que prove que a entrada é composta. Se ambas silenciarem, o programa segue para a prova selecionada: <strong>Ciclotômico Φᵣ + Recíprocos (Lenstra)</strong> distribui as bases no anel irredutível Φᵣ(X) pelos núcleos do navegador; <strong>Pares recíprocos</strong> reaproveita um cálculo para conferir duas bases em Xʳ − 1; <strong>AKS clássico</strong> testa as bases positivas; e <strong>Sinais opostos</strong> verifica pares ±a em anel par.</p>
-<h3>Como funcionam o RSA e o Algoritmo de Shor?</h3><p>O <strong>RSA</strong> multiplica dois números primos secretos (validados pelo próprio Autômato) para formar o cadeado público <strong>N = p × q</strong>. Trancar mensagens com <strong>N</strong> é rápido, mas descobrir quais primos formaram um <strong>N</strong> gigante é inviável em computadores comuns. O <strong>Algoritmo de Shor</strong> começa rodando testes clássicos de paridade, primalidade e potência perfeita; depois sorteia uma base <strong>a</strong> e usa a <strong>Transformada Quântica de Fourier (QFT)</strong> para medir o período de repetição <strong>r</strong> de <strong>aˣ mod N</strong>. Quando <strong>r</strong> é par, o cálculo de <strong>MDC(a^(r/2) ± 1, N)</strong> revela <strong>p</strong> e <strong>q</strong>, reconstrói a chave privada e destranca a mensagem. Neste navegador, entradas até 1.023 simulam as amplitudes quânticas reais da QFT, e entradas maiores usam um emulador matemático de período.</p>
-<h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong> para funções L de Dirichlet — cuja formalização em Lean assistida por IA foi anunciada em novembro de 2026 —, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio, certificando primos de centenas de bits em milissegundos. Já na fatoração RSA, mesmo com a GRH valendo, o problema permanece subexponencial — mas ela garante a abundância de pequenos resíduos quadráticos que alimentam o multiplicador de Knuth–Schroeppel no <strong>SIQS</strong>.</p>
 <h3>Como funcionam os Anéis, Órbitas e o Anel Ciclotômico Φᵣ?</h3><p>O <strong>Autômato Primo</strong> dobra a evolução aditiva em anéis fechados: primeiro na órbita primária <strong>r = 8 (ℤ_N[√2])</strong> e em uma órbita ortogonal <strong>R_D</strong> com símbolo de Jacobi <strong>(D/N) = −1</strong> (capturando pseudoprimos de Carmichael como <strong>162.401</strong> e extraindo fatores diretamente pelo <strong>MDC do resíduo</strong>, como 1.013 em 1.022.117). Na prova polinomial, o modo <strong>Ciclotômico Φᵣ + Recíprocos (Lenstra)</strong> substitui Xʳ − 1 pelo polinômio irredutível <strong>Φᵣ(X)</strong> e distribui as bases em paralelo pelos núcleos do seu navegador.</p>
-<p>Todos os cálculos rodam neste navegador. Números grandes podem exigir bastante tempo e memória. Você pode interromper um teste a qualquer momento.</p></div></dialog>
-<noscript>Ative o JavaScript para executar o autômato neste navegador.</noscript>
-<script type="module" src="./app.mjs?v=17"></script></body></html>
+<h3>Como funciona a aceleração WebGPU + Web Workers no RSA &amp; Shor?</h3><p>Em navegadores compatíveis (Chrome/Edge em HTTPS ou localhost), o crivo quadrático <strong>SIQS</strong> executa um <em>compute shader</em> WGSL na GPU em paralelo com os <strong>Web Workers Wasm SIMD</strong> na CPU. Chaves com <strong>p + 1 suave</strong> de 256, 512, 1.024 e até <strong>2.048 bits</strong> caem em milissegundos pela órbita quadrática R_D (Williams p+1). Já semiprimos <strong>aleatórios fortes de 512–1.024 bits</strong> representam a fronteira real da criptografia clássica (o recorde acadêmico público para semiprimos gerais é 829 bits, obtido com milhares de anos-CPU em cluster) — aqui o crivo inicia de forma transparente mostrando a taxa real de polinômios/s e pode ser cancelado a qualquer momento.</p>
+<h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong>, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio.</p>
+<p>Todos os cálculos rodam neste navegador. Você pode interromper um teste a qualquer momento.</p></div></dialog>
+<noscript>Ative o JavaScript para executar o Autômato Primo neste navegador.</noscript>
+<script type="module" src="./app.mjs?v=18"></script></body></html>

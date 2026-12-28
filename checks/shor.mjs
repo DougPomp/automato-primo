@@ -189,7 +189,7 @@ tests += 4;
   assert.deepEqual(orbRd.factors, ['4801', '138264001']);
   tests++;
 
-  for (const tier of ['weak_pp1_256', 'weak_pp1_512', 'weak_pp1_1024']) {
+  for (const tier of ['weak_pp1_256', 'weak_pp1_512', 'weak_pp1_1024', 'weak_pp1_2048']) {
     const key = generateRsaPair(tier);
     const enc = encryptTextRsa(`ÓRBITA ${tier}`, key.n, key.e);
     const t0 = performance.now();
@@ -203,6 +203,16 @@ tests += 4;
     console.log(`  Chave RSA (${key.bits} bits, p+1 suave) quebrada em ${dt} ms via ${res.orbitMeta.label}.`);
     tests++;
   }
+
+  // Inicialização SIQS em chave forte de 1024 bits sem overflow de limbs Wasm
+  const key1024Strong = generateRsaPair('1024');
+  assert.ok(key1024Strong.bits >= 1023 && key1024Strong.bits <= 1024);
+  const ctx1024 = initSiqsContext(key1024Strong.n);
+  assert.ok(!ctx1024.earlyFactor && ctx1024.FTotal >= 10000);
+  const gen1024 = createSiqsSieveGenerator(ctx1024, 0);
+  const b1024 = gen1024.nextBatch(4);
+  assert.equal(b1024.polys, 4);
+  tests++;
 }
 
 // 10. Empacotamento RSA multi-byte com salt aleatório (anti-ECB 1:1) e ergonomia de API

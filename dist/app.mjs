@@ -1,4 +1,4 @@
-import { drawPascal, renderOrbitGeometry } from './mapa.mjs';
+import { initTourView } from './tour.mjs';
 import { formatPolynomialPrimeResult } from './engine.mjs';
 import {
   buildRsaKey,
@@ -11,6 +11,7 @@ import {
   recoverRsaFromFactors,
 } from './shor.mjs';
 import { fastDecide } from './fast.mjs';
+import { detectWebGpu, createWebGpuSiqsDriver } from './webgpu_sieve.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('test-form');
@@ -32,19 +33,35 @@ const statusText = {
 };
 const statusIcon = { prime: 'prime', composite: 'composite', running: 'clock' };
 const presetButtons = [...document.querySelectorAll('[data-example]')];
-const rsaPresetButtons = [...document.querySelectorAll('[data-rsa]')];
 
 let workerPool = [];
 let activeJob = null;
 let clock = null;
 let nextRunId = 0;
+let gpuInfo = { supported: false, name: null, device: null, reason: null };
 
 let currentRsa = null;
 let secretVisible = false;
 let lastShorVisual = null;
+let activeScenario = 'orbit';
+let activeTab = 'tour';
+let labFirstVisit = true;
+let labReplay = null;
+let lastLabResult = null;
+let animClock = 0;
+let lastFrameMs = performance.now();
+
+const tourController = initTourView();
 
 function formatN(n) {
-  return integers.format(BigInt(n));
+  const s = String(n);
+  if (s.length <= 28) return integers.format(BigInt(s));
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function formatShort(n) {
+  const s = String(n);
+  return s.length <= 20 ? formatN(s) : s.slice(0, 11) + '…' + s.slice(-8);
 }
 
 function duration(ms) {
@@ -62,37 +79,77 @@ function parseInteger(text) {
   return BigInt(value.replaceAll('.', '')).toString();
 }
 
-/* ==================== NAVEGAÇÃO ENTRE ABAS ==================== */
-function switchTab(tab) {
-  const isShor = tab === 'shor';
-  $('view-primality').hidden = isShor;
-  $('view-shor').hidden = !isShor;
-  $('nav-primality').classList.toggle('nav-current', !isShor);
-  $('nav-shor').classList.toggle('nav-current', isShor);
-  if (isShor) {
-    $('nav-primality').removeAttribute('aria-current');
-    $('nav-shor').setAttribute('aria-current', 'page');
-    requestAnimationFrame(() => drawShorVisual(lastShorVisual));
+/* ==================== WEBGPU DETECTION ==================== */
+async function initHardwareStatus() {
+  gpuInfo = await detectWebGpu();
+  const cb = $('shor-webgpu');
+  const badge = $('gpu-badge');
+  const topStatus = $('hw-status');
+  const topText = $('hw-status-text');
+  if (gpuInfo.supported) {
+    cb.disabled = false;
+    cb.checked = true;
+    const shortName = gpuInfo.name.length > 26 ? gpuInfo.name.slice(0, 24) + '…' : gpuInfo.name;
+    badge.textContent = `WebGPU: ${shortName}`;
+    badge.classList.add('is-gpu');
+    topStatus.classList.add('has-gpu');
+    topText.textContent = 'GPU WebGPU';
   } else {
-    $('nav-shor').removeAttribute('aria-current');
-    $('nav-primality').setAttribute('aria-current', 'page');
+    cb.checked = false;
+    cb.disabled = true;
+    badge.textContent = 'CPU Wasm SIMD (sem WebGPU)';
+    badge.title = gpuInfo.reason || 'WebGPU indisponível neste navegador.';
+    topText.textContent = 'Execução local';
   }
 }
 
+/* ==================== NAVEGAÇÃO ENTRE ABAS ==================== */
+function switchTab(tab) {
+  activeTab = tab;
+  $('view-tour').hidden = tab !== 'tour';
+  $('view-primality').hidden = tab !== 'primality';
+  $('view-shor').hidden = tab !== 'shor';
+  const navMap = { tour: 'nav-tour', primality: 'nav-primality', shor: 'nav-shor' };
+  for (const [k, id] of Object.entries(navMap)) {
+    const el = $(id);
+    const active = k === tab;
+    el.classList.toggle('nav-current', active);
+    if (active) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  }
+  if (tab === 'primality' && labFirstVisit) {
+    labFirstVisit = false;
+    startPrimality();
+  }
+  if (tab === 'shor') {
+    requestAnimationFrame(() => drawShorVisual(lastShorVisual));
+  }
+}
+
+$('nav-tour').addEventListener('click', () => switchTab('tour'));
 $('nav-primality').addEventListener('click', () => switchTab('primality'));
 $('nav-shor').addEventListener('click', () => switchTab('shor'));
 $('brand-home').addEventListener('click', event => {
   event.preventDefault();
-  switchTab('primality');
+  switchTab('tour');
 });
 
-/* ==================== WORKER COMPARTILHADO ==================== */
+/* ==================== WORKER POOL & GPU CLEANUP ==================== */
+function destroyGpuDriver(job = activeJob) {
+  if (job?.gpuDriver) {
+    try { job.gpuDriver.destroy(); } catch {}
+    job.gpuDriver = null;
+  }
+}
+
 function finishRun() {
   clearInterval(clock);
   clock = null;
+  destroyGpuDriver(activeJob);
   activeJob = null;
   runButton(false);
   shorRunButton(false);
+  $('shor-progress-wrap').hidden = true;
 }
 
 function stopParallelSignals(id) {
@@ -111,7 +168,9 @@ function destroyWorker() {
 }
 
 function abortActive() {
+  labReplay = null;
   if (activeJob) {
+    destroyGpuDriver(activeJob);
     if (activeJob.parallel) stopParallelSignals(activeJob.id);
     destroyWorker();
   }
@@ -121,6 +180,7 @@ function abortActive() {
 function stopActive(state, details, killWorker = true) {
   const job = activeJob;
   if (!job) return;
+  destroyGpuDriver(job);
   if (job.parallel) stopParallelSignals(job.id);
   if (killWorker) destroyWorker();
   finishRun();
@@ -130,10 +190,62 @@ function stopActive(state, details, killWorker = true) {
     evidence();
     $('result-method').textContent = methods[job.method];
     $('duration').textContent = elapsed;
-    blankMap(job.n, state === 'cancelled' ? 'Cálculo cancelado.' : 'Mapa indisponível para esta execução.');
+    $('lab-progress-wrap').hidden = true;
+    $('lab-skip-anim').hidden = true;
   } else {
     shorPanel(state, job.n, state === 'cancelled' ? 'Cancelado' : 'Interrompido', details, 'info');
     $('shor-duration').textContent = elapsed;
+  }
+}
+
+function updateSiqsTelemetry(job) {
+  const now = performance.now();
+  if (now - job.lastUiUpdate < 110) return;
+  job.lastUiUpdate = now;
+  const sec = Math.max(0.05, (now - job.started) / 1000);
+  const cpuRate = Math.round((job.cpuPolys || 0) / sec);
+  const gpuRate = Math.round((job.gpuPolys || 0) / sec);
+  const totalRate = cpuRate + gpuRate;
+  const rels = Math.min(job.agg.relationsCount, job.agg.needed);
+  const pct = Math.min(99.5, (rels / Math.max(1, job.agg.needed)) * 100);
+  const bits = BigInt(job.n).toString(2).length;
+  const srcLabel = job.gpuActive
+    ? `SIQS Híbrido: GPU ${formatN(gpuRate)} + CPU ${formatN(cpuRate)} pol./s`
+    : `SIQS (${job.cores} núcleos): ${formatN(totalRate)} pol./s`;
+  const frontierNote = bits >= 500
+    ? ` · Chave forte (${bits}b): barreira subexponencial real; cancele quando desejar.`
+    : '';
+  $('shor-description').textContent = `${srcLabel} · ${formatN(rels)}/${formatN(job.agg.needed)} relações (${pct.toFixed(1)}%)${frontierNote}`;
+  $('shor-progress-wrap').hidden = false;
+  $('shor-progress-label').textContent = `${srcLabel} · ${formatN(job.agg.polys)} pol. peneirados`;
+  $('shor-progress-pct').textContent = pct.toFixed(1) + '%';
+  $('shor-progress-bar').style.width = pct.toFixed(1) + '%';
+}
+
+function handleSiqsBatch(job, source, polys, fulls, partials, partials2) {
+  if (!activeJob || activeJob.id !== job.id || !job.agg || job.solving) return;
+  if (source === 'gpu') job.gpuPolys = (job.gpuPolys || 0) + polys;
+  else job.cpuPolys = (job.cpuPolys || 0) + polys;
+  job.agg.ingest(polys, fulls, partials, partials2);
+  updateSiqsTelemetry(job);
+
+  if (job.agg.ready()) {
+    job.solving = true;
+    destroyGpuDriver(job);
+    stopParallelSignals(job.id);
+    $('shor-description').textContent = `Resolvendo matriz binária em GF(2) (${formatN(job.agg.relationsCount)} relações)…`;
+    $('shor-progress-label').textContent = 'Eliminação de Gauss em GF(2)…';
+    $('shor-progress-pct').textContent = '99%';
+    $('shor-progress-bar').style.width = '99%';
+    workerPool[0].postMessage({
+      id: job.id,
+      task: 'siqs_solve',
+      n: job.n,
+      cores: job.cores,
+      rsa: job.rsa,
+      totalElapsed: performance.now() - job.started,
+      payload: job.agg.exportPayload(),
+    });
   }
 }
 
@@ -142,16 +254,11 @@ function handleWorkerMessage(worker, { data }) {
 
   if (data.type === 'siqs_early') {
     const job = activeJob;
+    destroyGpuDriver(job);
     stopParallelSignals(job.id);
     const shorResult = formatSiqsShorResult(job.n, {
-      factor: BigInt(data.factor),
-      polys: 1,
-      relations: 1,
-      partials: 0,
-      fbSize: data.fbSize ?? 1,
-      kMult: data.kMult ?? 1,
-      sieveKB: 0,
-      historyBars: [],
+      factor: BigInt(data.factor), polys: 1, relations: 1, partials: 0,
+      fbSize: data.fbSize ?? 1, kMult: data.kMult ?? 1, sieveKB: 0, historyBars: [],
     }, job.cores);
     let rsaRecovery = null;
     if (job.rsa?.e && String(job.rsa.n) === shorResult.n) {
@@ -163,32 +270,7 @@ function handleWorkerMessage(worker, { data }) {
   }
 
   if (data.type === 'siqs_batch' && activeJob.agg && !activeJob.solving) {
-    const job = activeJob;
-    job.agg.ingest(data.polys, data.fulls, data.partials, data.partials2);
-    const now = performance.now();
-    if (now - job.lastUiUpdate >= 100) {
-      job.lastUiUpdate = now;
-      const sec = Math.max(0.05, (now - job.started) / 1000);
-      const rate = Math.round(job.agg.polys / sec);
-      const rels = Math.min(job.agg.relationsCount, job.agg.needed);
-      const pct = ((rels / job.agg.needed) * 100).toFixed(1);
-      $('shor-description').textContent =
-        `SIQS (${job.cores} threads) · ${formatN(rels)}/${formatN(job.agg.needed)} (${pct}%) · ${formatN(job.agg.polys)} pol (${formatN(rate)}/s)`;
-    }
-    if (job.agg.ready()) {
-      job.solving = true;
-      stopParallelSignals(job.id);
-      $('shor-description').textContent = `SIQS Paralelo (${job.cores} núcleos) · eliminando matriz binária em GF(2)…`;
-      workerPool[0].postMessage({
-        id: job.id,
-        task: 'siqs_solve',
-        n: job.n,
-        cores: job.cores,
-        rsa: job.rsa,
-        totalElapsed: performance.now() - job.started,
-        payload: job.agg.exportPayload(),
-      });
-    }
+    handleSiqsBatch(activeJob, 'cpu', data.polys, data.fulls, data.partials, data.partials2);
     return;
   }
 
@@ -199,10 +281,7 @@ function handleWorkerMessage(worker, { data }) {
     job.retryRound = (job.retryRound ?? 0) + 1;
     for (let w = 0; w < job.cores; w++) {
       workerPool[w].postMessage({
-        id: job.id,
-        task: 'siqs_sieve',
-        n: job.n,
-        workerIndex: job.retryRound * job.cores + w,
+        id: job.id, task: 'siqs_sieve', n: job.n, workerIndex: job.retryRound * job.cores + w,
       });
     }
     return;
@@ -237,7 +316,7 @@ function handleWorkerMessage(worker, { data }) {
           modeUsed: 'orbita_automato',
           n: job.n,
           steps: [`Escada R_D · Williams p+1 e Pollard p−1 concluídos em ${bits} bits (${job.cores} núcleos): nenhuma vulnerabilidade p±1/defeito detectada.`],
-          details: `Chave forte (${bits} bits): nenhuma vulnerabilidade p ± 1 ou defeito de órbita até B₂. Use "Automático" para acionar o crivo SIQS.`,
+          details: `Chave forte (${bits} bits): nenhuma vulnerabilidade p ± 1 ou defeito de órbita até B₂. Use "Automático" ou "SIQS Híbrido" para iniciar o crivo.`,
           elapsed,
         });
         return;
@@ -251,13 +330,7 @@ function handleWorkerMessage(worker, { data }) {
     const job = activeJob;
     if (data.immediate) {
       finishRun();
-      const res = data.immediate;
-      showResult(res);
-      const earlier = history.findIndex(h => h.n === res.n && h.method === res.method);
-      if (earlier >= 0) history.splice(earlier, 1);
-      history.unshift(res);
-      history.splice(5);
-      showHistory();
+      saveAndPresentPrimality(data.immediate);
       return;
     }
     const { spec, orbits, map } = data;
@@ -271,10 +344,7 @@ function handleWorkerMessage(worker, { data }) {
     for (let w = 0; w < workers; w++) {
       const start = w * step;
       const end = Math.min(spec.total, start + step);
-      if (start >= end) {
-        job.poly.remainingShards--;
-        continue;
-      }
+      if (start >= end) { job.poly.remainingShards--; continue; }
       pool[w].postMessage({ id: job.id, task: 'poly_shard', spec, start, end });
     }
     return;
@@ -283,8 +353,12 @@ function handleWorkerMessage(worker, { data }) {
   if (data.type === 'poly_tick' && activeJob.poly) {
     const p = activeJob.poly;
     p.done = Math.min(p.spec.total, p.done + data.delta);
-    $('result-description').textContent =
-      `${p.spec.cyclotomic ? `Ciclotômico Φ_${p.spec.r}` : `Anel r = ${p.spec.r}`} (${p.workers} núcleos) · ${formatN(p.done)} de ${formatN(p.spec.total)} bases`;
+    const pct = Math.min(100, (p.done / Math.max(1, p.spec.total)) * 100);
+    $('result-description').textContent = `${p.spec.cyclotomic ? `Ciclotômico Φ_${p.spec.r}` : `Anel r = ${p.spec.r}`} (${p.workers} núcleos) · ${formatN(p.done)} de ${formatN(p.spec.total)} bases`;
+    $('lab-progress-wrap').hidden = false;
+    $('lab-progress-label').textContent = `Camada 4/4 · Verificando bases em paralelo…`;
+    $('lab-progress-pct').textContent = pct.toFixed(0) + '%';
+    $('lab-progress-bar').style.width = pct.toFixed(1) + '%';
     return;
   }
 
@@ -293,21 +367,11 @@ function handleWorkerMessage(worker, { data }) {
     const p = job.poly;
     stopParallelSignals(job.id);
     const res = {
-      ...data.defect,
-      orbits: p.orbits,
-      n: String(p.spec.n),
-      method: job.method,
-      map: p.map,
-      workers: p.workers,
-      elapsed: performance.now() - job.started,
+      ...data.defect, orbits: p.orbits, n: String(p.spec.n), method: job.method,
+      map: p.map, workers: p.workers, elapsed: performance.now() - job.started,
     };
     finishRun();
-    showResult(res);
-    const earlier = history.findIndex(h => h.n === res.n && h.method === res.method);
-    if (earlier >= 0) history.splice(earlier, 1);
-    history.unshift(res);
-    history.splice(5);
-    showHistory();
+    saveAndPresentPrimality(res);
     return;
   }
 
@@ -318,53 +382,33 @@ function handleWorkerMessage(worker, { data }) {
     if (p.remainingShards <= 0) {
       const primeCore = formatPolynomialPrimeResult(p.spec, p.workers);
       const res = {
-        ...primeCore,
-        orbits: p.orbits,
-        n: String(p.spec.n),
-        method: job.method,
-        map: p.map,
-        elapsed: performance.now() - job.started,
+        ...primeCore, orbits: p.orbits, n: String(p.spec.n), method: job.method,
+        map: p.map, elapsed: performance.now() - job.started,
       };
       finishRun();
-      showResult(res);
-      const earlier = history.findIndex(h => h.n === res.n && h.method === res.method);
-      if (earlier >= 0) history.splice(earlier, 1);
-      history.unshift(res);
-      history.splice(5);
-      showHistory();
+      saveAndPresentPrimality(res);
     }
     return;
   }
 
   if (data.type === 'progress') {
     const count = data.total === undefined ? '' : ` · ${formatN(data.done)} de ${formatN(data.total)}`;
-    if (activeJob.kind === 'primality') {
-      $('result-description').textContent = data.stage + count;
-    } else {
-      $('shor-description').textContent = data.stage + count;
-    }
+    if (activeJob.kind === 'primality') $('result-description').textContent = data.stage + count;
+    else $('shor-description').textContent = data.stage + count;
   } else if (data.type === 'error') {
     stopActive('error', data.details, false);
   } else if (data.type === 'result') {
     const kind = activeJob.kind;
     const { result } = data;
     finishRun();
-    if (kind === 'primality') {
-      showResult(result);
-      const earlier = history.findIndex(h => h.n === result.n && h.method === result.method);
-      if (earlier >= 0) history.splice(earlier, 1);
-      history.unshift(result);
-      history.splice(5);
-      showHistory();
-    } else {
-      showShorResult(result);
-    }
+    if (kind === 'primality') saveAndPresentPrimality(result);
+    else showShorResult(result);
   }
 }
 
 function ensureWorkerPool(count = 1) {
   while (workerPool.length < count) {
-    const worker = new Worker(new URL('./worker.mjs?v=17', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./worker.mjs?v=18', import.meta.url), { type: 'module' });
     worker.addEventListener('message', event => handleWorkerMessage(worker, event));
     const interrupted = () => {
       if (workerPool.includes(worker) && activeJob) {
@@ -384,10 +428,10 @@ function ensureWorker() {
   return ensureWorkerPool(1)[0];
 }
 
-/* ==================== ABA 1: PRIMALIDADE ==================== */
+/* ==================== ABA 2: LABORATÓRIO ANIMADO EM 4 CAMADAS ==================== */
 function syncPresets(currentN = null) {
-  for (const button of presetButtons) {
-    button.setAttribute('aria-pressed', String(currentN !== null && button.dataset.example === currentN));
+  for (const btn of presetButtons) {
+    btn.setAttribute('aria-pressed', String(currentN !== null && btn.dataset.example === currentN));
   }
 }
 
@@ -395,9 +439,7 @@ function currentInputBits() {
   try {
     const val = BigInt(parseInteger(input.value.replace(/^\s*−/, '-')));
     return val > 0n ? val.toString(2).length : 0;
-  } catch {
-    return 0;
-  }
+  } catch { return 0; }
 }
 
 function updateHint() {
@@ -407,31 +449,22 @@ function updateHint() {
     return;
   }
   if (m === 'grh') {
-    $('method-hint').textContent = 'Prova determinística polinomial sem sorteio (teorema de Miller–Bach até 2·ln²N sob a Hipótese de Riemann Generalizada).';
+    $('method-hint').textContent = 'Prova determinística polinomial sem sorteio (Miller–Bach até 2·ln²N sob a Hipótese de Riemann Generalizada).';
     return;
   }
   const bits = currentInputBits();
   if (m === 'ciclotomico') {
     const est = bits > 48
-      ? ` ⚠ Alto custo (${bits} bits): prova incondicional em JS pode levar minutos ou horas; prefira "Teste rápido" (exato ≤ 64b), "Miller–Bach · GRH" ou --automato na GPU.`
+      ? ` ⚠ Alto custo (${bits} bits): prova incondicional em JS pode levar minutos ou horas; prefira "Teste rápido" ou "Miller–Bach · GRH".`
       : bits >= 35
-        ? ` Aviso (${bits} bits): prova incondicional pode levar dezenas de segundos; use "Teste rápido" ou "Miller–Bach · GRH" para resposta imediata.`
+        ? ` Aviso (${bits} bits): prova incondicional pode levar dezenas de segundos.`
         : bits >= 25
           ? ` Estimativa (${bits} bits): ~0,5–3 s em paralelo no navegador.`
-          : bits > 0
-            ? ` Estimativa (${bits} bits): instantâneo (< 0,2 s).`
-            : '';
-    $('method-hint').textContent = 'Anel ciclotômico irredutível Φᵣ(X) + cota de Lenstra + Pares Recíprocos em múltiplos núcleos do navegador.' + est;
+          : bits > 0 ? ` Estimativa (${bits} bits): instantâneo (< 0,2 s).` : '';
+    $('method-hint').textContent = 'Anel ciclotômico irredutível Φᵣ(X) + cota de Lenstra + Pares Recíprocos em múltiplos núcleos.' + est;
     return;
   }
-  const est = bits > 28
-    ? ` ⚠ Alto custo (${bits} bits): o anel Xʳ − 1 cresce rápido e pode levar minutos ou horas; prefira "Ciclotômico Φᵣ", "Teste rápido" ou "Miller–Bach · GRH".`
-    : bits >= 19
-      ? ` Aviso (${bits} bits): o anel Xʳ − 1 pode levar vários segundos a minutos; "Ciclotômico Φᵣ" é até 24× mais compacto.`
-      : bits > 0
-        ? ` Estimativa (${bits} bits): rápido (< 1 s).`
-        : '';
-  $('method-hint').textContent = 'Prova exata incondicional distribuída em paralelo pelos núcleos do navegador.' + est;
+  $('method-hint').textContent = `Prova exata incondicional distribuída em paralelo pelos núcleos do navegador${bits > 28 ? ` (⚠ ${bits} bits pode demorar)` : ''}.`;
 }
 
 function clearError() {
@@ -444,7 +477,6 @@ function runButton(running) {
   $('run').dataset.running = String(running);
   $('run-label').textContent = running ? 'Cancelar' : 'Executar teste';
   $('run-icon').setAttribute('href', running ? '#i-stop' : '#i-play');
-  $('run').setAttribute('aria-label', running ? 'Cancelar o cálculo em andamento' : 'Executar teste');
 }
 
 function panel(state, n, description) {
@@ -462,69 +494,9 @@ function evidence(text = '') {
   $('evidence').hidden = !text;
 }
 
-function blankMap(n, summary) {
-  $('cell-grid').replaceChildren();
-  $('cell-info').textContent = '';
-  $('map-n').textContent = 'N = ' + formatN(n);
-  $('map-summary').textContent = summary;
-  renderOrbitGeometry($('orbit-svg'), String(n), null);
-  $('orbit-tag').textContent = 'r = 8 · R_D';
-  $('orbit-summary').textContent = 'Calculando a trajetória modular nas órbitas...';
-}
-
-function renderMap(n, map) {
-  const grid = $('cell-grid');
-  grid.replaceChildren();
-  $('map-n').textContent = 'N = ' + formatN(n);
-  if (map.cells.length === 0) {
-    $('map-summary').textContent = 'Não há coeficientes internos para esta entrada.';
-    $('cell-info').textContent = '';
-    return;
-  }
-  const count = map.cells.length;
-  const total = formatN(map.total);
-  const active = map.cells.filter(c => c.value !== '0').length;
-  const scope = map.truncated
-    ? `Primeiras ${count} de ${total} células`
-    : count === 1 ? '1 célula de 1' : `${count} de ${total} células`;
-  const activity = active ? `${active} ${active === 1 ? 'ativa' : 'ativas'}` : 'todos os resíduos exibidos são zero';
-  $('map-summary').textContent = `${scope} · ${activity}.`;
-  let selected;
-  function select(button, cell) {
-    if (selected) {
-      selected.classList.remove('selected');
-      selected.setAttribute('aria-pressed', 'false');
-    }
-    selected = button;
-    button.classList.add('selected');
-    button.setAttribute('aria-pressed', 'true');
-    $('cell-info').textContent = `Célula ${cell.index} · resíduo ${formatN(cell.value)}${map.first?.index === cell.index ? ' · primeira ativa' : ''}`;
-  }
-  let initial;
-  const cells = document.createDocumentFragment();
-  for (const cell of map.cells) {
-    const button = document.createElement('button');
-    const first = map.first?.index === cell.index;
-    button.type = 'button';
-    button.className = 'cell';
-    if (cell.value !== '0') button.classList.add('active');
-    if (first) button.classList.add('first');
-    button.setAttribute('aria-label', `Célula ${cell.index}, resíduo ${formatN(cell.value)}${first ? ', primeira ativa' : ''}`);
-    button.setAttribute('aria-pressed', 'false');
-    button.textContent = cell.value.length > 4 ? cell.value.slice(0, 3) + '…' : cell.value;
-    button.title = button.getAttribute('aria-label');
-    button.addEventListener('click', () => select(button, cell));
-    button.addEventListener('focus', () => select(button, cell));
-    if (first || (!map.first && cell.index === 1)) initial = [button, cell];
-    cells.append(button);
-  }
-  grid.append(cells);
-  if (initial) select(...initial);
-}
-
 function methodLabel(result) {
   if (result.reason === 'mr64') return 'Miller–Rabin · 64 bits';
-  if (result.reason === 'mr32') return 'Miller–Rabin · bases aleatórias';
+  if (result.reason === 'mr32') return 'Miller–Rabin · 32 bases';
   if (result.reason === 'miller_bach_grh' || result.reason === 'grh_witness' || result.reason === 'grh_divisor') return 'Miller–Bach · GRH';
   if (result.reason === 'lucas_lehmer') return 'Lucas–Lehmer';
   if (result.reason === 'fast_small') return 'Verificação direta';
@@ -536,26 +508,317 @@ function methodLabel(result) {
   return methods[result.method] ?? 'Autômato Primo';
 }
 
-function showResult(result) {
-  const { status, n, details, map } = result;
-  panel(status, n, details);
+function buildLabStages(result) {
+  const n = BigInt(result.n);
+  const map = result.map;
+  const s1Found = map?.first && n % BigInt(map.first.index) === 0n && BigInt(map.first.index) < n;
+  const r8 = result.orbits?.r8;
+  const rd = result.orbits?.rd;
+  const r8Hit = r8?.status === 'composite';
+  const rdHit = rd?.status === 'composite';
+
+  const s1 = {
+    num: 'CAMADA 1', name: 'Janela de Pascal (1..48)',
+    status: s1Found ? 'hit' : (n < 2n ? 'skip' : 'pass'),
+    badge: s1Found ? `Divisor ${map.first.index}!` : (n < 2n ? '—' : 'Silêncio (0)'),
+    body: s1Found ? `Célula k = ${map.first.index} revelou o resíduo ${formatShort(map.first.value)}.` : 'Todas as 48 células visíveis zeraram.',
+  };
+  const s2 = {
+    num: 'CAMADA 2', name: 'Anel r = 8 · ℤ_N[√2]',
+    status: r8Hit ? 'hit' : (!r8 || r8.status === 'outside' ? 'skip' : 'pass'),
+    badge: r8Hit ? (r8.factor ? `MDC = ${formatShort(r8.factor)}` : 'Defeito!') : (!r8 || r8.status === 'outside' ? '—' : 'Silêncio (0,0)'),
+    body: r8Hit ? (r8.factor ? `Defeito quebrou simetria e MDC extraiu ${formatShort(r8.factor)}.` : 'Resíduo não nulo em ℤ_N[√2] prova que N é composto.')
+      : (!r8 || r8.status === 'outside' ? 'Requer N ímpar ≥ 3.' : `Alvo atingido (k mod 8 = ${r8.orbit?.kMod8 ?? 0}).`),
+  };
+  const s3 = {
+    num: 'CAMADA 3', name: 'Anel Ortogonal R_D',
+    status: !rd ? 'skip' : (rdHit ? 'hit' : 'pass'),
+    badge: !rd ? 'Poupada' : (rdHit ? `Pego! D=${rd.d ?? '?'}` : `Silêncio D=${rd.d ?? '?'}`),
+    body: !rd ? 'Poupada: camada anterior decidiu.' : (rdHit ? `X^N ≢ 1 − X falhou com D = ${rd.d ?? '?'} (Jacobi −1).` : `Sobreviveu à checagem anti-Carmichael (D = ${rd.d ?? '?'}).`),
+  };
+  const s4Done = !r8Hit && !rdHit && n >= 2n && (n === 2n || n % 2n !== 0n);
+  const s4 = {
+    num: 'CAMADA 4', name: !s4Done ? (methods[result.method] ?? 'Validação final') : methodLabel(result),
+    status: !s4Done ? 'skip' : (result.status === 'composite' ? 'hit' : 'pass'),
+    badge: !s4Done ? 'Poupada' : (result.status === 'composite' ? 'Composto' : 'Validado'),
+    body: !s4Done ? 'Poupada: camada anterior decidiu.' : (result.reason === 'congruencias_ciclotomicas' ? `Anel Φ_${result.r} validado (${result.workers ?? 1} núcleo(s)).` : result.details),
+  };
+  return [s1, s2, s3, s4];
+}
+
+function paintLabStageCards(stages, activeIdx = -1, pct4 = 100) {
+  $('lab-pipeline').innerHTML = stages.map((st, idx) => {
+    const isCurrent = idx === activeIdx;
+    const isPending = activeIdx >= 0 && idx > activeIdx;
+    const shown = isCurrent ? 'running' : (isPending ? 'pending' : st.status);
+    const badge = isCurrent ? 'Executando…' : (isPending ? 'Aguardando' : st.badge);
+    const bar = (idx === 3 && isCurrent)
+      ? `<div class="progress-track" style="height:4px;margin-top:4px"><div style="width:${Math.round(pct4)}%"></div></div>`
+      : '';
+    const desc = isCurrent ? 'Executando esta etapa agora…' : (isPending ? 'Na fila do pipeline…' : st.body);
+    return `<div class="pipe-card ${isCurrent ? 'is-running' : (shown === 'hit' ? 'is-hit' : '')} ${isPending ? 'is-pending' : ''}">
+      <div class="pipe-head"><span class="pipe-num">${st.num}</span><span class="pipe-badge ${shown}">${badge}</span></div>
+      <strong>${st.name}</strong>
+      <p>${desc}</p>${bar}
+    </div>`;
+  }).join('');
+}
+
+function renderLabRadarSvg(result, animState = null) {
+  const svg = $('orbit-svg');
+  if (!svg) return;
+  const r8 = result.orbits?.r8;
+  const rd = result.orbits?.rd;
+  const r8Hit = r8?.status === 'composite';
+  const rdHit = rd?.status === 'composite';
+  const cx1 = 145, cy1 = 126, R = 74, cx2 = 415, cy2 = 126;
+  const isAnim = animState !== null;
+  const phase = isAnim ? animState.phase : 4;
+  const p = isAnim ? animState.phasePct : 1;
+  const kMod8 = r8?.orbit?.kMod8 ?? 0;
+
+  let out = `<text x="${cx1}" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#f0f1ee">Anel r = 8 · ℤ_N[√2]</text>`;
+  out += `<circle cx="${cx1}" cy="${cy1}" r="${R}" fill="none" stroke="#2b2f30" stroke-width="1.5" />`;
+  for (let i = 0; i < 8; i++) {
+    const ang = i * (Math.PI * 2 / 8) - Math.PI / 2;
+    const hitT = r8 && kMod8 === i && phase >= 2;
+    out += `<circle cx="${(cx1 + Math.cos(ang) * R).toFixed(1)}" cy="${(cy1 + Math.sin(ang) * R).toFixed(1)}" r="${hitT ? 7 : 4}" fill="${hitT ? '#86e391' : '#141719'}" stroke="${hitT ? '#86e391' : '#383f41'}" stroke-width="1.5" />`;
+  }
+
+  if (phase === 1) {
+    out += `<text x="${cx1}" y="${cy1 + 4}" text-anchor="middle" font-size="12" fill="#9ea5a0">Aguardando</text>`;
+    out += `<text x="${cx1}" y="226" text-anchor="middle" font-size="12" fill="#9ea5a0">Aguardando Pascal</text>`;
+  } else if (phase === 2 && r8 && r8.status !== 'outside') {
+    const tAng = kMod8 * (Math.PI * 2 / 8) - Math.PI / 2;
+    const finalAng = r8Hit ? tAng + 0.95 : tAng;
+    const curAng = finalAng - (1 - p) * (1.65 * Math.PI * 2);
+    const px = cx1 + Math.cos(curAng) * (R - 4), py = cy1 + Math.sin(curAng) * (R - 4);
+    const col = r8Hit && p > 0.78 ? '#eec18b' : '#c2f780';
+    out += `<line x1="${cx1}" y1="${cy1}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${col}" stroke-width="2.5" stroke-linecap="round" />`;
+    out += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="7" fill="${col}" /><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="13" fill="${col}" opacity="0.22" />`;
+    out += `<circle cx="${cx1}" cy="${cy1}" r="4" fill="#f0f1ee" />`;
+    out += `<text x="${cx1}" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="${col}">Girando órbita r = 8 (${Math.round(p * 100)}%)</text>`;
+  } else if (r8 && r8.status !== 'outside') {
+    const tAng = kMod8 * (Math.PI * 2 / 8) - Math.PI / 2;
+    out += `<line x1="${cx1}" y1="${cy1}" x2="${(cx1 + Math.cos(tAng) * (R - 10)).toFixed(1)}" y2="${(cy1 + Math.sin(tAng) * (R - 10)).toFixed(1)}" stroke="#86e391" stroke-width="2.5" stroke-linecap="round" />`;
+    if (r8Hit) {
+      const dAng = tAng + 0.95;
+      const dx = cx1 + Math.cos(dAng) * (R - 6), dy = cy1 + Math.sin(dAng) * (R - 6);
+      out += `<line x1="${cx1}" y1="${cy1}" x2="${dx.toFixed(1)}" y2="${dy.toFixed(1)}" stroke="#eec18b" stroke-width="2.5" stroke-dasharray="5 3" />`;
+      out += `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="5.5" fill="#eec18b" />`;
+    }
+    out += `<circle cx="${cx1}" cy="${cy1}" r="4" fill="#f0f1ee" />`;
+    out += `<text x="${cx1}" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="${r8Hit ? '#eec18b' : '#86e391'}">${r8Hit ? (r8.factor ? `MDC extraiu ${formatShort(r8.factor)}!` : 'Defeito! Composto') : 'Silêncio (0, 0)'}</text>`;
+  } else {
+    out += `<text x="${cx1}" y="226" text-anchor="middle" font-size="12" fill="#9ea5a0">Fora do domínio</text>`;
+  }
+
+  out += `<line x1="226" y1="${cy1}" x2="334" y2="${cy1}" stroke="#2b2f30" stroke-width="1.5" stroke-dasharray="5 5" />`;
+  if (phase === 3 && p < 0.32 && rd) {
+    const bx = 226 + (334 - 226) * (p / 0.32);
+    out += `<circle cx="${bx.toFixed(1)}" cy="${cy1}" r="5.5" fill="#c2f780" />`;
+  }
+
+  out += `<text x="${cx2}" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="#f0f1ee">Anel Ortogonal R_D ${result.reason === 'congruencias_ciclotomicas' ? '+ Φᵣ' : ''}</text>`;
+  out += `<circle cx="${cx2}" cy="${cy2}" r="${R}" fill="none" stroke="#2b2f30" stroke-width="1.5" />`;
+  out += `<ellipse cx="${cx2}" cy="${cy2}" rx="${R}" ry="36" fill="none" stroke="${rdHit && phase >= 3 ? '#eec18b' : '#c2f780'}" stroke-width="1.5" opacity="0.6" />`;
+  out += `<ellipse cx="${cx2}" cy="${cy2}" rx="36" ry="${R}" fill="none" stroke="#2b2f30" stroke-width="1.2" opacity="0.6" />`;
+
+  if (phase < 3) {
+    out += `<text x="${cx2}" y="${cy2 + 4}" text-anchor="middle" font-size="12" fill="#9ea5a0">${!rd && phase >= 3 ? 'Poupada' : 'Em espera'}</text>`;
+    out += `<text x="${cx2}" y="226" text-anchor="middle" font-size="12" fill="#9ea5a0">${phase === 1 ? '—' : 'Aguardando r = 8'}</text>`;
+  } else if (phase === 3 && rd) {
+    const orbP = Math.max(0, (p - 0.2) / 0.8);
+    const a1 = orbP * Math.PI * 2.2;
+    const a2 = rdHit ? -orbP * Math.PI * 1.45 + 1.2 : -orbP * Math.PI * 2.2;
+    out += `<circle cx="${(cx2 + Math.cos(a1) * R).toFixed(1)}" cy="${(cy2 + Math.sin(a1) * 36).toFixed(1)}" r="6" fill="#c2f780" />`;
+    out += `<circle cx="${(cx2 + Math.cos(a2) * R).toFixed(1)}" cy="${(cy2 + Math.sin(a2) * 36).toFixed(1)}" r="6" fill="${rdHit && orbP > 0.7 ? '#eec18b' : '#86e391'}" />`;
+    out += `<circle cx="${cx2}" cy="${cy2}" r="4" fill="#f0f1ee" />`;
+    out += `<text x="${cx2}" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="#c2f780">Testando R_D (D = ${rd.d ?? '?'}) · ${Math.round(orbP * 100)}%</text>`;
+  } else if (phase === 4 && isAnim && animState.showStage4Ring) {
+    const circ = 2 * Math.PI * 46;
+    out += `<circle cx="${cx2}" cy="${cy2}" r="46" fill="#141719" stroke="#2b2f30" stroke-width="4" />`;
+    out += `<circle cx="${cx2}" cy="${cy2}" r="46" fill="none" stroke="#86e391" stroke-width="4.5" stroke-dasharray="${(circ * p).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 ${cx2} ${cy2})" />`;
+    out += `<text x="${cx2}" y="${cy2 + 4}" text-anchor="middle" font-size="13" font-weight="700" fill="#86e391">${Math.round(p * 100)}%</text>`;
+    out += `<text x="${cx2}" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="#86e391">Certificando Camada 4…</text>`;
+  } else {
+    if (rd) {
+      out += `<line x1="${cx2}" y1="${cy2}" x2="${(cx2 + R * 0.68).toFixed(1)}" y2="${cy2 - 22}" stroke="#86e391" stroke-width="2.2" />`;
+      out += `<circle cx="${(cx2 + R * 0.68).toFixed(1)}" cy="${cy2 - 22}" r="5" fill="#86e391" />`;
+      if (rdHit) {
+        out += `<line x1="${cx2}" y1="${cy2}" x2="${(cx2 - R * 0.56).toFixed(1)}" y2="${cy2 + 34}" stroke="#eec18b" stroke-width="2.5" stroke-dasharray="5 3" />`;
+        out += `<circle cx="${(cx2 - R * 0.56).toFixed(1)}" cy="${cy2 + 34}" r="6" fill="#eec18b" />`;
+      }
+    }
+    out += `<circle cx="${cx2}" cy="${cy2}" r="4" fill="#f0f1ee" />`;
+    out += `<text x="${cx2}" y="226" text-anchor="middle" font-size="12" font-weight="600" fill="${rd ? (rdHit ? '#eec18b' : '#86e391') : '#9ea5a0'}">${!rd ? 'Poupada (pego em r=8)' : rdHit ? `D=${rd.d ?? '?'} · Composto!` : `D=${rd.d ?? '?'} · Silêncio (0,0)`}</text>`;
+  }
+  svg.innerHTML = out;
+}
+
+function createCellButtons(map) {
+  const grid = $('cell-grid');
+  grid.replaceChildren();
+  const list = [];
+  for (const cell of map.cells) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cell';
+    btn.textContent = '·';
+    btn.addEventListener('click', () => {
+      $('cell-info').textContent = `Célula k = ${cell.index} · resíduo = ${formatN(cell.value)}${map.first?.index === cell.index ? ' · primeira ativa' : ''}`;
+    });
+    grid.append(btn);
+    list.push({ btn, cell });
+  }
+  return list;
+}
+
+function revealCell(item, isFirst, isCursor) {
+  const { btn, cell } = item;
+  const active = cell.value !== '0';
+  btn.textContent = cell.value.length > 4 ? cell.value.slice(0, 3) + '…' : cell.value;
+  btn.classList.toggle('cell-cursor', isCursor);
+  btn.classList.toggle('active', active);
+  btn.classList.toggle('first', isFirst);
+}
+
+function finalizePrimality(res) {
+  labReplay = null;
+  $('lab-skip-anim').hidden = true;
+  $('lab-progress-wrap').hidden = true;
+  const { result, stages, cellButtons } = res;
+  panel(result.status, result.n, result.details);
   evidence();
-  if (status === 'composite') {
-    const value = BigInt(n);
-    const candidate = BigInt(map.first?.index ?? result.factor ?? 0);
+  if (result.status === 'composite') {
+    const value = BigInt(result.n);
+    const candidate = BigInt(result.map?.first?.index ?? result.factor ?? 0);
     if (candidate > 1n && candidate < value && value % candidate === 0n) {
-      evidence(`${formatN(n)} = ${formatN(candidate)} × ${formatN(value / candidate)}`);
+      evidence(`${formatShort(result.n)} = ${formatShort(candidate)} × ${formatShort(value / candidate)}`);
     }
   }
-  $('duration').textContent = duration(result.elapsed);
+  $('duration').textContent = `Cálculo real: ${duration(result.elapsed)}`;
   $('result-method').textContent = methodLabel(result);
-  renderMap(n, map);
-  renderOrbitGeometry($('orbit-svg'), n, result);
+  $('map-n').textContent = 'N = ' + formatShort(result.n);
+  const act = result.map.cells.filter(c => c.value !== '0').length;
+  $('map-summary').textContent = result.map.cells.length === 0
+    ? 'Sem coeficientes internos para esta entrada.'
+    : act ? `${act} célula(s) ativa(s) · primeira: k = ${result.map.first.index}.`
+      : 'Todos os resíduos exibidos (1..48) são zero.';
+  for (const item of cellButtons) revealCell(item, result.map.first?.index === item.cell.index, false);
+  if (cellButtons.length > 0) {
+    const fc = result.map.first ?? result.map.cells[0];
+    $('cell-info').textContent = `Célula k = ${fc.index} · resíduo = ${formatN(fc.value)}${result.map.first ? ' · primeira ativa' : ''}`;
+  }
+  paintLabStageCards(stages, -1, 100);
   const tagParts = ['r = 8'];
-  if (result.orbits?.rd?.d) tagParts.push(`R_D (D=${result.orbits.rd.d})`);
+  if (result.orbits?.rd?.d) tagParts.push(`D = ${result.orbits.rd.d}`);
   if (result.r && result.r !== 8) tagParts.push(result.reason === 'congruencias_ciclotomicas' ? `Φ_${result.r}` : `r = ${result.r}`);
   $('orbit-tag').textContent = tagParts.join(' · ');
-  $('orbit-summary').textContent = result.orbits?.details || details;
+  $('orbit-summary').textContent = result.orbits?.details || result.details;
+  renderLabRadarSvg(result, null);
+}
+
+function tickLabReplay(dt) {
+  const rp = labReplay;
+  if (!rp) return;
+  rp.elapsed += dt;
+  const { result, stages, cellButtons } = rp.res;
+  const D1 = cellButtons.length > 0 ? 1.85 : 0.35;
+  const D2 = (result.orbits?.r8 && result.orbits.r8.status !== 'outside') ? 1.6 : 0.3;
+  const D3 = result.orbits?.rd ? 1.6 : 0;
+  const D4 = (!result.orbits?.rd && result.orbits?.r8?.status === 'composite') || result.orbits?.rd?.status === 'composite' || BigInt(result.n) < 3n || BigInt(result.n) % 2n === 0n ? 0 : 1.1;
+  const total = D1 + D2 + D3 + D4;
+  const e = rp.elapsed;
+  const pct = Math.min(100, (e / Math.max(0.1, total)) * 100);
+  $('lab-progress-bar').style.width = pct.toFixed(1) + '%';
+  $('lab-progress-pct').textContent = Math.round(pct) + '%';
+
+  if (e >= total) { finalizePrimality(rp.res); return; }
+
+  if (e < D1) {
+    const p1 = Math.min(1, e / D1);
+    const rev = Math.min(cellButtons.length, Math.floor(p1 * cellButtons.length) + 1);
+    $('lab-progress-label').textContent = `Camada 1/4 · Varrendo linha de Pascal (k = ${Math.max(1, rev)} de ${cellButtons.length})…`;
+    $('verdict').textContent = 'Analisando Camada 1…';
+    $('result-description').textContent = `Observando C(N, k) mod N de k = 1 até ${cellButtons.length}.`;
+    if (rp.lastIdx !== rev - 1) {
+      for (let i = Math.max(0, rp.lastIdx); i < rev; i++) {
+        const it = cellButtons[i];
+        if (!it) continue;
+        revealCell(it, result.map.first?.index === it.cell.index, i === rev - 1);
+        if (it.cell.value !== '0') {
+          it.btn.classList.remove('cell-flash'); void it.btn.offsetWidth; it.btn.classList.add('cell-flash');
+        }
+      }
+      if (rev > 0) {
+        const fc = cellButtons[rev - 1].cell;
+        $('cell-info').textContent = `Varrendo k = ${fc.index} · resíduo = ${formatN(fc.value)}`;
+      }
+      rp.lastIdx = rev - 1;
+    }
+    paintLabStageCards(stages, 0, 0);
+    renderLabRadarSvg(result, { phase: 1, phasePct: p1, showStage4Ring: false });
+  } else if (e < D1 + D2) {
+    if (!rp.cellsDone) {
+      rp.cellsDone = true;
+      for (const it of cellButtons) revealCell(it, result.map.first?.index === it.cell.index, false);
+    }
+    const p2 = Math.min(1, (e - D1) / D2);
+    $('lab-progress-label').textContent = 'Camada 2/4 · Girando órbita r = 8 em ℤ_N[√2]…';
+    $('verdict').textContent = 'Analisando Camada 2 (r = 8)…';
+    $('result-description').textContent = 'Executando exponenciação rápida e checando MDC sobre o resíduo.';
+    paintLabStageCards(stages, 1, 0);
+    renderLabRadarSvg(result, { phase: 2, phasePct: p2, showStage4Ring: false });
+  } else if (D3 > 0 && e < D1 + D2 + D3) {
+    const p3 = Math.min(1, (e - D1 - D2) / D3);
+    $('lab-progress-label').textContent = `Camada 3/4 · Testando anel ortogonal R_D (D = ${result.orbits.rd.d})…`;
+    $('verdict').textContent = 'Analisando Camada 3 (R_D)…';
+    $('result-description').textContent = 'r = 8 silenciou — conferindo conjugação X^N ≡ 1 − X anti-Carmichael.';
+    paintLabStageCards(stages, 2, 0);
+    renderLabRadarSvg(result, { phase: 3, phasePct: p3, showStage4Ring: false });
+  } else {
+    const p4 = Math.min(1, (e - D1 - D2 - D3) / Math.max(0.1, D4));
+    $('lab-progress-label').textContent = `Camada 4/4 · Certificação final (${Math.round(p4 * 100)}%)…`;
+    $('verdict').textContent = 'Certificando na Camada 4…';
+    $('result-description').textContent = 'Órbitas r = 8 e R_D silenciaram — concluindo a validação.';
+    paintLabStageCards(stages, 3, p4 * 100);
+    renderLabRadarSvg(result, { phase: 4, phasePct: p4, showStage4Ring: true });
+  }
+}
+
+function showResult(result) {
+  const stages = buildLabStages(result);
+  $('map-n').textContent = 'N = ' + formatShort(result.n);
+  const cellButtons = createCellButtons(result.map);
+  const res = { result, stages, cellButtons };
+  lastLabResult = res;
+
+  const shouldAnimate = $('lab-animate-toggle').checked && activeTab === 'primality' && (result.elapsed ?? 0) < 1200;
+  if (!shouldAnimate) {
+    finalizePrimality(res);
+  } else {
+    $('result-panel').dataset.state = 'running';
+    $('result-n').textContent = 'N = ' + formatShort(result.n);
+    $('duration').textContent = `Cálculo real: ${duration(result.elapsed)} · replay didático`;
+    $('result-method').textContent = methodLabel(result);
+    evidence();
+    $('lab-skip-anim').hidden = false;
+    $('lab-progress-wrap').hidden = false;
+    $('lab-progress-bar').style.width = '0%';
+    $('lab-progress-pct').textContent = '0%';
+    $('map-summary').textContent = 'Iniciando varredura animada das células…';
+    labReplay = { res, elapsed: 0, lastIdx: -1, cellsDone: false };
+  }
+}
+
+function saveAndPresentPrimality(result) {
+  showResult(result);
+  const earlier = history.findIndex(h => h.n === result.n && h.method === result.method);
+  if (earlier >= 0) history.splice(earlier, 1);
+  history.unshift(result);
+  history.splice(5);
+  showHistory();
 }
 
 function showHistory() {
@@ -569,7 +832,7 @@ function showHistory() {
     button.className = 'history-item';
     button.dataset.state = result.status;
     for (const [style, text] of [
-      ['n', formatN(result.n)], ['status', statusText[result.status]], ['meta', methodLabel(result) + ' · ' + duration(result.elapsed)],
+      ['n', formatShort(result.n)], ['status', statusText[result.status]], ['meta', methodLabel(result) + ' · ' + duration(result.elapsed)],
     ]) {
       const span = document.createElement('span');
       span.className = 'history-' + style;
@@ -610,16 +873,17 @@ function startPrimality() {
   evidence();
   $('duration').textContent = '…';
   $('result-method').textContent = methods[method];
-  blankMap(n, 'Aguardando os resíduos desta execução.');
+  $('lab-progress-wrap').hidden = true;
+  $('lab-skip-anim').hidden = true;
   runButton(true);
   clock = setInterval(() => {
     if (activeJob?.kind === 'primality') $('duration').textContent = duration(performance.now() - activeJob.started);
-  }, 500);
+  }, 400);
   try {
     const useMultiWorker = ['ciclotomico', 'reciprocos', 'aks', 'sinais'].includes(method);
     ensureWorker().postMessage({ id, task: useMultiWorker ? 'poly_prepare' : 'primality', n, method });
   } catch {
-    stopActive('error', 'O navegador não conseguiu iniciar o cálculo local. Nenhum veredito foi emitido.', true);
+    stopActive('error', 'O navegador não conseguiu iniciar o cálculo local.', true);
   }
 }
 
@@ -630,14 +894,12 @@ form.addEventListener('submit', event => {
 });
 input.addEventListener('input', () => {
   clearError();
-  try {
-    syncPresets(parseInteger(input.value.replace(/^\s*−/, '-')));
-  } catch {
-    syncPresets(null);
-  }
+  try { syncPresets(parseInteger(input.value.replace(/^\s*−/, '-'))); } catch { syncPresets(null); }
   updateHint();
 });
 methodSelect.addEventListener('change', updateHint);
+$('lab-skip-anim').addEventListener('click', () => { if (lastLabResult) finalizePrimality(lastLabResult); });
+$('lab-animate-toggle').addEventListener('change', e => { if (!e.target.checked && lastLabResult && labReplay) finalizePrimality(lastLabResult); });
 $('switch-fast').addEventListener('click', () => {
   if (activeJob?.kind !== 'primality') return;
   input.value = formatN(activeJob.n);
@@ -650,40 +912,144 @@ presetButtons.forEach(button => button.addEventListener('click', () => {
   updateHint();
   startPrimality();
 }));
-$('clear-history').addEventListener('click', () => {
-  history.length = 0;
-  showHistory();
-});
+$('clear-history').addEventListener('click', () => { history.length = 0; showHistory(); });
 
-/* ==================== ABA 2: LABORATÓRIO RSA & SHOR ==================== */
+/* ==================== ABA 3: RSA & SHOR (3 CENÁRIOS + WEBGPU) ==================== */
+const SCENARIOS = {
+  qft: {
+    desc: 'Chaves pequenas (<b>N ≤ 1.023</b>) onde o navegador simula as amplitudes complexas exatas da <b>Transformada Quântica de Fourier (QFT)</b> — além do caso <b>1.022.117</b> em BSGS/Órbita.',
+    honesty: '<strong>Transparência científica:</strong> até N ≤ 1.023 a QFT é simulada em amplitudes exatas neste navegador. Acima disso, o motor alterna para BSGS, Órbitas R_D ou SIQS.',
+    presets: [
+      { label: '15 (3×5)', p: '3', q: '5' },
+      { label: '35 (5×7)', p: '5', q: '7' },
+      { label: '143 (11×13)', p: '11', q: '13' },
+      { label: '221 (13×17)', p: '13', q: '17' },
+      { label: '1.022.117 (20b)', p: '1009', q: '1013' },
+      { label: '↻ Sortear QFT', tier: 'quantum' },
+    ],
+  },
+  orbit: {
+    desc: 'Chaves de <b>256, 512, 1.024 e até 2.048 bits</b> geradas com <b>p + 1 suave</b>. A Escada de Órbitas R_D (<b>Williams p+1 em Web Workers paralelos</b>) quebra todas elas em milissegundos!',
+    honesty: '<strong>Aviso didático essencial:</strong> a quebra de 1.024 e 2.048 bits em milissegundos explora uma <em>fraqueza estrutural de geração de primos</em> (p + 1 suave). Chaves RSA reais aleatórias não caem nesse atalho.',
+    presets: [
+      { label: 'Órbita 256b', tier: 'weak_pp1_256' },
+      { label: 'Órbita 512b', tier: 'weak_pp1_512' },
+      { label: 'Órbita 1024b', tier: 'weak_pp1_1024' },
+      { label: 'Órbita 2048b', tier: 'weak_pp1_2048' },
+      { label: '↻ Sortear Órbita 1024b', tier: 'weak_pp1_1024', isRand: true },
+    ],
+  },
+  strong: {
+    desc: 'Semiprimos <b>aleatórios fortes</b> equilibrados (sem fraqueza em p ± 1). Chaves de <b>64 a 212 bits</b> são fatoradas ao vivo no navegador pelo <b>SIQS Híbrido (WebGPU + Wasm SIMD)</b>; <b>256–1.024 bits</b> mostram a taxa real de pol./s e a barreira subexponencial.',
+    honesty: '<strong>Transparência científica:</strong> nenhuma órbita curta quebra RSA aleatório forte de 512–1.024 bits em milissegundos (o recorde acadêmico geral é 829 bits com milhares de anos-CPU em cluster). Aqui o crivo inicia de verdade e pode ser cancelado a qualquer momento.',
+    presets: [
+      { label: '64b (Chunks)', tier: '64' },
+      { label: '128b (SIQS)', tier: '128' },
+      { label: '160b (SIQS)', tier: '160' },
+      { label: '212b (SIQS)', tier: '212' },
+      { label: '240b (SIQS)', tier: '240' },
+      { label: '255b (CUDA 4,0s)', p: '181419717190531077830790449160098895241', q: '182243408582437247025450542797288288189' },
+      { label: '512b (fronteira)', tier: '512' },
+      { label: '1024b (fronteira)', tier: '1024' },
+      { label: '↻ Sortear forte 1024b', tier: '1024', isRand: true },
+    ],
+  },
+};
+
+function renderFlowBar(stageDone) {
+  const nodes = [
+    { k: '1. Primos (p, q)', s: 'Validados' },
+    { k: '2. Chave Pública', s: currentRsa ? `${currentRsa.bits} bits` : '—' },
+    { k: '3. Blocos + Salt', s: currentRsa ? (currentRsa.mode === 'packed' ? `${currentRsa.cipherBlocks.length} bl. + ${currentRsa.saltBytes}B` : 'Didático') : '—' },
+    { k: '4. Motor de Ataque', s: stageDone >= 4 ? 'Concluído' : 'Aguardando' },
+    { k: '5. Chave d & Msg', s: stageDone >= 5 ? 'Destrancada!' : 'Trancada' },
+  ];
+  $('shor-flow-bar').innerHTML = nodes.map((nd, idx) =>
+    `<div class="flow-node ${idx < stageDone ? 'is-done' : ''}"><strong>${nd.k}</strong><span>${nd.s}</span></div>`
+  ).join('');
+  const badge = $('shor-flow-badge');
+  badge.textContent = stageDone >= 5 ? 'Cadeado quebrado!' : 'Cadeado trancado';
+  badge.style.color = stageDone >= 5 ? 'var(--ok)' : 'var(--lime)';
+  badge.style.background = stageDone >= 5 ? 'rgba(134,227,145,.15)' : 'rgba(194,247,128,.14)';
+}
+
+function setScenario(name, loadIdx = 0) {
+  activeScenario = name;
+  const sc = SCENARIOS[name];
+  $('scenario-desc').innerHTML = sc.desc;
+  $('shor-honesty-note').innerHTML = sc.honesty;
+  document.querySelectorAll('.scen-tab').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.scenario === name);
+  });
+  const wrap = $('scenario-presets');
+  wrap.replaceChildren();
+  sc.presets.forEach((pr, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-pill' + (pr.isRand || pr.label.startsWith('↻') ? ' is-rand' : '');
+    btn.textContent = pr.label;
+    const applyPreset = () => {
+      wrap.querySelectorAll('.preset-pill').forEach(b => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      if (pr.p && pr.q) {
+        $('rsa-p').value = formatN(pr.p);
+        $('rsa-q').value = formatN(pr.q);
+        refreshRsaLock(true);
+      } else {
+        const orig = btn.textContent;
+        btn.textContent = 'Gerando…';
+        btn.disabled = true;
+        setTimeout(() => {
+          try {
+            const pair = generateRsaPair(pr.tier);
+            $('rsa-p').value = formatN(pair.p);
+            $('rsa-q').value = formatN(pair.q);
+            refreshRsaLock(true);
+          } finally {
+            btn.textContent = orig;
+            btn.disabled = false;
+          }
+        }, 16);
+      }
+    };
+    btn.addEventListener('click', applyPreset);
+    if (idx === loadIdx) {
+      btn.classList.add('is-active');
+      if (pr.p && pr.q) {
+        $('rsa-p').value = formatN(pr.p);
+        $('rsa-q').value = formatN(pr.q);
+        refreshRsaLock(true);
+      } else {
+        const pair = generateRsaPair(pr.tier);
+        $('rsa-p').value = formatN(pair.p);
+        $('rsa-q').value = formatN(pair.q);
+        refreshRsaLock(true);
+      }
+    }
+    wrap.append(btn);
+  });
+}
+
 function updateShorHint() {
   const mode = $('shor-mode').value;
   $('shor-hint').textContent = mode === 'quantico'
-    ? 'Simula o vetor de estado completo da QFT (exige memória O(N²), disponível até N = 1.023).'
+    ? 'Simula o vetor de estado completo da QFT (disponível até N = 1.023).'
     : mode === 'emulador'
-      ? 'Usa tabela Baby-Step Giant-Step na memória para encontrar o período até 40 bits.'
+      ? 'Usa tabela Baby-Step Giant-Step em memória até 40 bits.'
       : mode === 'chunks'
-        ? 'Processa blocos sequenciais com memória constante O(1) (0 KB de tabela): ótimo até ~72 bits.'
+        ? 'Processa blocos sequenciais com memória constante O(1) até ~72 bits.'
         : mode === 'orbita'
-          ? 'Executa a Escada de Órbitas (r = 8 × R_D) + Williams p+1 (estágios 1+2 no anel R_D) e Pollard p−1 em paralelo: quebra chaves 256–1024+ bits p±1 suaves em milissegundos.'
+          ? 'Escada R_D + Williams p+1 e Pollard p−1 em paralelo: quebra 256–2.048 bits p±1 suaves em milissegundos.'
           : mode === 'mpqs'
-            ? 'Pré-golpe em Órbita R_D + SIQS Wasm SIMD 128-bit paralelo em múltiplos núcleos.'
-            : 'Escolhe automaticamente: QFT (≤ 10b), BSGS (≤ 34b), Chunks (≤ 72b), Pré-golpe em Órbitas R_D (milissegundos em p±1/defeito até 1024+ bits) e SIQS Wasm SIMD.';
-}
-
-function syncRsaPresets(pStr, qStr) {
-  const key = `${pStr},${qStr}`;
-  const rev = `${qStr},${pStr}`;
-  for (const btn of rsaPresetButtons) {
-    btn.setAttribute('aria-pressed', String(btn.dataset.rsa === key || btn.dataset.rsa === rev));
-  }
+            ? 'Crivo SIQS Híbrido: GPU WebGPU (WGSL compute shader) + CPU Web Workers Wasm SIMD.'
+            : 'Roteamento automático: QFT (≤ 10b), BSGS (≤ 34b), Chunks (≤ 72b), Órbitas R_D (até 2.048b suaves) e SIQS Híbrido (WebGPU + Wasm SIMD).';
 }
 
 function renderSecretState() {
   if (!currentRsa) return;
   const out = $('rsa-private-out');
   if (secretVisible) {
-    out.textContent = `p = ${formatN(currentRsa.p)} · q = ${formatN(currentRsa.q)} · d = ${formatN(currentRsa.d)}`;
+    out.textContent = `p = ${formatShort(currentRsa.p)} · q = ${formatShort(currentRsa.q)} · d = ${formatShort(currentRsa.d)}`;
     out.classList.remove('muted-val');
     $('toggle-secret').textContent = 'Ocultar segredo';
   } else {
@@ -695,15 +1061,16 @@ function renderSecretState() {
 
 function resetShorPendingState(n) {
   abortActive();
-  shorPanel('outside', n, 'Cadeado fechado', 'Pacote cifrado pronto. Clique em “Quebrar com Shor” para iniciar o ataque e tentar recuperar a mensagem.', 'lock');
+  shorPanel('outside', n, 'Cadeado fechado', 'Pacote cifrado pronto. Clique em “Quebrar com Shor” para iniciar o ataque.', 'lock');
   $('shor-duration').textContent = '—';
   $('shor-factors').hidden = true;
   $('shor-unlocked').hidden = true;
   $('shor-method-out').textContent = 'Aguardando ataque';
-  $('shor-vis-tag').textContent = `N = ${formatN(n)}`;
-  $('shor-vis-summary').textContent = 'O gráfico será preenchido quando você executar o ataque em “Quebrar com Shor”.';
+  $('shor-vis-tag').textContent = `N = ${formatShort(n)}`;
+  $('shor-vis-summary').textContent = 'O gráfico será preenchido ao iniciar o ataque.';
   $('shor-vis-info').textContent = 'Segredo protegido até o início do ataque.';
   $('shor-steps').replaceChildren();
+  renderFlowBar(3);
   drawShorVisual(null);
 }
 
@@ -717,15 +1084,15 @@ function refreshRsaLock(resetAttackView = true) {
     const msg = $('rsa-msg').value || 'RSA';
     const enc = encryptTextRsa(msg, key.n, key.e);
     currentRsa = { ...key, message: msg, ...enc };
-    syncRsaPresets(key.p, key.q);
-    $('rsa-public-out').textContent = `N = ${formatN(key.n)} (${key.bits} bits) · e = ${formatN(key.e)}`;
-    const preview = enc.cipherBlocks.slice(0, 12).map(formatN).join(', ');
-    $('rsa-cipher-out').textContent = enc.cipherBlocks.length > 0
-      ? `[${preview}${enc.cipherBlocks.length > 12 ? ', …' : ''}]`
-      : '—';
+    $('rsa-public-out').textContent = `N = ${formatShort(key.n)} (${key.bits} bits · ${key.n.length} díg.) · e = ${formatN(key.e)}`;
+    const preview = enc.cipherBlocks.slice(0, 6).map(formatShort).join(', ');
+    $('rsa-cipher-out').textContent = enc.cipherBlocks.length > 0 ? `[${preview}${enc.cipherBlocks.length > 6 ? ', …' : ''}]` : '—';
     $('rsa-cipher-meta').textContent = enc.mode === 'packed'
-      ? `${enc.cipherBlocks.length} ${enc.cipherBlocks.length === 1 ? 'bloco' : 'blocos'} · até ${enc.blockBytes} B/bloco + salt ${enc.saltBytes}B`
-      : `${enc.cipherBlocks.length} ${enc.cipherBlocks.length === 1 ? 'bloco' : 'blocos'} · didático (1 B/bloco, sem padding)`;
+      ? `${enc.cipherBlocks.length} bl. · até ${enc.blockBytes}B + salt ${enc.saltBytes}B`
+      : `${enc.cipherBlocks.length} bl. · didático (1B/bloco)`;
+    $('rsa-pack-anatomy').innerHTML = enc.mode === 'packed'
+      ? `<span class="pk-hdr">0x01</span><span class="pk-salt">salt ${enc.saltBytes}B aleatório</span><span class="pk-body">UTF-8 (${new TextEncoder().encode(msg).length}B)</span>`
+      : `<span class="pk-warn">1 byte/bloco (N pequeno · sem salt)</span>`;
     renderSecretState();
     $('shor-n').value = formatN(key.n);
     if (resetAttackView) resetShorPendingState(key.n);
@@ -744,7 +1111,7 @@ function shorRunButton(running) {
 function shorPanel(state, n, verdictText, desc, iconName) {
   $('shor-result-panel').dataset.state = state;
   $('shor-result-panel').setAttribute('aria-busy', String(state === 'running'));
-  $('shor-result-n').textContent = 'N = ' + formatN(n);
+  $('shor-result-n').textContent = `N = ${formatShort(n)} (${BigInt(n).toString(2).length} bits)`;
   $('shor-verdict').textContent = verdictText;
   $('shor-description').textContent = desc;
   $('shor-result-icon').setAttribute('href', '#i-' + iconName);
@@ -762,43 +1129,27 @@ function drawShorVisual(visual) {
   canvas.height = Math.round(bounds.height * dpr);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const padX = Math.round(14 * dpr);
-  const padTop = Math.round(14 * dpr);
-  const padBottom = Math.round(18 * dpr);
-  const plotW = canvas.width - 2 * padX;
-  const plotH = canvas.height - padTop - padBottom;
-
-  // Linha de base
+  const padX = Math.round(14 * dpr), padTop = Math.round(14 * dpr), padBottom = Math.round(18 * dpr);
+  const plotW = canvas.width - 2 * padX, plotH = canvas.height - padTop - padBottom;
   ctx.fillStyle = 'rgba(160, 174, 162, 0.22)';
   ctx.fillRect(padX, padTop + plotH, plotW, Math.max(1, Math.round(dpr)));
-
   if (!visual || !visual.bars?.length) return;
 
-  const bars = visual.bars;
-  const count = bars.length;
-  const stepX = plotW / count;
+  const bars = visual.bars, count = bars.length, stepX = plotW / count;
   const barW = Math.max(Math.round(1.5 * dpr), Math.floor(stepX * 0.72));
-
   if (visual.kind === 'qft') {
     const maxP = Math.max(...bars.map(b => b.prob), 1e-9);
     for (let i = 0; i < count; i++) {
       const ratio = bars[i].prob / maxP;
       const h = Math.max(bars[i].prob > maxP * 0.01 ? Math.round(2 * dpr) : 0, Math.round(ratio * plotH));
-      const x = Math.round(padX + i * stepX);
-      const y = padTop + plotH - h;
-      const isMeasured = i === visual.measuredBin;
-      ctx.fillStyle = isMeasured ? '#eec18b' : ratio > 0.35 ? '#c2f780' : '#567539';
-      ctx.fillRect(x, y, barW, h);
+      ctx.fillStyle = i === visual.measuredBin ? '#eec18b' : ratio > 0.35 ? '#c2f780' : '#567539';
+      ctx.fillRect(Math.round(padX + i * stepX), padTop + plotH - h, barW, h);
     }
   } else {
     for (let i = 0; i < count; i++) {
-      const ratio = bars[i].ratio;
-      const h = Math.max(Math.round(2 * dpr), Math.round(ratio * plotH));
-      const x = Math.round(padX + i * stepX);
-      const y = padTop + plotH - h;
-      const isHalf = i === visual.halfIdx;
-      ctx.fillStyle = isHalf ? '#eec18b' : '#7ba449';
-      ctx.fillRect(x, y, barW, h);
+      const h = Math.max(Math.round(2 * dpr), Math.round(bars[i].ratio * plotH));
+      ctx.fillStyle = i === visual.halfIdx ? '#eec18b' : '#7ba449';
+      ctx.fillRect(Math.round(padX + i * stepX), padTop + plotH - h, barW, h);
     }
   }
 }
@@ -807,7 +1158,6 @@ function showShorResult(result) {
   $('shor-duration').textContent = duration(result.elapsed);
   $('shor-factors').hidden = true;
   $('shor-unlocked').hidden = true;
-
   const stepList = $('shor-steps');
   stepList.replaceChildren();
   for (const s of result.steps ?? []) {
@@ -818,76 +1168,73 @@ function showShorResult(result) {
 
   if (result.status === 'factored') {
     shorPanel('prime', result.n, 'Cadeado quebrado', result.details, 'unlock');
-    $('shor-factors').textContent = `${formatN(result.n)} = ${formatN(result.factors[0])} × ${formatN(result.factors[1])}`;
+    $('shor-factors').textContent = `p = ${formatShort(result.factors[0])}\nq = ${formatShort(result.factors[1])}`;
     $('shor-factors').hidden = false;
-
     const modeName = result.modeUsed === 'quantico'
       ? `QFT Quântica · ${result.qubits} qubits`
       : result.modeUsed === 'orbita_automato'
         ? `${result.orbitMeta?.label ?? 'Órbita R_D'} (${result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'})`
         : result.modeUsed === 'mpqs'
-          ? `SIQS Wasm SIMD (${result.coresUsed && result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'}) · ${formatN(result.polys)} pol.`
+          ? `SIQS (${result.coresUsed > 1 ? result.coresUsed + ' núcleos' : '1 núcleo'}) · ${formatN(result.polys)} pol.`
           : result.modeUsed === 'chunks'
-            ? `Zero-Memória em Chunks · ${formatN(result.chunks)} ${result.chunks === 1 ? 'bloco' : 'blocos'}`
+            ? `Zero-Memória · ${formatN(result.chunks)} bl.`
             : result.modeUsed === 'emulador'
               ? 'Emulador de período (BSGS)'
               : 'Triagem clássica de Shor';
     $('shor-method-out').textContent = modeName;
 
     if (result.rsaRecovery?.isRsaSemiprime && result.rsaRecovery.validExponent) {
-      $('shor-recovered-d').textContent = `φ(N) = ${formatN(result.rsaRecovery.phi)} · chave privada descoberta d = ${formatN(result.rsaRecovery.recoveredD)}`;
-      if (result.rsaRecovery.decrypted?.ok) {
-        $('shor-recovered-msg').textContent = `Mensagem revelada: “${result.rsaRecovery.decrypted.text}”`;
-      } else {
-        $('shor-recovered-msg').textContent = 'Chave privada reconstruída com sucesso.';
-      }
+      $('shor-recovered-d').textContent = `d recuperado = ${formatShort(result.rsaRecovery.recoveredD)}`;
+      $('shor-recovered-msg').textContent = result.rsaRecovery.decrypted?.ok
+        ? `Mensagem revelada: “${result.rsaRecovery.decrypted.text}”`
+        : 'Chave privada reconstruída com sucesso.';
       $('shor-unlocked').hidden = false;
     }
+    renderFlowBar(5);
 
     if (result.visual?.kind === 'qft') {
       $('shor-vis-tag').textContent = `Q = ${formatN(result.visual.Q)} · r = ${formatN(result.visual.period)}`;
-      $('shor-vis-summary').textContent = `Distribuição de probabilidade após a QFT (${result.visual.qubits} qubits): ${result.visual.period} picos de interferência construtiva.`;
-      $('shor-vis-info').textContent = `Estado medido y = ${formatN(result.visual.measuredY)} de ${formatN(result.visual.Q)} · base a = ${formatN(result.a)}`;
+      $('shor-vis-summary').textContent = `Distribuição de probabilidade após a QFT (${result.visual.qubits} qubits).`;
+      $('shor-vis-info').textContent = `Estado medido y = ${formatN(result.visual.measuredY)} · base a = ${formatN(result.a)}`;
       drawShorVisual(result.visual);
     } else if (result.visual?.kind === 'orbit_strike') {
-      $('shor-vis-tag').textContent = result.orbitMeta?.hitPrime ? `Primo suave ${formatN(result.orbitMeta.hitPrime)}` : 'Estágio 0 (MDC)';
-      $('shor-vis-summary').textContent = `Varredura nas órbitas quadráticas (r = 8 × R_D · Williams p+1 / Pollard p−1) antes de iniciar o crivo.`;
-      $('shor-vis-info').textContent = `${result.orbitMeta?.label ?? 'Órbita R_D'} capturou o divisor sem abrir matriz esparsa!`;
+      $('shor-vis-tag').textContent = result.orbitMeta?.hitPrime ? `Primo suave ${formatN(result.orbitMeta.hitPrime)}` : 'Órbita R_D';
+      $('shor-vis-summary').textContent = 'Varredura nas órbitas quadráticas (r = 8 × R_D · Williams p+1 / Pollard p−1).';
+      $('shor-vis-info').textContent = `${result.orbitMeta?.label ?? 'Órbita R_D'} capturou o divisor!`;
       drawShorVisual(result.visual);
     } else if (result.visual?.kind === 'mpqs') {
-      $('shor-vis-tag').textContent = `${formatN(result.visual.relations)} relações · ${result.sieveKB} KB/núcleo`;
-      $('shor-vis-summary').textContent = `Acúmulo de congruências suaves no pool compartilhado do SIQS até fechar o sistema linear em GF(2).`;
-      $('shor-vis-info').textContent = `${formatN(result.visual.polys)} polinômios peneirados · base de ${formatN(result.fbSize)} primos · ${result.coresUsed ?? 1} ${(result.coresUsed ?? 1) === 1 ? 'núcleo' : 'núcleos'}.`;
+      $('shor-vis-tag').textContent = `${formatN(result.visual.relations)} relações`;
+      $('shor-vis-summary').textContent = 'Acúmulo de congruências suaves no pool compartilhado do SIQS.';
+      $('shor-vis-info').textContent = `${formatN(result.visual.polys)} polinômios · ${result.coresUsed ?? 1} núcleo(s).`;
       drawShorVisual(result.visual);
     } else if (result.visual?.kind === 'chunks') {
       $('shor-vis-tag').textContent = `${formatN(result.visual.totalSteps)} passos · 0 KB`;
-      $('shor-vis-summary').textContent = `Amostras dos blocos processados em memória constante O(1), sem armazenar vetor de estados ou tabela.`;
-      $('shor-vis-info').textContent = `Colisão modular alcançada no passo ${formatN(result.visual.totalSteps)} (${formatN(result.visual.chunks)} ${result.visual.chunks === 1 ? 'bloco' : 'blocos'}).`;
+      $('shor-vis-summary').textContent = 'Caminhada modular em memória constante O(1).';
+      $('shor-vis-info').textContent = `Colisão no passo ${formatN(result.visual.totalSteps)}.`;
       drawShorVisual(result.visual);
     } else if (result.visual?.kind === 'cycle') {
       $('shor-vis-tag').textContent = `r = ${formatN(result.visual.period)}`;
-      $('shor-vis-summary').textContent = ` Ciclo modular de aˣ mod N ao longo do período r = ${formatN(result.visual.period)}.`;
-      $('shor-vis-info').textContent = `Marco em destaque: a^(r/2) mod N = ${formatN(result.visual.halfResidue)} · base a = ${formatN(result.a)}`;
+      $('shor-vis-summary').textContent = `Ciclo modular de aˣ mod N ao longo do período r = ${formatN(result.visual.period)}.`;
+      $('shor-vis-info').textContent = `a^(r/2) mod N = ${formatN(result.visual.halfResidue)}.`;
       drawShorVisual(result.visual);
     } else {
       $('shor-vis-tag').textContent = 'Clássico';
-      $('shor-vis-summary').textContent = 'Fatorado diretamente na triagem clássica de Shor, sem necessidade de busca de período.';
-      $('shor-vis-info').textContent = 'Nenhum disparo de QFT foi necessário.';
+      $('shor-vis-summary').textContent = 'Fatorado na triagem clássica de Shor.';
+      $('shor-vis-info').textContent = 'Sem necessidade de QFT.';
       drawShorVisual(null);
     }
   } else if (result.status === 'not_vulnerable') {
     shorPanel('outside', result.n, 'Chave forte nas órbitas', result.details, 'lock');
     $('shor-method-out').textContent = 'Órbita R_D · Williams p+1 & Pollard p−1';
     $('shor-vis-tag').textContent = 'Resistente p±1';
-    $('shor-vis-summary').textContent = 'Fatores de p ± 1 acima do limite B₂ testado no navegador.';
-    $('shor-vis-info').textContent = 'Para chaves fortes até ~240 bits, mude o motor para Automático (SIQS Wasm SIMD).';
+    $('shor-vis-summary').textContent = 'Fatores de p ± 1 acima do limite B₂ testado.';
+    $('shor-vis-info').textContent = 'Use "Automático" ou "SIQS Híbrido" para iniciar o crivo.';
+    renderFlowBar(4);
     drawShorVisual(null);
   } else if (result.status === 'prime') {
     shorPanel('prime_input', result.n, 'Entrada já é prima', result.details, 'prime');
     $('shor-method-out').textContent = 'Triagem clássica (Autômato Primo)';
     $('shor-vis-tag').textContent = 'Indivisível';
-    $('shor-vis-summary').textContent = 'Números primos não possuem fatores menores para extrair via Shor.';
-    $('shor-vis-info').textContent = 'Barreira detectada pelo Autômato Primo antes da QFT.';
     drawShorVisual(null);
   } else {
     shorPanel('outside', result.n, 'Fora do domínio', result.details, 'info');
@@ -902,19 +1249,40 @@ function resolveCoreCount() {
   return Math.max(1, Number(val) || 1);
 }
 
+function startWebGpuPump(job, ctx) {
+  if (!$('shor-webgpu').checked || !gpuInfo.supported) return;
+  try {
+    const driver = createWebGpuSiqsDriver(gpuInfo, ctx, 999);
+    job.gpuDriver = driver;
+    job.gpuActive = true;
+    const pump = async () => {
+      while (activeJob && activeJob.id === job.id && !job.solving && job.gpuDriver === driver) {
+        try {
+          const batch = await driver.nextBatch();
+          if (!activeJob || activeJob.id !== job.id || job.solving || job.gpuDriver !== driver) break;
+          if (batch.polys > 0) {
+            handleSiqsBatch(job, 'gpu', batch.polys, batch.fulls, batch.partials, batch.partials2);
+          }
+        } catch {
+          job.gpuActive = false;
+          destroyGpuDriver(job);
+          break;
+        }
+      }
+    };
+    pump();
+  } catch {
+    job.gpuActive = false;
+  }
+}
+
 function launchParallelSiqs(job) {
   const nBig = BigInt(job.n);
   const ctx = initSiqsContext(nBig);
   if (ctx.earlyFactor) {
     const shorResult = formatSiqsShorResult(job.n, {
-      factor: ctx.earlyFactor,
-      polys: 1,
-      relations: 1,
-      partials: 0,
-      fbSize: ctx.fbSize,
-      kMult: ctx.kMult,
-      sieveKB: 0,
-      historyBars: [],
+      factor: ctx.earlyFactor, polys: 1, relations: 1, partials: 0,
+      fbSize: ctx.fbSize, kMult: ctx.kMult, sieveKB: 0, historyBars: [],
     }, job.cores);
     let rsaRecovery = null;
     if (job.rsa?.e) {
@@ -927,12 +1295,21 @@ function launchParallelSiqs(job) {
   }
 
   job.agg = createSiqsAggregator(ctx);
-  shorPanel('running', job.n, 'Atacando…', `Iniciando SIQS paralelo em ${job.cores} núcleos…`, 'clock');
+  job.cpuPolys = 0;
+  job.gpuPolys = 0;
+  job.gpuActive = false;
+  shorPanel('running', job.n, 'Atacando…', `Iniciando SIQS em ${job.cores} núcleos CPU${$('shor-webgpu').checked && gpuInfo.supported ? ' + GPU WebGPU' : ''}…`, 'clock');
+  $('shor-progress-wrap').hidden = false;
+  $('shor-progress-label').textContent = 'Alocando base de fatores…';
+  $('shor-progress-pct').textContent = '0%';
+  $('shor-progress-bar').style.width = '1%';
+
   try {
     const pool = ensureWorkerPool(job.cores);
     for (let w = 0; w < job.cores; w++) {
       pool[w].postMessage({ id: job.id, task: 'siqs_sieve', n: job.n, workerIndex: w });
     }
+    startWebGpuPump(job, ctx);
   } catch {
     stopActive('error', 'Não foi possível iniciar o pool paralelo de Web Workers.', true);
   }
@@ -978,17 +1355,9 @@ function startShor() {
     ];
     const usedWorkers = Math.min(cores, orbitSpecs.length);
     activeJob = {
-      id,
-      kind: 'shor',
-      n,
-      mode,
-      cores,
-      parallel: true,
+      id, kind: 'shor', n, mode, cores, parallel: true,
       orbit: { workers: usedWorkers, remaining: orbitSpecs.length },
-      rsa: rsaPayload,
-      solving: false,
-      lastUiUpdate: 0,
-      started: performance.now(),
+      rsa: rsaPayload, solving: false, lastUiUpdate: 0, started: performance.now(),
     };
     shorPanel('running', n, 'Atacando…', `Escada de Órbitas R_D · Williams p+1 & Pollard p−1 em ${usedWorkers} núcleos…`, 'clock');
     $('shor-factors').hidden = true;
@@ -998,7 +1367,6 @@ function startShor() {
     clock = setInterval(() => {
       if (activeJob?.kind === 'shor') $('shor-duration').textContent = duration(performance.now() - activeJob.started);
     }, 100);
-
     try {
       const pool = ensureWorkerPool(Math.max(cores, usedWorkers));
       for (let i = 0; i < orbitSpecs.length; i++) {
@@ -1018,8 +1386,7 @@ function startShor() {
   shorRunButton(true);
   clock = setInterval(() => {
     if (activeJob?.kind === 'shor') $('shor-duration').textContent = duration(performance.now() - activeJob.started);
-  }, 300);
-
+  }, 250);
   try {
     ensureWorker().postMessage({ id, task: 'shor', n, mode, rsa: rsaPayload });
   } catch {
@@ -1027,43 +1394,14 @@ function startShor() {
   }
 }
 
-$('rsa-form').addEventListener('submit', event => {
-  event.preventDefault();
-  refreshRsaLock(true);
-});
+document.querySelectorAll('.scen-tab').forEach(btn => btn.addEventListener('click', () => setScenario(btn.dataset.scenario, 0)));
+$('rsa-form').addEventListener('submit', event => { event.preventDefault(); refreshRsaLock(true); });
 $('rsa-msg').addEventListener('input', () => refreshRsaLock(true));
-rsaPresetButtons.forEach(btn => btn.addEventListener('click', () => {
-  const [p, q] = btn.dataset.rsa.split(',');
-  $('rsa-p').value = formatN(p);
-  $('rsa-q').value = formatN(q);
-  refreshRsaLock(true);
-}));
-for (const [id, tier] of [
-  ['rsa-rand-quantum', 'quantum'],
-  ['rsa-rand-128', '128'],
-  ['rsa-rand-160', '160'],
-  ['rsa-rand-212', '212'],
-  ['rsa-rand-240', '240'],
-  ['rsa-rand-256', '256'],
-  ['rsa-rand-512', '512'],
-  ['rsa-weak-256', 'weak_pp1_256'],
-  ['rsa-weak-512', 'weak_pp1_512'],
-  ['rsa-weak-1024', 'weak_pp1_1024'],
-]) {
-  $(id)?.addEventListener('click', () => {
-    const pair = generateRsaPair(tier);
-    $('rsa-p').value = formatN(pair.p);
-    $('rsa-q').value = formatN(pair.q);
-    refreshRsaLock(true);
-  });
-}
-$('toggle-secret').addEventListener('click', () => {
-  secretVisible = !secretVisible;
-  renderSecretState();
-});
+$('toggle-secret').addEventListener('click', () => { secretVisible = !secretVisible; renderSecretState(); });
 $('inspect-n').addEventListener('click', () => {
   if (!currentRsa) return;
   input.value = formatN(currentRsa.n);
+  labFirstVisit = false;
   switchTab('primality');
   startPrimality();
 });
@@ -1077,7 +1415,7 @@ window.addEventListener('resize', () => {
   if (!$('view-shor').hidden && lastShorVisual) drawShorVisual(lastShorVisual);
 });
 
-/* ==================== MODAL DE AJUDA & INICIALIZAÇÃO ==================== */
+/* ==================== MODAL DE AJUDA & LOOP PRINCIPAL ==================== */
 const help = $('help');
 $('open-help')?.addEventListener('click', () => { if (!help.open) help.showModal(); });
 $('close-help').addEventListener('click', () => help.close());
@@ -1087,17 +1425,26 @@ help.addEventListener('click', event => {
   if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) help.close();
 });
 
-drawPascal($('hero-art'));
+function mainLoop(now) {
+  const dt = Math.min(0.05, (now - lastFrameMs) / 1000);
+  lastFrameMs = now;
+  animClock += dt;
+  tourController.tick(dt, activeTab === 'tour');
+  if (activeTab === 'primality' && labReplay) tickLabReplay(dt);
+  requestAnimationFrame(mainLoop);
+}
+
 methodSelect.value = 'rapido';
 updateHint();
 updateShorHint();
 showHistory();
-input.value = '35';
-if (location.hash === '#rsa-shor') {
-  refreshRsaLock(true);
+initHardwareStatus();
+setScenario('orbit', 2); // Abre no preset Órbita 1024b (pronto para quebrar em ms)
+if (location.hash === '#laboratorio') {
+  switchTab('primality');
+} else if (location.hash === '#rsa-shor') {
   switchTab('shor');
 } else {
-  refreshRsaLock(false);
-  resetShorPendingState(currentRsa?.n ?? '35');
-  startPrimality();
+  switchTab('tour');
 }
+requestAnimationFrame(mainLoop);
