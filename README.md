@@ -6,7 +6,9 @@
 [![Apresentação Geral](https://img.shields.io/badge/Slides_Gerais-14_P%C3%A1ginas_PDF-0ea5e9?style=for-the-badge)](Apresentacao_Automato_Primo.pdf)
 [![Certificador Ciclotômico](https://img.shields.io/badge/ECPP_2048b_%2B_APR--CL_8192b_%2B_M44497-Rust_Zero--Crate-06b6d4?style=for-the-badge)](#2-certificador-determinístico-ciclotômico--ecpp-em-rust-puro-rust-cyclotomic--v90)
 [![Motor Nativo](https://img.shields.io/badge/SIQS_v6_%2B_--automato-Rust_%2B_CUDA_PTX-f59e0b?style=for-the-badge)](#3-motor-nativo-rust--cuda-ptx-rust-siqs--siqs-v6)
-[![Release v9.0.0](https://img.shields.io/badge/Release_Bin%C3%A1rio-v9.0.0-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.0)
+[![Release v9.0.1](https://img.shields.io/badge/Release_Bin%C3%A1rio-v9.0.1-3b82f6?style=for-the-badge)](https://github.com/DougPomp/automato-primo/releases/tag/v9.0.0)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25724652.svg)](https://doi.org/10.5281/zenodo.25724652)
+[![ORCID](https://img.shields.io/badge/ORCID-0009--0005--0398--3895-A6CE39?style=for-the-badge&logo=orcid&logoColor=white)](https://orcid.org/0009-0005-0398-3895)
 [![Licença](https://img.shields.io/badge/Licen%C3%A7a-N%C3%A3o--Comercial_%7C_Patentes_Reservadas-ef4444?style=for-the-badge)](#licen%C3%A7a-e-prote%C3%A7%C3%A3o-de-patente)
 
 <p align="center">
@@ -48,6 +50,18 @@
   4. **Paralelismo Multi-Núcleo + GPU CUDA PTX (`--automato`)**: `M₃₁` provado em 16 *Web Workers* no navegador e **`M₆₁` (61 bits / 19 dígitos)** certificado incondicionalmente em **`1,9853 s`** polimoniais (`2,8704 s` totais) na RTX 3070 (`5,03×` sobre 16T CPU);
   5. **Tour Interativo & Visualizador Geométrico Ao Vivo (`dist/tour.mjs` + `dist/app.mjs`)**: animações contínuas em 4 etapas (`Fita de Pascal → Dobramento r=8 → Dupla Órbita R_D + MDC → Ciclotômico Φᵣ`) e replay sincronizado no Laboratório;
   6. **Pré-Golpe em Órbitas $R_D$ para RSA (Williams $p+1$ + Pollard $p-1$ + MDC no Defeito até 2.048 bits)**: quebra cegamente chaves RSA de **256, 512, 1.024 e 2.048 bits** com fator $p \pm 1$ suave em **milissegundos** — **`6,32 ms` (256b)**, **`15,33 ms` (512b)** e **`53,14 ms` (1024b)** no motor Rust (`MontWide`), e **`5,3 ms` (256b)**, **`41–53 ms` (1024b)** e **`84–205 ms` (2048b)** no navegador (`7` *Web Workers* / Node) — encaminhando chaves fortes aleatórias diretamente ao **SIQS híbrido (`WebGPU + Wasm SIMD`)**.
+
+---
+
+## Registro Científico, Citação & Manuscrito Acadêmico
+
+- **Autor:** Douglas Pompermayer (*Pesquisador Independente*) · **ORCID:** [`0009-0005-0398-3895`](https://orcid.org/0009-0005-0398-3895)
+- **Software Arquivado (Zenodo):** versão `v9.0.1` · **DOI:** [`10.5281/zenodo.25724652`](https://doi.org/10.5281/zenodo.25724652) *(nota: o DOI identifica o depósito persistente do software; não constitui revisão por pares, assinatura digital ou aprovação científica)*
+- **Pacote do Artigo Científico (*Autômato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers*):**
+  - Preprint formatado em PDF (`7` páginas A4): [`paper/Automato_Primo_Preprint_v9.pdf`](paper/Automato_Primo_Preprint_v9.pdf)
+  - Manuscrito LaTeX completo (Overleaf / `arXiv cs.MS`): [`paper/automato_primo_paper.tex`](paper/automato_primo_paper.tex) + [`paper/references.bib`](paper/references.bib)
+  - Outline executivo bilíngue (PT/EN), estratégia editorial e checklist: [`paper/outline_executivo.md`](paper/outline_executivo.md)
+  - Metadados de citação automática (GitHub/Zenodo): [`CITATION.cff`](CITATION.cff)
 
 ---
 

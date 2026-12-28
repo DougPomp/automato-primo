@@ -1,0 +1,277 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{array}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!55!black,
+  citecolor=green!40!black,
+  urlcolor=blue!60!black,
+  pdftitle={Autômato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers},
+  pdfauthor={Douglas Pompermayer}
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{black!20},
+  backgroundcolor=\color{black!3},
+  columns=fullflexible
+}
+
+\title{\textbf{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}\thanks{Portuguese title: \emph{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}. Archived software release: \texttt{v9.0.1}, DOI \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652}. Note: the Zenodo DOI identifies software archiving and does not represent peer review or scientific endorsement.}}
+
+\author{
+  Douglas Pompermayer\\
+  \small Independent Researcher\\
+  \small ORCID: \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895}\\
+  \small \href{https://github.com/DougPomp/automato-primo}{github.com/DougPomp/automato-primo} \quad$\cdot$\quad
+  \href{https://dougpomp.github.io/automato-primo/}{dougpomp.github.io/automato-primo}
+}
+
+\date{December 28, 2026 \quad (Software release v9.0.1)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present \textbf{Aut\^omato Primo}, an interactive, source-available computational environment for visual exploration and reproducible deterministic primality certification directly inside modern web browsers, without local installation or server-side execution. The platform organizes primality testing as a four-layer cascade with explicit epistemic boundaries: (i) inspection of leading Pascal binomial residues $\binom{N}{k} \bmod N$; (ii) folding onto the primary quadratic ring $r = 8$ ($\mathbb{Z}_N[\sqrt{2}]$); (iii) an orthogonal quadratic ring $R_D$ with Jacobi symbol $(D/N) = -1$ and direct factor extraction via greatest common divisor ($\gcd$) on orbit defects; and (iv) unconditional deterministic certification. Its mathematical core (\texttt{rust-cyclotomic}) is written in zero-dependency Rust and compiled both to native binaries and to a single pure WebAssembly module ($815{,}845$~bytes raw, $447.3$~KB gzip, $18$ exports, requiring no \texttt{SharedArrayBuffer} or COOP/COEP headers). It implements a four-tier arbitrary-precision multiplication stack (schoolbook, Karatsuba, Bodrato Toom--Cook 3-way, and an exact single-prime Goldilocks NTT modulo $P = 2^{64} - 2^{32} + 1$), \textbf{APR--CL} with parameter ladder extending to $e(t)^2 = 8{,}278$~bits, \textbf{ECPP} combining $1{,}638$ empirically verified discriminants ($420$ Hilbert and $1{,}218$ Weber class polynomials compressed with ZigZag+LEB128 in $212.5$~KB) with Stage-1 Montgomery ECM, an asymmetric cyclotomic polynomial prover (\texttt{phi-opt}), and exact special-form provers (\textbf{Lucas--Lehmer}, \textbf{Proth}, \textbf{P\'epin}, and \textbf{R\"odseth LLR}). Every unconditional proof emits a self-contained JSON certificate (\texttt{automato-primo-cert-v1}) independently auditable in the browser against single-digit tampering and malformed-JSON attacks across all four proof schemas. On \texttt{v9.0.0}/\texttt{v9.0.1} benchmarks, the live browser certifies $2^{1024}-105$ in $2.4$~s and $2^{2048}-1557$ in $24.2$~s via 12-worker APR--CL, $2^{512}-569$ in $2.9$~s via 12-worker ECPP, and $M_{19937}$ ($6{,}002$~digits) in $2.4$~s, while auditing a $71$-step $2{,}048$-bit ECPP certificate ($141.0$~KB) in $5.3$~s across $8$ Web Workers ($223.6$~ms natively).
+\end{abstract}
+
+\noindent\textbf{Keywords:} primality certification; APR--CL; ECPP; Weber class polynomials; cyclotomic rings; Lucas--Lehmer; WebAssembly; reproducible certificates; mathematical software.
+
+\noindent\textbf{MSC (2020):} 11Y11, 11Y16, 11-04, 68W30.
+
+\section{Introduction}
+
+Classical primality proving relies on mature command-line systems such as \texttt{Primo}, \texttt{PARI/GP}, and \texttt{FLINT}, which achieve impressive throughput on large integers. However, from the perspective of mathematical communication, teaching, independent auditing, and reproducible browser-based science, a gap persists: existing web demonstrations typically stop at small probabilistic Miller--Rabin checks or opaque server-side calls, separating visual intuition from verifiable proofs.
+
+\textbf{Aut\^omato Primo} \cite{pompermayer2026zenodo} bridges this gap by combining an intuitive geometric narrative---folding Pascal's triangle modulo $N$ onto closed algebraic rings and orbits---with a zero-dependency Rust certification engine compiled to WebAssembly \cite{haas2017} and parallelized across Web Workers. Crucially, the system enforces \emph{epistemic honesty}: probabilistic witnesses, GRH-conditional checks \cite{miller1976,bach1990}, and unconditional proofs accompanied by machine-checkable certificates are strictly distinguished in both the API and the user interface.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.92\linewidth]{../artefatos/automato_primo_capa.png}
+  \caption{Generative mathematical artwork of \emph{Aut\^omato Primo} rendered directly from the project's underlying objects: 96 rows of Pascal's triangle modulo $2$ (Sierpi\'nski base), $48$ cyclotomic roots of unity $\zeta_{48}$ with multiplicative chord orbits, symmetric Weierstrass elliptic curves $y^2 = x^3 - 3x + b$, the octagonal ring $r=8$ interlocked with orthogonal $R_D$ orbits, and an amber defect spark deflected outward from a certified prime core.}
+  \label{fig:cover}
+\end{figure}
+
+Our main engineering and methodological contributions are:
+\begin{enumerate}
+  \item \textbf{A four-layer ring-and-orbit cascade} uniting visual Pascal residues, the $r=8$ ring $\mathbb{Z}_N[\sqrt{2}]$, an orthogonal ring $R_D$ eliminating Carmichael pseudoprimes below $200{,}000$, and unconditional certification.
+  \item \textbf{A zero-dependency Rust engine in pure WebAssembly} ($447.3$~KB gzip, $18$ exports, single shared \texttt{WebAssembly.Module} fetch, no \texttt{SharedArrayBuffer}), enabling multi-worker proving and verification on standard static hosting.
+  \item \textbf{Compact verified Weber class polynomials and multi-tier arithmetic}, unifying $420$ Hilbert and $1{,}218$ Weber discriminants ($1{,}638$ total, $100\%$ validated on real CM elliptic curves) with Karatsuba, Toom--Cook 3-way \cite{bodrato2007}, and exact single-prime Goldilocks NTT multiplication.
+  \item \textbf{Unified, tamper-evident JSON certificates} (\texttt{automato-primo-cert-v1}) covering \texttt{ecpp}, \texttt{aprcl}, \texttt{phi-opt}, and \texttt{special}, hardened with strict JSON scanning and negative adversarial tests.
+  \item \textbf{Reproducible evaluation and automated browser/CI verification}, documenting native vs.\ WebAssembly performance across $128$--$44{,}497$~bits, including live browser proofs of $2^{2048}-1557$ and $M_{19937}$.
+\end{enumerate}
+
+\section{Four-Layer Architecture and Epistemic Taxonomy}
+
+For an odd integer $N \ge 3$, Aut\^omato Primo evaluates four successive layers before issuing a verdict:
+\begin{itemize}
+  \item \textbf{Layer 1 --- Leading Pascal residues.} Using modular reduction modulo $48!$, the UI computes exact interior binomial residues $\binom{N}{k} \bmod N$ for $k = 1, \dots, 48$ in constant-scale big-integer arithmetic. Any nonzero cell immediately proves $N$ composite via a visible defect.
+  \item \textbf{Layer 2 --- Primary ring $r = 8$.} The automaton folds onto $\mathbb{Z}_N[\sqrt{2}]$, checking Frobenius-type orbit consistency. When an algebraic defect appears, evaluating $\gcd$ on the residue frequently extracts a nontrivial factor directly without trial division (e.g., $1{,}022{,}117 = 1{,}013 \times 1{,}009$).
+  \item \textbf{Layer 3 --- Orthogonal ring $R_D$.} If $r = 8$ remains silent, the cascade selects an orthogonal quadratic ring $R_D$ with Jacobi symbol $(D/N) = -1$ and tests conjugation $X^N \equiv 1 - X$. Empirically across all odd composites below $200{,}000$ ($82{,}016$ integers), the combined ladder $r=8 \times R_D$ leaves \textbf{$0/82{,}016$ Carmichael pseudoprimes surviving}, and extracts a proper factor via $\gcd$ directly for \textbf{$57{,}419/82{,}016$ ($70.0\%$)} of odd composites.
+  \item \textbf{Layer 4 --- Deterministic certification.} Silent candidates escalate to an unconditional mathematical prover producing a verifiable certificate JSON.
+\end{itemize}
+
+Table~\ref{tab:epistemic} summarizes the explicit epistemic distinction enforced throughout the interface.
+
+\begin{table}[ht]
+  \centering
+  \caption{Epistemic classification of validation modes exposed in Aut\^omato Primo.}
+  \label{tab:epistemic}
+  \small
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Mode} & \textbf{Guarantee} & \textbf{Assumption} & \textbf{Certificate} \\
+    \midrule
+    \texttt{rapido} ($\le 64$b) & Exact & None & Verdict only \\
+    \texttt{rapido} ($> 64$b) & Probable prime (MR32) & Probabilistic ($\le 4^{-32}$) & None (labeled \emph{Probable}) \\
+    \texttt{grh} (Miller--Bach) & Deterministic & GRH ($a \le 2(\ln N)^2$) \cite{bach1990} & Conditional label \\
+    \texttt{phi-opt} & Unconditional & None (pure ZFC/arithmetic) & \texttt{automato-primo-cert-v1} \\
+    \texttt{aprcl} & Unconditional & None \cite{apr1983,cohenlenstra1984} & \texttt{automato-primo-cert-v1} \\
+    \texttt{ecpp} & Unconditional & None \cite{goldwasserkilian1999,atkinmorain1993} & \texttt{automato-primo-cert-v1} \\
+    \texttt{special} & Unconditional & None \cite{lehmer1930,rodseth1994} & \texttt{automato-primo-cert-v1} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Zero-Dependency Rust Core and Multi-Worker WebAssembly Engine}
+
+The certification engine (\texttt{rust-cyclotomic}) contains zero external crate dependencies and compiles identically to native x86\_64 binaries and \texttt{wasm32-unknown-unknown}. To avoid requiring cross-origin isolation headers (\texttt{COOP}/\texttt{COEP}) for \texttt{SharedArrayBuffer} on static hosts such as GitHub Pages, parallelism is achieved purely via message-passing Web Workers. The host fetches and compiles \texttt{cyclotomic.wasm} \emph{exactly once} and distributes the compiled \texttt{WebAssembly.Module} via \texttt{postMessage} (\texttt{wasm\_fetch\_count = 1}).
+
+\subsection{Four-Tier Big-Integer Arithmetic}
+
+In \texttt{bigint.rs}, unsigned integers are stored as little-endian $64$-bit limbs with stack-allocated Montgomery (\texttt{MontCtx}, $k \le 128$ limbs / $8{,}192$~bits) \cite{montgomery1985} and Barrett (\texttt{BarrettCtx}, $k \le 96$ limbs / $6{,}144$~bits) \cite{barrett1987} fast paths, plus zero-allocation helpers (\texttt{add\_into}, \texttt{sub\_into}, \texttt{neg\_into}). Raw multiplication and squaring dispatch across four tiers:
+\begin{enumerate}
+  \item \textbf{Schoolbook} ($k \le 12$ limbs);
+  \item \textbf{Recursive Karatsuba} ($12 < k < 48$);
+  \item \textbf{Bodrato Toom--Cook 3-way} \cite{bodrato2007} (\texttt{TOOM3\_THRESHOLD = 48}), evaluating at $\{0, +1, -1, -2, \infty\}$ with exact division by $3$;
+  \item \textbf{Exact Single-Prime Goldilocks NTT} (\texttt{NTT\_THRESHOLD = 384}) modulo $P = 2^{64} - 2^{32} + 1$ with primitive root $g = 7$ over $16$-bit digits. For transform lengths up to $L = 2^{20}$, convolution entries remain strictly below $2^{51} < P$, guaranteeing exactness without floating-point error or multi-prime CRT.
+\end{enumerate}
+
+Empirical release microbenchmarks (\texttt{rustc 1.100.1}) establish the crossover: at $k=512$ limbs ($32{,}768$~bits), Goldilocks NTT executes in $0.6028$~ms versus $1.3795$~ms for Toom-3 ($2.3\times$ speedup). Tuning \texttt{NTT\_THRESHOLD} from $160$ to $384$ accelerated $M_{19937}$ proving by $7.1\times$ ($8{,}366.8$~ms $\to$ $1{,}178.4$~ms).
+
+\subsection{APR--CL with Parallel Jacobi Sums and Parallel Step 5}
+
+The APR--CL implementation \cite{apr1983,cohenlenstra1984} (\texttt{aprcl.rs}) uses reusable scratchpad buffers (\texttt{CycScratch}), two-level Karatsuba, lazy Montgomery accumulation, $5$-bit sliding-window exponentiation, and longest-processing-time (LPT) scheduling. The Euclidean parameter ladder \texttt{T\_TABLE} reaches $t = 245{,}044{,}800$, yielding $e(t) = 4{,}139$~bits and \textbf{$e(t)^2 = 8{,}278 > 8{,}192$~bits} with maximum cyclotomic ring degree $32$.
+
+In WebAssembly, both Phase 3 (\texttt{wasm\_aprcl\_jacobi\_chunk}) and Phase 5 trial-power verification $N^i \bmod e(t)$ (\texttt{wasm\_aprcl\_step5\_chunk}) partition cleanly across Web Workers with live progress callbacks (\texttt{env.on\_progress}). During finalization (\texttt{wasm\_aprcl\_finalize}), the Rust module rigorously verifies contiguous coverage of $[1, t)$ whenever \texttt{step5\_ranges} is supplied.
+
+\subsection{ECPP with 1,638 Verified Hilbert and Weber Discriminants}
+
+Earlier versions relied on $420$ Hilbert class polynomials ($h(D) \le 8$), which became a bottleneck near $2{,}048$~bits. Version \texttt{v9.0} adds \textbf{$1{,}218$ Weber class polynomials} $W_D(X)$ \cite{yuizagier1997,enge2009} in \texttt{weber\_table.rs} ($1{,}067$ of kind $F$, $3 \nmid D$, with $j = (w^{24}-16)^3/w^{24}$; and $151$ of kind $F_3$, $3 \mid D$, with $j = (w^8-16)^3/w^8$), yielding \textbf{$1{,}638$ discriminants} with zero overlap against \texttt{HILBERT\_TABLE}. Encoded using ZigZag+LEB128, the entire Weber binary blob occupies only \textbf{$217{,}628$~bytes ($212.5$~KB; max coefficient $11$~bytes)}.
+
+\textbf{Empirical validation invariant.} Every generated candidate polynomial was verified against a real CM prime $p > 10^{12}$ satisfying $4p = u^2 + |D|v^2$: confirming complete splitting into $h(D)$ linear roots in $\mathbb{F}_p$, mapping a root $w \mapsto j$, constructing $E$ and its quadratic twist, and checking $(p+1\pm u)P = \mathcal{O}$ ($1{,}449/1{,}449$ candidates passed, $0$ failures).
+
+In \texttt{ecpp.rs}, Jacobian elliptic-curve operations use a zero-allocation arena (\texttt{EcScratch}), polynomial root-finding uses \texttt{MontCtx} (replacing costly divisions in Cantor--Zassenhaus), Phase 2 combines Pollard $p-1$, Pollard $\rho$, and lightweight Stage-1 Montgomery $(X:Z)$ ECM with Suyama parameterization, and \texttt{max\_depth} is raised to $512$. Four new Wasm exports (\texttt{wasm\_ecpp\_preflight}, \texttt{wasm\_ecpp\_search\_chunk}, \texttt{wasm\_ecpp\_build\_step}, \texttt{wasm\_ecpp\_finalize}) enable multi-worker ECPP proving directly inside the browser.
+
+\subsection{Deterministic Special-Form Provers}
+
+For structured families far beyond general-purpose bounds, \texttt{special.rs} implements deterministic provers for:
+\begin{itemize}
+  \item \textbf{Mersenne} ($N = 2^p - 1$, $p$ odd prime) via Lucas--Lehmer \cite{lehmer1930} with fast bit-shift modular reduction over \texttt{BigUint::sqr};
+  \item \textbf{Proth} ($N = k \cdot 2^n + 1$, $k < 2^n$ odd) with witness $(a/N) = -1$ and $a^{(N-1)/2} \equiv -1 \pmod{N}$;
+  \item \textbf{P\'epin / Fermat} ($N = 2^{2^m} + 1$, $m \ge 1$) with base $a = 3$;
+  \item \textbf{R\"odseth LLR} ($N = k \cdot 2^n - 1$, $k < 2^n$ odd, $n \ge 3$) \cite{rodseth1994} via Lucas sequence $u_0 = V_k(P,1) \bmod N$, $u_{i+1} = u_i^2 - 2 \bmod N$.
+\end{itemize}
+
+\subsection{WebAssembly Footprint}
+
+The compiled \texttt{dist/cyclotomic.wasm} module contains $18$ exported functions and measures \textbf{$815{,}845$~bytes raw ($796.7$~KB)}, \textbf{$456{,}226$~bytes gzip-9 ($445.5$~KB; $447.3$~KB as served by GitHub Pages)}, and \textbf{$410{,}182$~bytes brotli-11 ($400.6$~KB)}.
+
+\section{Reproducible Certificate Schema and Independent Auditing}
+
+All unconditional methods emit JSON certificates under the common schema \texttt{automato-primo-cert-v1} (Table~\ref{tab:certs-schema}). Generation and verification are strictly decoupled: the Independent Auditor (\texttt{--verify} in CLI and \texttt{\#cert-auditor} in the browser) re-checks all algebraic invariants from scratch in Rust/Wasm, partitioning ECPP step checks and APR--CL Jacobi + Step~5 checks across up to $8$ Web Workers.
+
+\begin{table}[ht]
+  \centering
+  \caption{Certificate methods and core invariants verified under \texttt{automato-primo-cert-v1}.}
+  \label{tab:certs-schema}
+  \small
+  \begin{tabular}{@{}lp{4.2cm}p{5.5cm}@{}}
+    \toprule
+    \textbf{Method} & \textbf{Key Recorded Fields} & \textbf{Independently Re-verified Invariants} \\
+    \midrule
+    \texttt{ecpp} & \texttt{steps[]}, \texttt{d}, \texttt{m}, \texttt{q}, \texttt{a}, \texttt{b}, \texttt{px}, \texttt{py}, \texttt{base\_prime} & Chain continuity $q_i = N_{i+1}$; $q > (N^{1/4}+1)^2$; nonsingular curve; $Q = kP$ on curve; $(q-1)Q = -Q$; base $\le 64$b proved by APR--CL. \\
+    \texttt{aprcl} & \texttt{t}, \texttt{e\_bits}, \texttt{lp\_satisfied[]}, \texttt{checks[]} & $e(t)^2 > N$; $\gcd(t e(t), N)=1$; complete $(p^k,q)$ coverage; Jacobi sums re-evaluated; $l_p=\text{true}$; Step 5 powers $N^i \bmod e(t)$. \\
+    \texttt{phi-opt} & \texttt{r}, \texttt{order\_t}, \texttt{ell}, \texttt{bound\_checks[]}, \texttt{bases[]} & Irreducible $\Phi_r(X)$ exact Lenstra bound; no duplicate bases; reciprocal-pair polynomial congruences. \\
+    \texttt{special} & \texttt{form}, \texttt{k}, \texttt{exp}, \texttt{witness\_a}, \texttt{lucas\_p} & Exact structural match to $N$; primality of exponent (Mersenne); full deterministic Lucas--Lehmer / Proth / P\'epin / LLR replay. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Hardening tests (\texttt{checks/cyclotomic.mjs}) verify rejection of: duplicate JSON keys, excessive nesting, trailing garbage, truncated payloads, non-contiguous or out-of-range \texttt{step5\_ranges}, broken ECPP chains, composite or $>64$-bit \texttt{base\_prime}, duplicate \texttt{phi-opt} bases, and single-digit tampering across all four schemas (\texttt{ecpp}, \texttt{aprcl}, \texttt{phi-opt}, \texttt{special}). In addition, an automated contract test asserts that \textbf{$25/25$} message types emitted by \texttt{worker.mjs} have matching handlers in \texttt{app.mjs}---a check introduced directly after fixing a regression in \texttt{v9.0.0} where a dropped \texttt{aprcl\_finalized} listener left browser APR--CL runs stalled at $99\%$.
+
+\section{Interactive Visualization and Pedagogical Design}
+
+The web interface is structured into three views:
+\begin{itemize}
+  \item \textbf{Guided Tour (\emph{Como Funciona}):} four animated steps allowing learners to inspect how integers such as $35$ (visible Pascal defect), $1{,}022{,}117$ (hidden defect extracted by $\gcd$ in $r=8$), $162{,}401$ (Carmichael pseudoprime caught by $R_D$), and small primes behave across the ring cascade.
+  \item \textbf{4-Layer Laboratory:} includes a safe recursive-descent mathematical expression parser (\texttt{parseMathExpr}, zero \texttt{eval}/\texttt{Function}, capped at $131{,}072$~bits) with live special-form detection (\texttt{\#expr-preview}), compact tooltip chips (\texttt{.num-tip}) displaying full multi-thousand-digit values with one-click copy, synchronized geometric radar, and one-click export/audit/tampering of certificates.
+  \item \textbf{Comparative RSA \& Shor Module:} pedagogically illustrates why structured keys with smooth $p \pm 1$ collapse in milliseconds (up to $2{,}048$~bits via $R_D$ orbits) whereas random semiprimes represent the classical factoring frontier explored via hybrid WebGPU/Wasm-SIMD SIQS.
+\end{itemize}
+
+\section{Empirical Evaluation and Reproducible Benchmarks}
+
+Table~\ref{tab:benchmarks} reports actual timings recorded on release \texttt{v9.0.0}/\texttt{v9.0.1} (\texttt{rustc 1.100.1 --release}, $12$ native threads; live browser on GitHub Pages with $8$--$12$ Web Workers). All certificates in Table~\ref{tab:certs-bundled} are bundled in \texttt{dist/certs/} and verified in CI.
+
+\begin{table}[ht]
+  \centering
+  \caption{Measured proving and independent auditing times (\texttt{v9.0.0}/\texttt{v9.0.1}).}
+  \label{tab:benchmarks}
+  \small
+  \begin{tabular}{@{}llrrr@{}}
+    \toprule
+    \textbf{Engine / Target} & \textbf{Parameters} & \textbf{Native (12t)} & \textbf{Browser Wasm} & \textbf{Verify (Native / Wasm)} \\
+    \midrule
+    ECPP $2^{256}-189$ & $6$ steps, base $44$b & $270.3$~ms & --- & --- / $5.5$~ms (1t) \\
+    ECPP $2^{512}-569$ & $9$--$10$ steps & $548.6$~ms & $2.9$~s (12W) & --- / $40.1$~ms (1t) \\
+    ECPP $2^{1024}-105$ & $28$ steps, base $52$b & $5.1$~s$^{\dagger}$ & --- & --- / $537.1$~ms (1t) \\
+    ECPP $2^{2048}-1557$ & $71$ steps, base $43$b & $197.8$~s & --- & $223.6$~ms / $5.3$~s (8W) \\
+    APR--CL $2^{1024}-105$ & $t=166{,}320$, $185$ sums & $632.2$~ms & $2.4$~s (12W) & --- / --- \\
+    APR--CL $2^{2048}-1557$ & $t=2{,}162{,}160$, $399$ sums & $8.54$~s & $24.2$~s (12W) & $7.57$~s / $43.7$~s (8W) \\
+    APR--CL $2^{4096}-2549^{\ddagger}$ & $t=24{,}504{,}480$, $730$ sums & $\approx 3$--$4$~min est. & --- & --- \\
+    Special $M_{19937}$ & $19{,}937$b ($6{,}002$ digits) & $1.25$~s & $2.4$~s (1W) & $1.15$~s / $2.78$~s (1W) \\
+    Special $M_{44497}$ & $44{,}497$b ($13{,}395$ digits) & $36.56$~s & --- & --- \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  \parbox{0.96\linewidth}{\footnotesize $^{\dagger}$Down from $22.4$~s in \texttt{v8.1.0} ($4.4\times$ speedup via Weber polynomials + \texttt{EcScratch} + \texttt{MontCtx} polynomial arithmetic). $^{\ddagger}$Smallest odd $c > 0$ with $2^{4096}-c$ probable prime (MR12); Layer 0 completed in $433.1$~ms; full proof run capped at $180$~s.}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \caption{The $8$ bundled JSON certificates in \texttt{dist/certs/} validated under \texttt{checks/cyclotomic.mjs}.}
+  \label{tab:certs-bundled}
+  \small
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    \textbf{File} & \textbf{Method / Size} & \textbf{JSON Bytes} & \textbf{1t Wasm Audit} \\
+    \midrule
+    \texttt{prime\_128b\_ecpp.json} & ECPP ($2$ steps) & $\approx 0.6$~KB & $1.4$~ms \\
+    \texttt{prime\_256b\_ecpp.json} & ECPP ($7$ steps) & $\approx 2.6$~KB & $5.5$~ms \\
+    \texttt{prime\_512b\_ecpp.json} & ECPP ($15$ steps) & $\approx 9.3$~KB & $40.1$~ms \\
+    \texttt{prime\_1024b\_ecpp.json} & ECPP ($34$ steps) & $\approx 39.6$~KB & $537.1$~ms \\
+    \texttt{prime\_2048b\_ecpp.json} & ECPP ($71$ steps) & $144{,}334$~B ($141.0$~KB) & $6{,}015.6$~ms ($5.3$~s live, 8W) \\
+    \texttt{prime\_256b\_aprcl.json} & APR--CL ($55$ sums) & $\approx 5.8$~KB & $46.9$~ms \\
+    \texttt{prime\_2048b\_aprcl.json} & APR--CL ($399$ sums) & $41{,}404$~B ($40.4$~KB) & $175.3$~s ($43.7$~s local, 8W) \\
+    \texttt{prime\_19937b\_mersenne.json} & Special ($M_{19937}$) & $6{,}217$~B ($6.1$~KB) & $2{,}777.7$~ms \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Continuous integration (\texttt{GitHub Actions}, Node~24 + Rust release) runs \texttt{rust-cyclotomic} ($23/23$ library and $27/27$ binary tests, $0$ warnings), \texttt{rust-siqs} ($0$ warnings), \texttt{checks/math.mjs} ($667$ exact decisions, $143$ $r=8$ probes, $25{,}005$ ladder checks), \texttt{checks/fast.mjs} ($2{,}521$ checks), \texttt{checks/shor.mjs} ($35$ checks), and \texttt{checks/cyclotomic.mjs} (with full $2{,}048$-bit APR--CL replay gated under \texttt{FULL\_2048B=1} for fast CI turnaround). Live browser checks confirm $0$ console errors, \texttt{wasm\_fetch\_count = 1}, and zero horizontal overflow at $390 \times 844$.
+
+\section{Related Work, Limitations, and Epistemic Boundaries}
+
+Table~\ref{tab:related} compares Aut\^omato Primo qualitatively with established primality tools. Aut\^omato Primo does \emph{not} aim to compete with \texttt{Primo} or \texttt{OpenPFGW} on world-record $10{,}000+$~digit general ECPP proofs. Its distinct contribution lies in combining zero-dependency Rust/Wasm portability, client-side multi-worker execution without \texttt{SharedArrayBuffer}, pedagogical visualization, and tamper-evident independent auditing inside a single browser tab.
+
+\begin{table}[ht]
+  \centering
+  \caption{Qualitative positioning relative to established primality tools.}
+  \label{tab:related}
+  \small
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{System} & \textbf{Runs in Browser} & \textbf{Zero-Dep Core} & \textbf{Auditable Certs} & \textbf{Visual Cascade} \\
+    \midrule
+    \texttt{Primo} (ECPP) & No (CLI) & No (closed binary) & Yes (PRIMO format) & No \\
+    \texttt{PARI/GP} (APR--CL) & Partial (Wasm port) & No (C/GMP) & No standalone JSON & No \\
+    \texttt{FLINT} & No (C lib) & No (GMP/MPFR) & Partial & No \\
+    \textbf{Aut\^omato Primo} & \textbf{Yes (native Wasm)} & \textbf{Yes (pure Rust)} & \textbf{Yes (4 JSON schemas)} & \textbf{Yes (4 layers + tour)} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\textbf{Current limitations.} (i) Native ECPP currently uses $1{,}638$ discriminants ($h(D) \le 72$ for Weber), so proving $2{,}048$-bit general primes takes minutes rather than seconds; expanding to full class-field / higher-$B_1$ ECM pipelines would accelerate this further. (ii) General APR--CL above $4{,}096$~bits grows linearly with $t$ in Step~5; parallel browser execution helps, but $4{,}096$-bit full certificates are still heavy for single-tab sessions. (iii) While the \texttt{v9.0.1} release passes automated unit, adversarial, and browser verification, independent external replication on diverse hardware architectures remains an ongoing goal.
+
+\section{Conclusion, Software Availability, and Licensing}
+
+We presented \emph{Aut\^omato Primo} (\texttt{v9.0.1}), demonstrating that unconditional deterministic primality certification---spanning APR--CL, Weber-accelerated ECPP, cyclotomic polynomial proving, and exact special-form provers---can be delivered together with interactive visualization and independent certificate auditing inside a standard web browser with zero server dependency.
+
+\begin{itemize}
+  \item \textbf{Interactive Web Application:} \url{https://dougpomp.github.io/automato-primo/}
+  \item \textbf{Source Code \& CI:} \url{https://github.com/DougPomp/automato-primo} (tag \texttt{v9.0.1})
+  \item \textbf{Persistent Archive (Zenodo DOI):} \url{https://doi.org/10.5281/zenodo.25724652}
+  \item \textbf{Author ORCID:} \url{https://orcid.org/0009-0005-0398-3895}
+  \item \textbf{Licensing:} Source-available strictly for personal, educational, academic, non-profit research, and demonstration use; commercial use requires written authorization, and \textbf{no patent license is granted}. See \texttt{LICENSE}, \texttt{PATENTS.md}, and \texttt{NOTICE} in the repository.
+  \item \textbf{Note on Archiving:} The Zenodo DOI permanently identifies the deposited software snapshot (\texttt{v9.0.1}); it does not constitute peer review, originality certification, or scientific approval.
+\end{itemize}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

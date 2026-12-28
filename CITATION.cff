@@ -1,0 +1,52 @@
+cff-version: 1.2.0
+title: "Autômato Primo"
+message: "Se você utilizar este software, seus certificados ou sua documentação em trabalhos acadêmicos, por favor cite o registro arquivado no Zenodo abaixo. Nota: o DOI identifica o depósito do software e não constitui revisão por pares ou aprovação científica."
+type: software
+version: "9.0.1"
+date-released: "2026-12-28"
+doi: "10.5281/zenodo.25724652"
+url: "https://dougpomp.github.io/automato-primo/"
+repository-code: "https://github.com/DougPomp/automato-primo"
+license-url: "https://github.com/DougPomp/automato-primo/blob/v9.0.1/LICENSE"
+abstract: >-
+  Autômato Primo is an interactive computational environment for visualization
+  and reproducible deterministic primality certification in web browsers.
+  It combines a four-layer algebraic-ring cascade (Pascal residues, r=8 ring,
+  orthogonal R_D ring with GCD defect extraction, and unconditional certification)
+  with a zero-dependency Rust core compiled to WebAssembly (796.7 KB raw,
+  447.3 KB gzip, 18 exports, no SharedArrayBuffer required). It implements
+  APR-CL (up to 8,278-bit e(t)^2 bound), ECPP (1,638 verified Hilbert + Weber
+  class polynomials, ECM Stage 1, up to 2,048 bits), optimized cyclotomic
+  polynomial proving (phi-opt), deterministic special-form provers (Lucas-Lehmer,
+  Proth, Pépin, Rödseth LLR), and an independent JSON certificate auditor
+  (schema automato-primo-cert-v1).
+keywords:
+  - primality certification
+  - APR-CL
+  - ECPP
+  - Weber class polynomials
+  - cyclotomic rings
+  - Lucas-Lehmer
+  - WebAssembly
+  - Rust
+  - reproducible certificates
+  - mathematical software
+authors:
+  - family-names: "Pompermayer"
+    given-names: "Douglas"
+    orcid: "https://orcid.org/0009-0005-0398-3895"
+    affiliation: "Independent Researcher"
+preferred-citation:
+  type: software
+  title: "Autômato Primo (v9.0.1)"
+  authors:
+    - family-names: "Pompermayer"
+      given-names: "Douglas"
+      orcid: "https://orcid.org/0009-0005-0398-3895"
+      affiliation: "Independent Researcher"
+  year: 2026
+  month: 12
+  version: "9.0.1"
+  doi: "10.5281/zenodo.25724652"
+  url: "https://doi.org/10.5281/zenodo.25724652"
+  repository-code: "https://github.com/DougPomp/automato-primo"
