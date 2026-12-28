@@ -721,15 +721,150 @@ function panel(state, n, description) {
   $('result-panel').setAttribute('aria-busy', String(state === 'running'));
   $('verdict').textContent = statusText[state];
   $('result-n').textContent = 'N = ' + formatN(n);
-  $('result-description').textContent = description;
+  renderCompactText($('result-description'), description);
   $('result-icon').setAttribute('href', '#i-' + (statusIcon[state] ?? 'info'));
   $('switch-fast').hidden = state !== 'running' || activeJob?.method === 'rapido';
 }
 
 function evidence(text = '') {
-  $('evidence').textContent = text;
+  renderCompactText($('evidence'), text);
   $('evidence').hidden = !text;
 }
+
+/* ==================== RESUMO + TOOLTIP DE NÚMEROS GRANDES ==================== */
+const LONG_NUM_RE = /\d{1,3}(?:\.\d{3}){6,}|\d{18,}/g;
+let tipHideTimer = null;
+let activeTipChip = null;
+
+function renderCompactText(el, rawText) {
+  if (!el) return;
+  const text = String(rawText ?? '');
+  LONG_NUM_RE.lastIndex = 0;
+  if (!LONG_NUM_RE.test(text)) {
+    el.textContent = text;
+    return;
+  }
+  LONG_NUM_RE.lastIndex = 0;
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  let match;
+  while ((match = LONG_NUM_RE.exec(text)) !== null) {
+    if (match.index > last) frag.append(document.createTextNode(text.slice(last, match.index)));
+    const token = match[0];
+    const raw = token.replaceAll('.', '');
+    if (raw.length >= 18) {
+      const chip = document.createElement('span');
+      chip.className = 'num-tip mono';
+      chip.tabIndex = 0;
+      chip.dataset.full = raw;
+      chip.dataset.digits = String(raw.length);
+      chip.setAttribute('aria-label', `${raw.length} dígitos: ${raw.slice(0, 7)}…${raw.slice(-5)}. Passe o mouse ou clique para ver completo.`);
+      chip.textContent = `${raw.slice(0, 7)}…${raw.slice(-5)}`;
+      frag.append(chip);
+    } else {
+      frag.append(document.createTextNode(token));
+    }
+    last = match.index + token.length;
+  }
+  if (last < text.length) frag.append(document.createTextNode(text.slice(last)));
+  el.replaceChildren(frag);
+}
+
+function positionNumTooltip(chip) {
+  const tip = $('num-tooltip');
+  if (!tip || tip.hidden || !chip) return;
+  const rect = chip.getBoundingClientRect();
+  const margin = 12;
+  const gap = 8;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const tw = tip.offsetWidth;
+  const th = tip.offsetHeight;
+  let left = rect.left + rect.width / 2 - tw / 2;
+  left = Math.max(margin, Math.min(left, vw - tw - margin));
+  let top = rect.top - th - gap;
+  if (top < margin) top = Math.min(rect.bottom + gap, vh - th - margin);
+  if (top < margin) top = margin;
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+}
+
+function showNumTooltip(chip) {
+  const tip = $('num-tooltip');
+  if (!tip || !chip?.dataset?.full) return;
+  clearTimeout(tipHideTimer);
+  tipHideTimer = null;
+  activeTipChip = chip;
+  $('num-tooltip-meta').textContent = `${chip.dataset.digits} dígitos`;
+  $('num-tooltip-val').textContent = chip.dataset.full;
+  $('num-tooltip-copy').textContent = 'Copiar';
+  tip.hidden = false;
+  positionNumTooltip(chip);
+}
+
+function hideNumTooltip(immediate = false) {
+  const tip = $('num-tooltip');
+  if (!tip) return;
+  clearTimeout(tipHideTimer);
+  const doHide = () => {
+    tip.hidden = true;
+    activeTipChip = null;
+  };
+  if (immediate) doHide();
+  else tipHideTimer = setTimeout(doHide, 180);
+}
+
+document.addEventListener('mouseover', e => {
+  const chip = e.target?.closest?.('.num-tip');
+  if (chip) showNumTooltip(chip);
+  else if (e.target?.closest?.('#num-tooltip')) clearTimeout(tipHideTimer);
+});
+document.addEventListener('mouseout', e => {
+  const fromTip = e.target?.closest?.('.num-tip, #num-tooltip');
+  if (!fromTip) return;
+  const toTip = e.relatedTarget?.closest?.('.num-tip, #num-tooltip');
+  if (!toTip) hideNumTooltip(false);
+});
+document.addEventListener('focusin', e => {
+  const chip = e.target?.closest?.('.num-tip');
+  if (chip) showNumTooltip(chip);
+});
+document.addEventListener('focusout', e => {
+  const fromTip = e.target?.closest?.('.num-tip, #num-tooltip');
+  if (!fromTip) return;
+  const toTip = e.relatedTarget?.closest?.('.num-tip, #num-tooltip');
+  if (!toTip) hideNumTooltip(false);
+});
+document.addEventListener('click', e => {
+  const chip = e.target?.closest?.('.num-tip');
+  if (chip) {
+    if (activeTipChip === chip && !$('num-tooltip').hidden) hideNumTooltip(true);
+    else showNumTooltip(chip);
+    return;
+  }
+  if (!e.target?.closest?.('#num-tooltip')) hideNumTooltip(true);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') hideNumTooltip(true);
+});
+window.addEventListener('resize', () => {
+  if (activeTipChip && !$('num-tooltip').hidden) positionNumTooltip(activeTipChip);
+});
+window.addEventListener('scroll', () => {
+  if (activeTipChip && !$('num-tooltip').hidden) positionNumTooltip(activeTipChip);
+}, { passive: true });
+$('num-tooltip-copy')?.addEventListener('click', async e => {
+  e.stopPropagation();
+  const full = $('num-tooltip-val')?.textContent || '';
+  if (!full) return;
+  try {
+    await navigator.clipboard.writeText(full);
+    $('num-tooltip-copy').textContent = 'Copiado!';
+    setTimeout(() => { $('num-tooltip-copy').textContent = 'Copiar'; }, 1400);
+  } catch {
+    $('num-tooltip-copy').textContent = 'Erro';
+  }
+});
 
 function methodLabel(result) {
   if (result.reason === 'mr64') return 'Miller–Rabin · 64 bits';
@@ -907,7 +1042,7 @@ function createCellButtons(map) {
     btn.className = 'cell';
     btn.textContent = '·';
     btn.addEventListener('click', () => {
-      $('cell-info').textContent = `Célula k = ${cell.index} · resíduo = ${formatN(cell.value)}${map.first?.index === cell.index ? ' · primeira ativa' : ''}`;
+      renderCompactText($('cell-info'), `Célula k = ${cell.index} · resíduo = ${formatN(cell.value)}${map.first?.index === cell.index ? ' · primeira ativa' : ''}`);
     });
     grid.append(btn);
     list.push({ btn, cell });
@@ -935,7 +1070,7 @@ function finalizePrimality(res) {
     const value = BigInt(result.n);
     const candidate = BigInt(result.map?.first?.index ?? result.factor ?? 0);
     if (candidate > 1n && candidate < value && value % candidate === 0n) {
-      evidence(`${formatShort(result.n)} = ${formatShort(candidate)} × ${formatShort(value / candidate)}`);
+      evidence(`${result.n} = ${candidate} × ${value / candidate}`);
     }
   }
   $('duration').textContent = `Cálculo real: ${duration(result.elapsed)}`;
@@ -949,7 +1084,7 @@ function finalizePrimality(res) {
   for (const item of cellButtons) revealCell(item, result.map.first?.index === item.cell.index, false);
   if (cellButtons.length > 0) {
     const fc = result.map.first ?? result.map.cells[0];
-    $('cell-info').textContent = `Célula k = ${fc.index} · resíduo = ${formatN(fc.value)}${result.map.first ? ' · primeira ativa' : ''}`;
+    renderCompactText($('cell-info'), `Célula k = ${fc.index} · resíduo = ${formatN(fc.value)}${result.map.first ? ' · primeira ativa' : ''}`);
   }
   const certBar = $('cert-export-bar');
   if (result.certJson) {
@@ -967,7 +1102,7 @@ function finalizePrimality(res) {
   if (result.orbits?.rd?.d) tagParts.push(`D = ${result.orbits.rd.d}`);
   if (result.r && result.r !== 8) tagParts.push(result.reason === 'congruencias_ciclotomicas' ? `Φ_${result.r}` : `r = ${result.r}`);
   $('orbit-tag').textContent = tagParts.join(' · ');
-  $('orbit-summary').textContent = result.orbits?.details || result.details;
+  renderCompactText($('orbit-summary'), result.orbits?.details || result.details);
   renderLabRadarSvg(result, null);
 }
 

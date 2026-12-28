@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
   <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, certifique primos até 1.024+ bits via APR-CL/ECPP em Rust WebAssembly, audite certificados JSON e teste RSA &amp; Shor com WebGPU.">
   <title>Autômato Primo · Primalidade, Certificação Wasm &amp; Shor</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=15">
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -447,5 +447,9 @@
 <h3>Certificação Incondicional Rust Wasm (APR-CL, ECPP &amp; Auditor JSON)</h3><p>O motor <strong>rust-cyclotomic</strong> (zero dependências, 453 KB em WebAssembly puro) executa diretamente no navegador provas determinísticas sem depender da GRH: <strong>APR-CL</strong> (Somas de Jacobi em ℤ_N[ζ_{p^k}]), <strong>ECPP</strong> (420 polinômios de classe de Hilbert verificados) e <strong>phi-opt</strong> (cota assimétrica em Φᵣ). Todo primo certificado gera um arquivo JSON auditable localmente pelo <strong>Auditor Independente (--verify)</strong>; qualquer adulteração de 1 único dígito é imediatamente rejeitada.</p>
 <h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong>, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio.</p>
 <p>Todos os cálculos rodam neste navegador. Você pode interromper um teste a qualquer momento.</p></div></dialog>
+<div id="num-tooltip" class="num-tooltip" role="tooltip" hidden>
+ <div class="num-tooltip-head"><span id="num-tooltip-meta" class="mono"></span><button type="button" id="num-tooltip-copy" class="num-tooltip-copy">Copiar</button></div>
+ <div id="num-tooltip-val" class="num-tooltip-val mono"></div>
+</div>
 <noscript>Ative o JavaScript para executar o Autômato Primo neste navegador.</noscript>
-<script type="module" src="./app.mjs?v=23"></script></body></html>
+<script type="module" src="./app.mjs?v=24"></script></body></html>

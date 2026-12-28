@@ -338,6 +338,15 @@ dialog h3{font-size:.98rem;margin:20px 0 6px}
 dialog p{color:#bec4be;line-height:1.6;font-size:.9rem}
 dialog strong{color:#d7e9c5}
 
+/* ==================== TOOLTIP DE NÚMEROS GRANDES ==================== */
+.num-tip{display:inline-block;padding:1px 6px;border-radius:5px;border:1px solid #3c483d;background:rgba(255,255,255,.045);color:#e9f4d8;font-size:.93em;line-height:1.35;cursor:help;vertical-align:baseline;transition:border-color .14s,background .14s,color .14s}
+.num-tip:hover,.num-tip:focus-visible{border-color:var(--lime);background:rgba(194,247,128,.12);color:var(--lime);outline:none}
+.num-tooltip{position:fixed;z-index:80;max-width:min(440px,calc(100vw - 24px));min-width:210px;background:#161b18;border:1px solid #4c6440;border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.62);padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.num-tooltip-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.73rem;color:#b8c7b0}
+.num-tooltip-copy{padding:3px 9px;border-radius:6px;border:1px solid #455c3b;background:#202a1d;color:var(--lime);font-size:.71rem;font-weight:650;cursor:pointer;transition:background .14s,border-color .14s}
+.num-tooltip-copy:hover{background:#293625;border-color:var(--lime)}
+.num-tooltip-val{max-height:200px;overflow:auto;overflow-wrap:anywhere;font-size:.78rem;line-height:1.48;color:#f0f4ee;user-select:text;scrollbar-width:thin}
+
 /* ==================== RESPONSIVIDADE ==================== */
 @media(max-width:1024px){
  .tour-stage-grid,.analysis-even,.analysis{grid-template-columns:1fr}
