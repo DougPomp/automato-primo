@@ -1,0 +1,23 @@
+\begin{table}[ht]
+  \centering
+  \caption{Classifica\c{c}\~ao epist\^emica dos modos de valida\c{c}\~ao expostos no \emph{Aut\^omato Primo}.}
+  \label{tab:epistemic}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Modo} & \textbf{Garantia Matem\'atica} & \textbf{Premissa / Fundamento} & \textbf{Artefato de Sa\'ida} \\
+    \midrule
+    Pascal ($1\text{--}48$) & Composto se n\~ao nulo & Identidade binomial & Defeito visual na c\'elula \\
+    $r = 8$ ($\mathbb{Z}_N[\sqrt{2}]$) & Composto se n\~ao nulo & Identidade de Frobenius & Res\'iduo $(u,v)$ \\
+    $R_D$ (Selfridge) & Composto se n\~ao nulo & Conjuga\c{c}\~ao quadr\'atica & Res\'iduo $(u_D,v_D)$ \\
+    \texttt{rapido} ($\le 64$b) & Exato & Bases testemunhas exaustivas & Apenas veredito \\
+    \texttt{rapido} ($> 64$b) & Primo prov\'avel (MR32) & Probabil\'istico ($\le 4^{-32}$) & R\'otulo \emph{Prov\'avel} \\
+    \texttt{grh} (Miller--Bach) & Determin\'istico & GRH \cite{miller1976,bach1990} & R\'otulo condicional \\
+    \texttt{phi-opt} & Incondicional & Ciclot\^omico $\Phi_r(X)$ \cite{aks2004} & Certificado JSON \\
+    \texttt{aprcl} & Incondicional & Somas de Jacobi \cite{apr1983,cohenlenstra1984} & Certificado JSON \\
+    \texttt{ecpp} & Incondicional & Curvas el\'ipticas CM \cite{goldwasserkilian1999,atkinmorain1993} & Certificado JSON \\
+    \texttt{special} & Incondicional & LL / Proth / P\'epin / LLR \cite{lehmer1930,rodseth1994} & Certificado JSON \\
+    \bottomrule
+  \end{tabular}
+\end{table}

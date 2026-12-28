@@ -1,0 +1,63 @@
+% Grayscale-compatible TikZ conceptual diagram: CRT folding, r=8, R_D, and cert pipeline (EN)
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={
+    rectangle, rounded corners=2pt, draw=black, line width=0.7pt,
+    align=center, inner sep=4.5pt
+  },
+  arr/.style={-{Stealth[length=2.1mm]}, line width=0.7pt, black}
+]
+
+% Left panel: CRT decomposition of Z_N[X]/(X^8 - 1)
+\node[box, fill=black!5, minimum width=4.2cm] (FULL) at (-0.5,2.45)
+  {\textbf{Cyclic Ring}\\$\mathbb{Z}_N[X]/(X^8 - 1)$};
+
+\node[box, fill=white, densely dotted, minimum width=1.9cm] (F1) at (-1.6,1.0)
+  {$X - 1$\\{\scriptsize $2^{N-1}\!\equiv\!1$}};
+\node[box, fill=white, densely dotted, minimum width=1.9cm] (F2) at (0.6,1.0)
+  {$X + 1$\\{\scriptsize trivial (odd $N$)}};
+\node[box, fill=black!8, dashed, minimum width=1.9cm] (F3) at (-1.6,-0.3)
+  {$X^2 + 1$\\{\scriptsize $2^k\!\equiv\!\left(\frac{2}{N}\right)$}};
+\node[box, fill=black!20, solid, line width=1.0pt, minimum width=1.9cm] (F4) at (0.6,-0.3)
+  {$X^4 + 1$\\{\scriptsize $s = X - X^3$}};
+
+\draw[arr] (FULL.south) -- ++(0,-0.22) -| (F1.north);
+\draw[arr] (FULL.south) -- ++(0,-0.22) -| (F2.north);
+\draw[arr, densely dashed] (F1.south) -- (F3.north);
+\draw[arr, densely dashed] (F2.south) -- (F4.north);
+
+\node[box, fill=black!26, line width=1.0pt, minimum width=4.2cm] (SQRT2) at (-0.5,-1.65)
+  {\textbf{Compressed Subring}\\$\mathbb{Z}_N[s] \cong \mathbb{Z}_N[\sqrt{2}],\;\; s^2 = 2$};
+\draw[arr] (F4.south) |- (SQRT2.east);
+\draw[arr, densely dashed] (SQRT2.west) -- ++(-0.38,0) |- node[pos=0.25, left, font=\tiny, align=right] {norm\\$a^2\!-\!2b^2$} (F3.west);
+
+% Middle panel: Orthogonal R_D
+\node[box, fill=black!12, dashdotted, line width=0.9pt, minimum width=3.25cm] (RD) at (4.65,0.85)
+  {\textbf{Orthogonal Ring $R_D$}\\$\mathbb{Z}_N[X]/(X^2 - X + Q)$\\{\scriptsize $\left(\frac{D}{N}\right)=-1,\;\; Q=\frac{1-D}{4}$}};
+
+\draw[arr] (SQRT2.east) -- ++(0.65,0) |- node[pos=0.22, right, font=\tiny] {if silent} (RD.west);
+
+% Right panel: Dual-target Rust/Wasm engine & Audit
+\node[box, fill=black!6, minimum width=3.55cm] (RUST) at (9.65,2.30)
+  {\textbf{\texttt{rust-cyclotomic}}\\zero-crate pure Rust\\{\scriptsize Schoolbook $\to$ Karatsuba}\\{\scriptsize $\to$ Toom-3 $\to$ Goldilocks NTT}};
+
+\node[box, fill=black!16, minimum width=3.55cm] (PROV) at (9.65,0.85)
+  {\textbf{Multi-Worker Provers}\\{\scriptsize \texttt{phi-opt} $\cdot$ \texttt{APR--CL} $\cdot$ \texttt{ECPP} $\cdot$ \texttt{Special}}\\{\scriptsize 1 fetch \texttt{WebAssembly.Module}}};
+
+\node[box, fill=white, line width=1.0pt, minimum width=3.55cm] (AUD) at (9.65,-0.80)
+  {\textbf{Independent Auditor}\\{\scriptsize \texttt{automato-primo-cert-v1} JSON}\\{\scriptsize CLI \texttt{--verify} / 8 Wasm Workers}};
+
+\draw[arr] (RD.east) -- node[above=3pt, font=\tiny] {escalate} (PROV.west);
+\draw[arr] (RUST.south) -- (PROV.north);
+\draw[arr] (PROV.south) -- node[right, font=\tiny] {strict JSON} (AUD.north);
+
+% Panel captions cleanly raised well above all box borders
+\node[font=\scriptsize\bfseries] at (-0.5,3.55) {(a) CRT decomposition of $r=8$ (odd $N$)};
+\node[font=\scriptsize\bfseries] at (4.65,3.55) {(b) Orthogonal step};
+\node[font=\scriptsize\bfseries] at (9.65,3.55) {(c) Certification \& audit};
+
+% Subtle frame separator lines
+\draw[dotted, black!50] (2.60,-2.25) -- (2.60,3.80);
+\draw[dotted, black!50] (7.10,-2.25) -- (7.10,3.80);
+
+\end{tikzpicture}

@@ -1,0 +1,24 @@
+\begin{table}[ht]
+  \centering
+  \caption{The $8$ bundled JSON certificates in \texttt{dist/certs/} (exact disk byte sizes verified on 2026-12-28) and Wasm auditing times.}
+  \label{tab:certs-bundled}
+  \resizebox{\linewidth}{!}{%
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    \textbf{File} & \textbf{Method / Structure} & \textbf{Exact Size (B)} & \textbf{Wasm Audit} \\
+    \midrule
+    \texttt{prime\_128b\_ecpp.json} & ECPP ($2$ steps) & $625$ & $1.4$~ms (1W) \\
+    \texttt{prime\_256b\_ecpp.json} & ECPP ($7$ steps) & $2{,}707$ & $5.5$~ms (1W) \\
+    \texttt{prime\_512b\_ecpp.json} & ECPP ($15$ steps) & $9{,}508$ & $40.1$~ms (1W) \\
+    \texttt{prime\_1024b\_ecpp.json} & ECPP ($34$ steps) & $40{,}563$ & $537.1$~ms (1W) \\
+    \texttt{prime\_2048b\_ecpp.json} & ECPP ($71$ steps) & $144{,}334$ & $6{,}015.6$~ms (1W) / $5.3$~s (8W) \\
+    \texttt{prime\_256b\_aprcl.json} & APR--CL ($55$ sums) & $5{,}936$ & $46.9$~ms (1W) \\
+    \texttt{prime\_2048b\_aprcl.json}$^{\ast}$ & APR--CL ($399$ sums) & $41{,}404$ & $175.3$~s (1W) / $43.7$~s (8W) \\
+    \texttt{prime\_19937b\_mersenne.json} & Special ($M_{19937}$) & $6{,}217$ & $2{,}777.7$~ms (1W) \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{2pt}
+  \parbox{0.96\linewidth}{\scriptsize $^{\ast}$Same file size ($41{,}404$~B) exists in \texttt{rust-cyclotomic/certs/}, differing only in \texttt{"timings\_ms"} ($9{,}217.4$~ms from \texttt{v3} vs.\ $8{,}517.2$~ms from \texttt{v9.0} in \texttt{dist/certs/}).}
+\end{table}

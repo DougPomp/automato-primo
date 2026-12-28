@@ -1,0 +1,16 @@
+\begin{table}[ht]
+  \centering
+  \caption{Proof schemas and independently re-verified invariants under \texttt{automato-primo-cert-v1}.}
+  \label{tab:certs-schema}
+  \footnotesize
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
+    \toprule
+    \textbf{Schema} & \textbf{Key Recorded Fields} & \textbf{Re-verified Invariants} \\
+    \midrule
+    \texttt{ecpp} & \texttt{steps[]}, \texttt{d}, \texttt{m}, \texttt{q}, \texttt{a}, \texttt{b}, \texttt{px}, \texttt{py}, \texttt{base\_prime} & Chain continuity $q_i = N_{i+1}$; $q > (N^{1/4}+1)^2$; nonsingular curve; $Q = kP$ on curve; $(q-1)Q = -Q$; base $\le 64$b proved by APR--CL. \\
+    \texttt{aprcl} & \texttt{t}, \texttt{e\_bits}, \texttt{lp\_satisfied[]}, \texttt{checks[]} & $e(t)^2 > N$; $\gcd(te(t),N)=1$; full $(p^k,q)$ coverage; Jacobi sums re-evaluated; $l_p=\mathrm{true}$; Step~5 powers $N^i \bmod e(t)$. \\
+    \texttt{phi-opt} & \texttt{r}, \texttt{order\_t}, \texttt{ell}, \texttt{bound\_checks[]}, \texttt{bases[]} & Irreducible $\Phi_r(X)$ asymmetric bound check; no duplicate bases; reciprocal-pair polynomial congruences. \\
+    \texttt{special} & \texttt{form}, \texttt{k}, \texttt{exp}, \texttt{witness\_a}, \texttt{lucas\_p} & Exact structural match to $N$; exponent primality (Mersenne); full Lucas--Lehmer / Proth / P\'epin / LLR replay. \\
+    \bottomrule
+  \end{tabular}
+\end{table}

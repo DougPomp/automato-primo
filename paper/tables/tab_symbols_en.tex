@@ -1,0 +1,29 @@
+\begin{table}[ht]
+  \centering
+  \caption{Principal mathematical notation and symbols used throughout the manuscript.}
+  \label{tab:symbols}
+  \small
+  \begin{tabular}{@{}lp{9.8cm}@{}}
+    \toprule
+    \textbf{Symbol} & \textbf{Meaning} \\
+    \midrule
+    $N$ & Odd candidate integer ($N \ge 3$) tested for primality. \\
+    $\mathbb{Z}_N$ & Ring of integers modulo $N$, i.e., $\mathbb{Z}/N\mathbb{Z}$. \\
+    $c_k^{(t)}$ & State of cell $k$ at step $t$ of the additive cellular automaton modulo $N$. \\
+    $\binom{N}{k}$ & Binomial coefficient; interior indices satisfy $1 \le k \le N-1$. \\
+    $s = X - X^3$ & Element satisfying $s^2 = 2$ in $\mathbb{Z}_N[X]/(X^4+1)$. \\
+    $\mathrm{Nm}(a + bs)$ & Algebraic norm $a^2 - 2b^2 \pmod{N}$ in $\mathbb{Z}_N[\sqrt{2}]$. \\
+    $k = (N-1)/2$ & Half-exponent for odd $N$; residue $k \bmod 8$ selects \texttt{TARGET8}. \\
+    $\left(\frac{D}{N}\right)$ & Jacobi symbol of discriminant $D$ modulo odd $N$. \\
+    $R_D$ & Orthogonal quadratic ring $\mathbb{Z}_N[X]/(X^2 - X + Q)$ with $Q = (1-D)/4$. \\
+    $\Phi_r(X)$ & $r$-th cyclotomic polynomial; for prime $r$, $\Phi_r(X) = \sum_{j=0}^{r-1} X^j$. \\
+    $\operatorname{ord}_r(N)$ & Multiplicative order of $N$ in $(\mathbb{Z}/r\mathbb{Z})^\times$. \\
+    $t, e(t)$ & APR--CL Euclidean parameter $t$ and product $e(t) = \prod_{(q-1)\mid t,\, q\text{ prime}} q$. \\
+    $\zeta_{p^k}$ & Primitive $p^k$-th root of unity generating the cyclotomic ring $\mathbb{Z}_N[\zeta_{p^k}]$. \\
+    $H_D(X), W_D(X)$ & Hilbert and Weber class polynomials for imaginary quadratic discriminant $D < 0$. \\
+    $h(D)$ & Class number of the imaginary quadratic order of discriminant $D$. \\
+    $P_{\mathrm{G}}$ & Goldilocks prime $2^{64} - 2^{32} + 1$ used in the exact single-prime NTT. \\
+    $\mathrm{limbs}\; (k)$ & Number of $64$-bit little-endian machine words representing an integer. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
