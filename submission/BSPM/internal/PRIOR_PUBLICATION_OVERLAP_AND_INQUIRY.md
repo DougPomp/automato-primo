@@ -1,7 +1,7 @@
 # Análise de Materiais Públicos Anteriores, Sobreposição e Rascunho de Consulta Prévia ao Editor
 
-**Data:** 28 de dezembro de 2026  
-**Finalidade:** Cumprir a política de transparência e *Crossref Similarity Check* do BSPM (Seção 8 da adequação editorial). **Nenhuma mensagem foi enviada ao editor.**
+**Data:** 29 de dezembro de 2026  
+**Finalidade:** Cumprir a política de transparência e *Crossref Similarity Check* do BSPM (Seção 8 da adequação editorial) e documentar o histórico encerrado da AMS. **Nenhuma mensagem foi enviada ao editor.**
 
 ---
 
@@ -15,25 +15,22 @@
 | **Relatórios em `artefatos/*.md`** | `teoria_aneis_orbitas_automato_primo.md`, `relatorio_certificacao_ciclotomica_rust.md`, etc. | Relatórios técnicos públicos | **NÃO** |
 | **Apresentações em slides** | `Apresentacao_Foco_Automato_Primo.pdf` (`15` págs), `Apresentacao_Automato_Primo.pdf` (`14` págs) | Material de divulgação técnica | **NÃO** |
 | **Manuscrito preliminar em `paper/`** | Branch pública/PR #1 `docs/scientific-manuscript` (`Automato_Primo_EN.pdf`, `Automato_Primo_PT.pdf`) | Manuscrito científico / rascunho não publicado | **NÃO** |
-| **Submissão à *Mathematics of Computation* (AMS)** | ID oficial **`261228-Pompemayer`** (*preservado verbatim*) | **Submissão ativa a periódico revisado por pares** (e-mail enviado em 29/12/2026 pedindo correção para `Pompermayer` e substituição de 2p → 15p; resposta pendente) | Não publicado (**BLOQUEIO ÉTICO** abaixo) |
+| **Submissão à *Mathematics of Computation* (AMS)** | `261228-Pompemayer` → **`261228-Pompermayer`** | Submissão inicial de 2 páginas em português (**status: `Withdrawn`** em 29/12/2026 — AMS publica apenas em inglês ou francês) | **NÃO** (sem bloqueio ético ativo) |
 
 ---
 
-## 2. Alerta de Bloqueio Ético — Regra de Não-Dupla Submissão
+## 2. Histórico AMS Encerrado (Sem Bloqueio de Submissão Simultânea Ativa)
 
-As normas oficiais do BSPM estabelecem expressamente:
+As normas oficiais do BSPM (e da AMS/COPE) estabelecem expressamente:
 
 > *"The manuscript described has not been published before; The manuscript is not under consideration for publication elsewhere."*
 
-Existe uma submissão ativa do *Autômato Primo* registrada na revista ***Mathematics of Computation*** (AMS) sob o identificador oficial **`261228-Pompemayer`** (**ATENÇÃO: não corrigir este identificador** — ele foi atribuído oficialmente pela revista e deve permanecer exatamente como recebido).
+A submissão inicial de 2 páginas em português sobre o *Autômato Primo* à revista ***Mathematics of Computation*** (AMS) passou pelo seguinte histórico completo (preservado para transparência):
+1. Registrada originalmente sob o identificador **`261228-Pompemayer`**.
+2. Corrigida pela equipe editorial da AMS para **`261228-Pompermayer`**.
+3. Encerrada com status **`Withdrawn`** (29/12/2026), pois a AMS informou que publica artigos **apenas em inglês ou francês**.
 
-Em **29/12/2026**, foi enviado e-mail à AMS solicitando:
-- a correção do sobrenome para **`Pompermayer`**; e
-- autorização para substituir o documento inicial de 2 páginas pelo manuscrito completo de 15 páginas.
-
-**A resposta editorial permanece pendente** (não declarar que a AMS já corrigiu o sobrenome). Por isso, **o presente manuscrito NÃO deve ser submetido ao BSPM enquanto a submissão na AMS não estiver formalmente encerrada** (por decisão editorial ou retirada por escrito solicitada pelo autor).
-
-Submeter o mesmo artigo (ou versão substancialmente equivalente) a duas revistas simultaneamente configura infração às diretrizes éticas do COPE e das duas revistas.
+Portanto, **NÃO existe mais submissão ativa simultânea** em outro periódico revisado por pares. O bloqueio ético de dupla submissão foi removido; recomenda-se apenas manter menção transparente a esse histórico encerrado nos comentários ao editor ao realizar uma nova submissão (em **inglês** para a AMS MCOM, ou ao BSPM).
 
 ---
 
@@ -48,7 +45,7 @@ O BSPM utiliza **Crossref Similarity Check**. Deve-se esperar sinalização auto
 
 ## 4. Rascunho de Consulta Prévia ao Editor (NÃO ENVIADO)
 
-Use este rascunho **somente se desejar** consultar previamente o Editor-in-Chief ou o Prof. Daniel Marinho Pellegrino **antes** de efetuar qualquer submissão (e **após** esclarecer o status da submissão na AMS).
+Use este rascunho **somente se desejar** consultar previamente o Editor-in-Chief ou o Prof. Daniel Marinho Pellegrino **antes** de efetuar qualquer submissão ao BSPM.
 
 ```text
 Subject: Pre-submission inquiry — Mathematical software manuscript (Research Articles) — Autômato Primo
@@ -82,8 +79,10 @@ Before preparing a formal submission, I would appreciate clarification on four p
    transfer upon acceptance, may the companion source code remain separately licensed
    under its existing source-available non-commercial license with patent reservation?
 
-(Note: I will ensure that no simultaneous submission to any other peer-reviewed journal
-is active before submitting formally to BSPM.)
+(Note: An earlier 2-page Portuguese manuscript submitted to Mathematics of
+Computation (AMS) — initially 261228-Pompemayer, corrected by AMS to
+261228-Pompermayer — is now Withdrawn because AMS accepts only English or
+French. There is no active simultaneous submission to any other journal.)
 
 Thank you very much for your time and guidance.
 

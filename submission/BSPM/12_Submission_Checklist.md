@@ -1,8 +1,8 @@
 # Checklist de Submissão ao BSPM (`submission/BSPM/`)
 
 **Categoria pretendida:** *Research Articles*  
-**Última atualização:** 28 de dezembro de 2026  
-**Situação global:** **NÃO SUBMETER AINDA** — existem pendências críticas em `13_Editorial_Pending_Items.md` (submissão prévia na AMS, validação humana/especializada e confirmações finais do autor).
+**Última atualização:** 29 de dezembro de 2026  
+**Situação global:** **NÃO SUBMETER AINDA** — o bloqueio de submissão simultânea na AMS foi **removido** (`261228-Pompemayer` → `261228-Pompermayer` → **`Withdrawn`**, pois a AMS aceita apenas EN/FR), mas restam pendências do autor e de revisão matemática em `13_Editorial_Pending_Items.md` (papel/versão exata do ChatGPT, declarações finais, escolha do periódico-alvo, 7 lacunas formais e Pépin 1877).
 
 ---
 
@@ -25,7 +25,7 @@
 | `06_Cover_Letter_PT.pdf` | Tradução da carta de apresentação para revisão |
 | `08_Comments_To_Editor_PT.txt` | Tradução dos comentários ao editor |
 | `09_AI_Disclosure.txt` | Minuta da declaração de IA (COPE) para validação final |
-| `10_References.bib` | Bibliografia verificada (24 entradas: 23 Crossref + 1 Zenodo) |
+| `10_References.bib` | Bibliografia verificada (**25 entradas**: 23 Crossref + 1 Zenodo + 1 fonte primária Proth 1878) |
 | `12_Submission_Checklist.md` | Este checklist |
 | `13_Editorial_Pending_Items.md` | Pendências científicas, editoriais e bloqueios críticos |
 | `14_BSPM_Guidelines.md` | Registro oficial das normas consultadas (28/12/2026) |
@@ -43,7 +43,7 @@
 - [x] **Abstract em inglês ≤ 150 palavras** (`132` palavras por espaço em branco; `<= 150` mesmo separando hífens/dígitos).
 - [x] Introdução acessível a leitores não especialistas.
 - [x] Palavras-chave e **MSC AMS 2000** (`Primary 11Y11, 11-04; Secondary 11Y16, 68W30`).
-- [x] Estilo AMS (`amsart`) e referências AMS (`amsplain`); legendas acima das tabelas e abaixo das figuras (`24` entradas em `10_References.bib`: `23` Crossref + `1` Zenodo; versão anônima cita `23` primárias).
+- [x] Estilo AMS (`amsart`) e referências AMS (`amsplain`); legendas acima das tabelas e abaixo das figuras (**`25` entradas** em `10_References.bib`: `23` Crossref + `1` Zenodo + `1` fonte primária Proth 1878; apenas Pépin 1877 pendente).
 - [x] Versão principal anonimizada (`01_Manuscript_Anonymous_EN.pdf`): **`0` vazamentos** na auditoria profunda (texto, `/URI`: `0`, `/Author=None`, sem XMP, streams descomprimidos, `0` `??`).
 - [x] Folha de rosto separada (`04_Title_Page.pdf`, 2 págs) com ORCID URI completo (`https://orcid.org/0009-0005-0398-3895`).
 - [x] Editor sugerido confirmado no corpo editorial oficial (**Daniel Marinho Pellegrino**, UFPB — Number Theory and Discrete Mathematics).
@@ -51,6 +51,8 @@
 - [x] `LICENSE` e `PATENTS.md` preservados intocados (conforme Seção 14 da missão BSPM).
 - [x] `11_LaTeX_Source.zip` compilado em ambiente limpo (*clean-room*): **6/6 PASS** (`EXIT=0`) e compatível com Overleaf.
 - [x] **CONCLUÍDO (29/12/2026):** Sobrenome corrigido no Zenodo (`10.5281/zenodo.25724652` → `"Pompermayer, Douglas"`, mantendo DOI e `v9.0.1`) e protegido automaticamente no CI pelo workflow `Publication metadata` (`checks/publication_metadata.py`, commit `49f45355` da `main`).
-- [ ] **PENDENTE:** Encerramento/retirada formal da submissão ativa na *Mathematics of Computation* (AMS) — ID oficial **`261228-Pompemayer`** (*preservado verbatim*; e-mail enviado em 29/12/2026 solicitando correção para `Pompermayer` e substituição de 2p → 15p; resposta pendente).
-- [ ] **PENDENTE:** Revisão humana integral pelo autor e revisão matemática especializada das 7 lacunas em `paper/supplementary/PENDENCIAS_MATEMATICAS.md`.
+- [x] **CONCLUÍDO (29/12/2026):** Histórico na *Mathematics of Computation* (AMS) encerrado — originalmente `261228-Pompemayer`, corrigido pela AMS para **`261228-Pompermayer`**, e agora **`Withdrawn`** porque a AMS publica artigos apenas em inglês ou francês (**sem bloqueio de submissão simultânea ativa**).
+- [ ] **PENDENTE:** Confirmar veículo-alvo definitivo (**AMS MCOM em inglês** — ver `paper/supplementary/AMS_MCOM_REQUIREMENTS.md` — vs. **BSPM**).
+- [ ] **PENDENTE:** Confirmar versão exata e papel específico do **OpenAI ChatGPT** em `09_AI_Disclosure.txt` / manuscrito (ao lado do **Google Gemini / Antigravity** já documentado) e aprovar declarações finais (Financiamento, COI/patentes, Agradecimentos, CRediT).
+- [ ] **PENDENTE:** Revisão humana integral pelo autor, revisão matemática especializada das 7 lacunas em `paper/supplementary/PENDENCIAS_MATEMATICAS.md` e verificação primária de **Pépin (1877)**.
 - [ ] **PENDENTE:** Remoção dos marcadores `[DRAFT]` e assinatura final da carta de apresentação pelo autor.

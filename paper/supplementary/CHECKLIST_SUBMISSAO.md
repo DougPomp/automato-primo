@@ -4,11 +4,11 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 
 ---
 
-## 1. Ética Editorial e Submissão Única (Bloqueante)
-- [ ] Confirmar o status formal da submissão ativa em *Mathematics of Computation* (AMS) — identificador oficial **`261228-Pompemayer`** (*preservado verbatim*). Em **29/12/2026** foi enviado e-mail à AMS solicitando correção para `Pompermayer` e autorização para substituir o documento de 2 páginas pelo manuscrito completo de 15 páginas (resposta pendente).
-- [ ] Garantir que **não** existe submissão simultânea nem sobreposição substancial com outro manuscrito em avaliação.
-- [ ] Caso opte por outro veículo após eventual decisão final/retirada formal, preparar carta de apresentação (*cover letter*) transparente descrevendo o histórico de preprints/software público.
-- [ ] Verificar a aderência do texto final ao escopo do veículo escolhido (consultar [`REVISTAS_E_SUBMISSAO.md`](REVISTAS_E_SUBMISSAO.md)).
+## 1. Ética Editorial e Submissão Única
+- [x] Histórico formal na *Mathematics of Computation* (AMS) encerrado em **29/12/2026**: originalmente `261228-Pompemayer`, corrigido pela AMS para **`261228-Pompermayer`**, e agora **`Withdrawn`** porque a AMS publica artigos **apenas em inglês ou francês** (o depósito inicial de 2 páginas estava em português). **Não há bloqueio de submissão simultânea ativa.**
+- [ ] Escolher o periódico-alvo definitivo (**AMS *Mathematics of Computation* em inglês**, **BSPM** ou outro — ver [`AMS_MCOM_REQUIREMENTS.md`](AMS_MCOM_REQUIREMENTS.md) e [`REVISTAS_E_SUBMISSAO.md`](REVISTAS_E_SUBMISSAO.md)).
+- [ ] Garantir que **não** existe submissão simultânea em outro periódico ao enviar a nova submissão.
+- [ ] Preparar carta de apresentação (*cover letter*) transparente descrevendo o histórico de software público/Zenodo e (se aplicável) o histórico encerrado `261228-Pompemayer` → `261228-Pompermayer` (`Withdrawn`).
 
 ## 2. Propriedade Industrial, Licença e Dados Externos
 - [ ] **Avaliar estratégia de patentes antes de nova divulgação pública:** consultar profissional de propriedade industrial (Lei nº 9.279/1996, Art. 12 / prazos de graça e *prior art* internacional), lembrando que repositório, PDFs e Zenodo já são públicos.
@@ -26,7 +26,7 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
   - [ ] Conflitos de interesse (*Competing Interests*);
   - [ ] Agradecimentos (*Acknowledgments*);
   - [ ] Contribuições de autoria (*Author Contributions*);
-  - [ ] **Uso de ferramentas de IA generativa** (nome, versão, finalidade e escopo — obrigatório na maioria das editoras, incluindo Taylor & Francis, Elsevier e ACM quando afeta pesquisa/código).
+  - [ ] **Uso de ferramentas de IA generativa** (**Google Gemini** via Antigravity + **OpenAI ChatGPT**, com versão exata e papel específico do ChatGPT a confirmar pelo autor — obrigatório segundo políticas da AMS e COPE/BSPM).
 - [ ] Assegurar explicitamente que nenhuma ferramenta de IA consta como coautora.
 - [ ] Manter a nota clara de que o DOI do Zenodo identifica arquivamento persistente de software, **não** revisão por pares.
 
@@ -38,7 +38,7 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 - [ ] Validar os certificados JSON mencionados no texto com o verificador independente local descrito no repositório.
 
 ## 5. Bibliografia e Citações
-- [ ] Conferir manualmente no fac-símile primário da BnF/Gallica as referências históricas pendentes em [`BIBLIOGRAFIA_VERIFICACAO.md`](BIBLIOGRAFIA_VERIFICACAO.md) (**Pépin, 1877** e **Proth, 1878**) **antes** de incluí-las em `references.bib`.
+- [ ] Conferir manualmente no fac-símile primário da BnF/Gallica a referência histórica ainda pendente em [`BIBLIOGRAFIA_VERIFICACAO.md`](BIBLIOGRAFIA_VERIFICACAO.md) (**Pépin, 1877**) **antes** de incluí-la em `references.bib`. *(**Proth, 1878** já foi verificado em 29/12/2026 na p. 926 do Tome 87 via Wikisource e incluído nos 3 arquivos `.bib` — total de **25 entradas verificadas**.)*
 - [ ] Conferir que **100%** das chaves `\cite{...}` resolvem em `paper/references.bib` sem erros nem `[?]`.
 - [ ] Confirmar que todas as entradas citadas têm DOI/URL funcionais e metadados consistentes com a revista-alvo.
 - [ ] Se a revista adotar revisão *double-anonymized* (ex.: *Cryptologia*, *PRIMUS* ou outra que exija), **remover** nomes, ORCID, links do GitHub/Zenodo identificáveis e autocitações diretas da cópia de avaliação.

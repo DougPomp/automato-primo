@@ -1,5 +1,5 @@
 COMMENTS FOR THE EDITOR — BSPM OJS SUBMISSION FORM (ENGLISH)
-[DRAFT — DO NOT SUBMIT UNTIL PRIOR AMS SUBMISSION IS FORMALLY CLOSED]
+[DRAFT — FOR FINAL AUTHOR REVIEW AND CONFIRMATION BEFORE SUBMISSION]
 
 1. Section Choice (Research Articles):
 This manuscript is submitted to the "Research Articles" section because it
@@ -44,17 +44,19 @@ transfer apply exclusively to the manuscript text and do not alter the
 separate license of the software repository.
 
 6. AI Assistance Disclosure (COPE):
-No AI system is listed as an author. An agentic AI assistant (Google
-Antigravity / Google Gemini family models) was used for substantive
-assistive tasks documented in 09_AI_Disclosure.txt and the manuscript.
-Full human review and author approval will be completed prior to submission.
+No AI system is listed as an author. Two AI tools were used during the
+project and manuscript preparation, as detailed in 09_AI_Disclosure.txt
+and the manuscript: (a) Google Gemini (via Google Antigravity) for
+documented editorial, LaTeX/TikZ, translation, API-assisted bibliographic
+checks, and prior software-engineering assistance; and (b) OpenAI ChatGPT
+(exact model version(s) and specific role to be confirmed by the author
+prior to submission). Full human review and author approval will be
+completed before submitting.
 
-7. Prior Submission Check [REQUIRED BEFORE SENDING]:
-An active submission on Automato Primo is registered at Mathematics of
-Computation (AMS) under the official journal-assigned identifier
-261228-Pompemayer (preserved verbatim as assigned). On December 29, 2026,
-an e-mail was sent to the AMS requesting surname correction to Pompermayer
-and authorization to replace the initial 2-page document with the full
-15-page manuscript; the response remains pending. Confirm that the AMS
-process is formally closed or withdrawn BEFORE submitting here, and update
-this item accordingly.
+7. Prior Submission History (No Active Simultaneous Submission):
+An earlier 2-page Portuguese manuscript on Automato Primo was submitted to
+Mathematics of Computation (AMS), initially logged as 261228-Pompemayer and
+subsequently corrected by AMS to 261228-Pompermayer. Its status is now
+Withdrawn (December 29, 2026) because Mathematics of Computation publishes
+articles only in English or French. There is no active simultaneous
+submission to any other peer-reviewed journal.

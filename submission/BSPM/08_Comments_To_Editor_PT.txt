@@ -1,5 +1,5 @@
 COMENTÁRIOS AO EDITOR — FORMULÁRIO OJS DO BSPM (TRADUÇÃO PARA REVISÃO)
-[MINUTA — NÃO ENVIAR ENQUANTO A SUBMISSÃO PRÉVIA NA AMS ESTIVER ABERTA]
+[MINUTA — PARA REVISÃO E CONFIRMAÇÃO FINAL DO AUTOR ANTES DO ENVIO]
 
 1. Escolha da Seção (Research Articles):
 Este manuscrito é submetido à seção "Research Articles" porque apresenta um
@@ -45,18 +45,20 @@ de copyright do BSPM aplicam-se exclusivamente ao texto do artigo, sem alterar
 a licença separada do repositório de software.
 
 6. Declaração de Assistência por IA (COPE):
-Nenhum sistema de IA é listado como autor. Um assistente agêntico de IA
-(Google Antigravity / modelos da família Google Gemini) foi utilizado em
-tarefas substantivas de apoio documentadas em 09_AI_Disclosure.txt e no
-manuscrito. A revisão humana integral e a aprovação final do autor serão
-concluídas antes da submissão.
+Nenhum sistema de IA é listado como autor. Duas ferramentas de IA foram
+utilizadas durante o projeto e a preparação do manuscrito, conforme
+detalhado em 09_AI_Disclosure.txt e no texto: (a) Google Gemini (via Google
+Antigravity) em tarefas documentadas de edição, LaTeX/TikZ, tradução,
+conferência bibliográfica assistida por APIs e apoio prévio de engenharia
+de software; e (b) OpenAI ChatGPT (versão(ões) exata(s) e papel específico
+a confirmar pelo autor antes da submissão). A revisão humana integral e a
+aprovação final do autor serão concluídas antes do envio.
 
-7. Verificação de Submissão Prévia [OBRIGATÓRIO ANTES DE ENVIAR]:
-Há uma submissão ativa sobre o Autômato Primo registrada na revista
-Mathematics of Computation (AMS) sob o identificador oficial
-261228-Pompemayer (preservado exatamente como atribuído pela revista). Em
-29/12/2026 foi enviado e-mail à AMS solicitando a correção do sobrenome
-para Pompermayer e autorização para substituir o documento inicial de 2
-páginas pelo manuscrito completo de 15 páginas; a resposta permanece
-pendente. Confirme que o processo na AMS foi formalmente encerrado ou
-retirado ANTES de submeter aqui e atualize este item de acordo.
+7. Histórico de Submissão Prévia (Sem Submissão Simultânea Ativa):
+Uma versão inicial de 2 páginas em português sobre o Autômato Primo foi
+submetida à revista Mathematics of Computation (AMS), inicialmente
+registrada como 261228-Pompemayer e posteriormente corrigida pela AMS para
+261228-Pompermayer. O status atual é Withdrawn (29/12/2026) porque a
+Mathematics of Computation publica artigos apenas em inglês ou francês.
+Não há submissão ativa simultânea em nenhum outro periódico revisado por
+pares.

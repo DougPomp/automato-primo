@@ -1,20 +1,19 @@
 # Pendências Editoriais, Científicas e Decisões do Autor (`BSPM`)
 
-**Data:** 28 de dezembro de 2026  
-**Classificação atual do pacote:** **B e C** — *Pendente de revisão científica especializada* e *Pendente de confirmação das políticas editoriais* (**não** pronto para submissão automática nem classificação D).
+**Data:** 29 de dezembro de 2026  
+**Classificação atual do pacote:** **B e C** — *Pendente de revisão científica especializada* e *Pendente de decisões/confirmações finais do autor* (**não** pronto para submissão automática). *(Nota: o bloqueio de submissão simultânea na AMS foi **removido** em 29/12/2026 após status `Withdrawn`.)*
 
 ---
 
-## 1. Bloqueios Críticos (Impedem Submissão Imediata)
+## 1. Pendências Imediatas do Autor (Antes de Enviar)
 
-1. **Submissão ativa na *Mathematics of Computation* (AMS) — ID oficial `261228-Pompemayer`:**
-   - **ATENÇÃO:** o identificador oficial atribuído pela revista é **`261228-Pompemayer`** e deve permanecer **exatamente como recebido** (inclusive com a grafia anterior — **não corrigir**).
-   - Em **29/12/2026** foi enviado e-mail à AMS solicitando: (a) correção do sobrenome para `Pompermayer` e (b) autorização para substituir o documento inicial de 2 páginas pelo manuscrito completo de 15 páginas. **A resposta permanece pendente** (não declarar que a AMS já corrigiu).
-   - **Ação exigida:** aguardar decisão editorial final / resposta formal ou retirar por escrito a submissão na AMS **antes** de submeter ao BSPM (regra de não-dupla submissão do COPE e de ambos os periódicos).
+1. **Histórico AMS encerrado (sem bloqueio de submissão simultânea ativa):**
+   - A submissão anterior de 2 páginas em português à *Mathematics of Computation* (AMS) foi originalmente atribuída como `261228-Pompemayer`, corrigida pela AMS para **`261228-Pompermayer`**, e agora aparece como **`Withdrawn`** (29/12/2026) porque a AMS publica artigos **apenas em inglês ou francês**.
+   - **Ação restante:** escolher o periódico-alvo definitivo (**AMS MCOM em inglês** — ver `paper/supplementary/AMS_MCOM_REQUIREMENTS.md` — vs. **BSPM**).
 2. **Revisão humana integral e aprovação pelo autor:**
    - Os manuscritos, cartas e declarações de IA preparados nesta etapa precisam ser lidos linha a linha e validados por **Douglas Pompermayer** antes de remover os marcadores `[DRAFT / FOR FINAL AUTHOR VALIDATION]`.
 3. **Declarações obrigatórias ainda em minuta:**
-   - Confirmar definitivamente: Financiamento, Conflitos de Interesse, Agradecimentos, uso completo de ferramentas de IA (adicionando eventuais ferramentas usadas fora desta sessão) e assinatura pessoal da carta de apresentação.
+   - Confirmar definitivamente: Financiamento, Conflitos de Interesse (decidindo se declara titularidade da licença comercial / reserva de patentes em `LICENSE`/`PATENTS.md`), Agradecimentos, Contribuições de Autoria (CRediT), **versão exata e papel específico do OpenAI ChatGPT** (ao lado do **Google Gemini / Antigravity** já documentado em `09_AI_Disclosure.txt`) e assinatura pessoal da carta de apresentação.
 
 ---
 
@@ -29,7 +28,7 @@ Conforme detalhado em [`paper/supplementary/PENDENCIAS_MATEMATICAS.md`](../../pa
 5. `1.218` polinômios de classe de Weber: falta conferência cruzada independente dos coeficientes em $\mathbb{Z}[X]$ contra bases canônicas (ex.: PARI/GP / CM / Enge).
 6. Heurísticas de busca em `ecpp.rs`: explicitar ausência de garantia de completude/terminação universal (distinta da correção determinística do verificador).
 7. Gramática estrita de `cert.rs` (`automato-primo-cert-v1`): falta especificação formal e verificador independente fora de Rust (Python / PARI/GP).
-8. **Fontes primárias históricas:** confirmar fac-símiles originais de **Pépin (1877)** e **Proth (1878)** antes de adicioná-los a `10_References.bib`.
+8. **Fonte primária histórica pendente:** confirmar o fac-símile original de **Pépin (1877)** antes de adicioná-lo a `10_References.bib`. *(**Proth 1878** já foi verificado em 29/12/2026 na p. 926 do Tome 87 via Wikisource e incluído nos 3 arquivos `.bib` — **25 entradas verificadas**.)*
 9. **Reprodutibilidade experimental:** completar `APR-CL 2^{4096}-2549` na `v9.0`, incluir certificado `M_{44497}` em `dist/certs/`, criar script único `bench_repro.{ps1,sh}` e replicar em Linux x86_64 / ARM64 (e idealmente comparar com `Primo`/`PARI/GP`/`FLINT`).
 
 ---

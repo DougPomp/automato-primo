@@ -3,24 +3,31 @@
 
 We have documented \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available computational environment that brings visual exploration of primality screening together with unconditional deterministic primality certification and independent JSON certificate auditing inside standard web browsers. Compiled from zero-dependency Rust to a single $815{,}845$-byte WebAssembly module ($18$ exports, no \texttt{SharedArray\-Buffer}), the platform executes \texttt{phi-opt}, APR--CL, Hilbert+Weber ECPP, and special-form provers directly on the client while separating probabilistic, GRH-conditional, and unconditional guarantees explicitly.
 
-Future work within this primality-certification scope includes (i) automating reproducible benchmark collection across Linux/ARM64/x86\_64 platforms, (ii) publishing an independent non-Rust reference verifier (e.g., Python or \texttt{PARI/GP}) for \texttt{automato-primo-\allowbreak cert-v1}, (iii) completing the formal proofs and $\mathbb{Z}[X]$ Weber cross-checks listed in \texttt{PENDENCIAS\_\allowbreak MATEMATICAS.md}, and (iv) adding a completed \texttt{v9.0} $4{,}096$-bit APR--CL measurement and bundled $M_{44497}$ certificate.
+Future work within this primality-certification scope includes (i) automating reproducible benchmark collection across Linux, ARM64, and x86\_64 platforms, (ii) publishing an independent non-Rust reference verifier (e.g., Python or \texttt{PARI/GP}) for \texttt{automato-\allowbreak primo-\allowbreak cert-v1}, (iii) completing the formal proofs and $\mathbb{Z}[X]$ Weber cross-checks listed in \texttt{PENDENCIAS\_\allowbreak MATEMATICAS.md}, and (iv) adding a completed \texttt{v9.0} $4{,}096$-bit APR--CL measurement and bundled $M_{44497}$ certificate.
 
 \subsection*{Data, Code, and Software Availability}
 \begin{itemize}
   \item \textbf{Interactive Web Application:} \url{https://dougpomp.github.io/automato-primo/}
   \item \textbf{Source Code \& Continuous Integration:} \url{https://github.com/DougPomp/automato-primo} (branch/tag \texttt{v9.0.1})
-  \item \textbf{Persistent Software Archive (Zenodo):} Version DOI \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652} (release \texttt{v9.0.1}, 2026-12-28); Concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651} \cite{pompermayer2026zenodo}.
+  \item \textbf{Persistent Software Archive (Zenodo):} Version DOI \href{https://doi.org/10.5281/zenodo.25724652}{\nolinkurl{10.5281/zenodo.25724652}} (release \texttt{v9.0.1}, 2026-12-28); Concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{\nolinkurl{10.5281/zenodo.25724651}} \cite{pompermayer2026zenodo}.
   \item \textbf{Important Archival Notice:} A Zenodo DOI provides persistent identification and citability for the archived software snapshot; it does \emph{not} constitute peer review, originality certification, or scientific endorsement.
-  \item \textbf{Author Identifier (ORCID):} \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895} (Douglas Pompermayer, Independent Researcher; corresponding author e-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}).
+  \item \textbf{Author Identifier (ORCID):} \href{https://orcid.org/0009-0005-0398-3895}{\nolinkurl{0009-0005-0398-3895}} (Douglas Pompermayer, Independent Researcher; Louveira, S\~ao Paulo, Brazil; corresponding author e-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}).
   \item \textbf{Licensing and Patent Reservation:} Source-available strictly for personal, educational, academic, non-profit research, and demonstration use. Commercial use requires prior written authorization, and \textbf{no patent license is granted}. See \texttt{LICENSE}, \texttt{PATENTS.md}, and \texttt{NOTICE} in the repository.
 \end{itemize}
 
+\subsection*{Use of Artificial Intelligence Tools (Materials and Methods Disclosure)}
+In accordance with AMS and COPE editorial policies, no artificial intelligence (AI) system is listed as an author or co-author of this manuscript, and full responsibility for the content rests with the human author. Two AI tools were used during preparation:
+\begin{itemize}
+  \item \textbf{Google Gemini} (via the Google Antigravity assistant): used for structural reorganization of existing technical documentation, assisted drafting and Portuguese--English technical translation, \LaTeX{} typesetting and grayscale TikZ diagram generation, API-assisted bibliographic metadata verification against Crossref, Zenodo, ORCID, and Wikisource records, and prior software-engineering assistance on the documented codebase.
+  \item \textbf{OpenAI ChatGPT:} used by the author during project and manuscript preparation; \emph{[exact model version and specific role to be confirmed by the author prior to submission]}.
+\end{itemize}
+All mathematical statements, proofs, references, code artifacts, and disclosures require complete line-by-line human review and final approval by the author before submission. \emph{[Draft --- awaiting author confirmation.]}
+
 \subsection*{Editorial Declarations}
 \begin{itemize}
-  \item \textbf{Funding:} \emph{[Pending author confirmation.]}
-  \item \textbf{Conflicts of Interest:} \emph{[Pending author confirmation.]}
-  \item \textbf{Acknowledgments:} \emph{[Pending author confirmation.]}
-  \item \textbf{Author Contributions:} \emph{[Pending author confirmation.]}
-  \item \textbf{Use of Artificial Intelligence Tools:} \emph{[Pending author confirmation.]}
-  \item \textbf{Prior Submission Disclosure:} As noted in \texttt{REVISTAS\_\allowbreak E\_\allowbreak SUBMISSAO.md} (in \texttt{paper/\allowbreak supplementary/}), an active submission exists at \emph{Mathematics of Computation} (AMS) under the official journal-assigned identifier \texttt{261228-Pompemayer} (preserved verbatim as assigned). On December~29, 2026, the author e-mailed the AMS editorial office requesting correction of the surname to \emph{Pompermayer} and authorization to replace the initial $2$-page document with the full $15$-page manuscript; the response remains pending. No simultaneous duplicate submission to another peer-reviewed venue should be made while that process remains open.
+  \item \textbf{Funding:} \emph{[Draft --- awaiting author confirmation: Independent research conducted without external institutional funding.]}
+  \item \textbf{Conflicts of Interest:} \emph{[Draft --- awaiting author confirmation: No competing personal interests are declared. Reminder for the author: decide whether to explicitly declare ownership of the commercial-licensing and patent-reservation rights described in \texttt{LICENSE} and \texttt{PATENTS.md}.]}
+  \item \textbf{Acknowledgments:} \emph{[Draft --- awaiting author confirmation: Add personal or technical acknowledgments, if any, prior to submission.]}
+  \item \textbf{Author Contributions:} \emph{[Draft --- awaiting author confirmation: Sole human author (Douglas Pompermayer) conceived the project, supervised software development and documentation, and retains final responsibility for validation and submission.]}
+  \item \textbf{Prior Submission History:} As recorded in \texttt{REVISTAS\_\allowbreak E\_\allowbreak SUBMISSAO.md} (in \texttt{paper/\allowbreak supplementary/}), an initial $2$-page Portuguese submission was deposited at \emph{Mathematics of Computation} (AMS), originally assigned \texttt{261228-Pompemayer}, subsequently corrected by the journal to \texttt{261228-Pompermayer}, and now carrying the status \textbf{Withdrawn} (December~29, 2026) because the AMS publishes articles only in English or French. Accordingly, there is currently \textbf{no active simultaneous submission} to another peer-reviewed journal.
 \end{itemize}
