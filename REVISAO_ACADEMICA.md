@@ -22,12 +22,12 @@
 | 7 | Figuras vetoriais TikZ em escala de cinza + capa autocontida | **COMPLETO** | `fig_architecture_{en,pt}.tex`, `fig_rings_{en,pt}.tex` e `paper/figures/automato_primo_capa.png` (`e862873`). |
 | 8 | Tabelas `booktabs` modulares e metadados experimentais | **COMPLETO** | `14` tabelas (`7` EN + `7` PT-BR); séries `v9.0 (12t)` e `v3 (16t)` separadas; `APR-CL 4.096b` marcado como estimativa. |
 | 9 | Compilação real LaTeX (`Tectonic 0.17.0`) e QA visual | **COMPLETO** | PT-BR `18p` (`2.208.050 B`, max `Overfull 0.32pt`), EN `17p` (`2.203.109 B`), `main` `17p` (`2.203.109 B`), `0` erros, `0` `??`, `5` `/URI`, metadados PDF completos (`b32f202`). |
-| 10 | Metadados locais (`.zenodo.json`, `CITATION.cff`, `CHANGELOG.md`, `.gitignore`) | **COMPLETO** | Typo corrigido em `.zenodo.json`, Concept/Version DOIs em `CITATION.cff`, `CHANGELOG.md` fiel às tags reais, temporários LaTeX ignorados (Commit 6). |
+| 10 | Metadados locais (`.zenodo.json`, `CITATION.cff`, `CHANGELOG.md`, `.gitignore`; `PATENTS.md`/`LICENSE` preservados) | **COMPLETO** | Typo corrigido em `.zenodo.json` (+ `description`, `keywords`, `related_identifiers`), e-mail `contatoinfomega@gmail.com` e Concept/Version DOIs em `CITATION.cff`, `CHANGELOG.md` fiel às tags reais e temporários LaTeX ignorados. `LICENSE` e `PATENTS.md` foram mantidos intocados (idênticos a `main`) conforme diretriz da Seção 14 da adequação editorial ao BSPM. |
 | 11 | Atualização do `README.md` (`Scientific Documentation & Publications`) | **COMPLETO** | Todos os itens rotulados como `Software Release`, `Technical Report`, `Scientific Manuscript` ou `Preprint` — zero uso de `Peer-reviewed Article` (Commit 7). |
 | 12 | Pacote autocontido `Automato_Primo_Academic_Package.zip` | **COMPLETO** | Gerado na raiz, importável diretamente no Overleaf, sem `.aux`/`.log`/`.bbl`/`.blg`/`build/` (Commit 8). |
 | 13 | Correção de registros **externos** (Zenodo `25724652` e `v9.0.1` assets) | **PARCIAL** | Localmente `.zenodo.json` está corrigido, mas o depósito online no Zenodo ainda exibe `"Pompemayer, Douglas"` e `license: null` (depende de edição manual pelo autor). Release `v9.0.1` continua sem assets anexados. |
 | 14 | Atualização das apresentações `Apresentacao_*.pdf` (`14`/`15` págs) | **AUSENTE** *(preservadas)* | Preservadas intactas por diretriz. Falta incluir ORCID/DOI, links `/URI` clicáveis e alinhar o cabeçalho `v3 (16t)` no Slide 12 do PDF de foco. |
-| 15 | E-mail de correspondência e declarações editoriais finais | **PENDENTE DE CONFIRMAÇÃO DO AUTOR** | E-mail, Financiamento, Conflitos de Interesse, Agradecimentos, Contribuições de Autoria (CRediT) e Uso de Ferramentas de IA estão explicitamente marcados como pendentes no manuscrito. |
+| 15 | E-mail de correspondência e declarações editoriais finais | **PARCIAL** *(e-mail **COMPLETO**)* | E-mail autorizado `contatoinfomega@gmail.com` inserido em `main.tex`, `en/Automato_Primo_EN.tex`, `pt-BR/Automato_Primo_PT.tex`, `09-conclusion.tex` (EN/PT-BR) e `CITATION.cff`. Financiamento, Conflitos de Interesse, Agradecimentos, Contribuições de Autoria (CRediT) e Uso de Ferramentas de IA permanecem pendentes de confirmação final do autor. |
 | 16 | Validação matemática formal e replicação multi-arquitetura | **PENDENTE DE REVISÃO ESPECIALIZADA** | Ver Seção 2 abaixo (`7` lacunas formais + `4` de reprodutibilidade detalhadas em `paper/supplementary/PENDENCIAS_MATEMATICAS.md`). |
 
 ---
@@ -36,7 +36,7 @@
 
 Antes de submeter o manuscrito como artigo definitivo a um periódico revisado por pares, o autor precisa resolver:
 
-1. **Declarações obrigatórias e e-mail de correspondência:** preencher e confirmar `[e-mail a confirmar pelo autor]` / `[author e-mail to be confirmed]`, Financiamento, Conflitos de Interesse, Agradecimentos, CRediT e Política de Uso de IA (exigida por AMS, Elsevier, ACM e Taylor & Francis).
+1. **Declarações editoriais obrigatórias:** confirmar o texto final de Financiamento, Conflitos de Interesse, Agradecimentos, CRediT e Política de Uso de IA (exigida por AMS, Elsevier, ACM e Taylor & Francis). *(E-mail de correspondência `contatoinfomega@gmail.com` já preenchido!)*
 2. **Regra ética de não-dupla submissão:** como há um manuscrito descritivo previamente submetido a *Mathematics of Computation* (AMS), **não** submeter simultaneamente o mesmo texto a outra revista antes do encerramento formal na AMS.
 3. **Correção manual do depósito Zenodo (`10.5281/zenodo.25724652`):** corrigir `"Pompemayer, Douglas"` → `"Pompermayer, Douglas"`, preencher `license`/`keywords`/`related_identifiers` e confirmar coerência com ORCID `0009-0005-0398-3895`.
 4. **Revisão matemática especializada das lacunas em `PENDENCIAS_MATEMATICAS.md`:**

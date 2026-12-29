@@ -110,3 +110,11 @@
 2. Atualizar `CITATION.cff` para apontar tamanho gzip verificado (`455.943 B` / `445,3 KiB`) e notas claras de licença/DOI (**Commit 6**).
 3. Alinhar `README.md` (badge `v9.0.1`, link de release, `paper/main.tex` / `paper/en/` / `paper/pt-BR/`, faixa `checks/` `31b–19.937b`) e `PATENTS.md` / `LICENSE` se desejado pelo autor (**Commit 7**).
 4. Adicionar padrões LaTeX temporários (`*.aux`, `*.bbl`, `*.blg`, `*.out`, `*.fls`, `*.fdb_latexmk`, `*.synctex.gz`) ao `.gitignore` caso necessário.
+
+---
+
+## 6. Adendo Pós-Auditoria (28/12/2026 — Adequação Editorial BSPM)
+
+- E-mail autorizado do autor correspondente (`contatoinfomega@gmail.com`) inserido em `paper/main.tex`, `paper/en/Automato_Primo_EN.tex`, `paper/pt-BR/Automato_Primo_PT.tex`, `09-conclusion.tex` (EN/PT-BR) e `CITATION.cff`.
+- **`LICENSE` e `PATENTS.md` preservados intocados** (idênticos a `main`), em cumprimento estrito à diretriz da Seção 14 da adequação editorial ao BSPM (*"Não alterar LICENSE ou PATENTS.md"*). A atualização descritiva da menção antiga a `420` polinômios de Hilbert fica registrada como pendência documental para decisão separada do autor em `submission/BSPM/13_Editorial_Pending_Items.md`.
+- `.zenodo.json` complementado com `description` compatível com `CITATION.cff`, preservando `"Pompermayer, Douglas"`, `v9.0.1`, `keywords` e `related_identifiers`. *(A correção no portal externo do Zenodo `10.5281/zenodo.25724652` permanece manual pelo autor.)*

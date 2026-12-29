@@ -41,6 +41,7 @@ keywords:
 authors:
   - family-names: "Pompermayer"
     given-names: "Douglas"
+    email: "contatoinfomega@gmail.com"
     orcid: "https://orcid.org/0009-0005-0398-3895"
     affiliation: "Independent Researcher"
 preferred-citation:
@@ -49,6 +50,7 @@ preferred-citation:
   authors:
     - family-names: "Pompermayer"
       given-names: "Douglas"
+      email: "contatoinfomega@gmail.com"
       orcid: "https://orcid.org/0009-0005-0398-3895"
       affiliation: "Independent Researcher"
   year: 2026
