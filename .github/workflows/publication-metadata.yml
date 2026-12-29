@@ -1,0 +1,25 @@
+name: Publication metadata
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  authorship:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Zenodo and CFF author by ORCID
+        run: |
+          python3 -m pip install --disable-pip-version-check PyYAML==6.0.3
+          python3 checks/publication_metadata.py
