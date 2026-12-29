@@ -1,0 +1,89 @@
+% BSPM Submission — Identified English Manuscript (amsart + amsplain)
+\documentclass[11pt,a4paper,reqno]{amsart}
+
+\newif\ifanonymous
+\anonymousfalse
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[english]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,babel}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black!75!blue,
+  citecolor=black!70!green,
+  urlcolor=black!70!blue,
+  pdftitle={Automato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers},
+  pdfauthor={Douglas Pompermayer},
+  pdfsubject={Research Article — Computational Number Theory, Deterministic Primality Certification},
+  pdfkeywords={primality certification, APR-CL, ECPP, Weber class polynomials, cyclotomic rings, Lucas-Lehmer, WebAssembly, Rust, reproducible certificates}
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\figdir}{figures}
+\newcommand{\tabdir}{tables}
+\graphicspath{{figures/}}
+
+\title[Aut\^omato Primo: Primality Certification in Web Browsers]{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}
+
+\author[D. Pompermayer]{Douglas Pompermayer}
+\address{Independent Researcher, Louveira, S\~ao Paulo, Brazil}
+\email{contatoinfomega@gmail.com}
+\thanks{ORCID: \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}. Corresponding author. Software release \texttt{v9.0.1} archived at \href{https://doi.org/10.5281/zenodo.25724652}{doi:10.5281/zenodo.25724652} (concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). A Zenodo DOI identifies a persistent software archive and does not constitute peer review or scientific endorsement.}
+
+\subjclass[2000]{Primary 11Y11, 11-04; Secondary 11Y16, 68W30}
+\keywords{primality certification, APR--CL, ECPP, Weber class polynomials, cyclotomic rings, Lucas--Lehmer, WebAssembly, Rust, reproducible certificates}
+
+\begin{document}
+\emergencystretch=1.5em
+
+\begin{abstract}
+Determining whether a large integer is prime is fundamental in number theory. Unlike probabilistic tests, deterministic primality certification emits an independently checkable proof. We document \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available environment executing visual screening and unconditional primality certification inside standard web browsers without backend servers. Its zero-dependency Rust core compiles to native binaries and an $815{,}845$-byte WebAssembly module parallelized via Web Workers. The architecture separates three algebraic screening layers from four unconditional provers: a cyclotomic polynomial prover, APR--CL up to $8{,}278$ bits, Hilbert and Weber ECPP using $1{,}638$ discriminants, and special-form tests. Each prover emits a JSON certificate audited client-side. On one Windows~11 laptop, browser workers certify $2^{2048}-1557$ in $24.2$~s via APR--CL and audit a $2{,}048$-bit ECPP certificate in $5.3$~s. Remaining formal gaps and limitations are explicitly documented.
+\end{abstract}
+
+\maketitle
+
+\input{sections_en/01-introduction.tex}
+\input{sections_en/02-background.tex}
+\input{sections_en/03-notation.tex}
+\input{sections_en/04-mathematical-framework.tex}
+\input{sections_en/05-existing-results.tex}
+\input{sections_en/06-experimental-results.tex}
+\input{sections_en/07-discussion.tex}
+\input{sections_en/08-limitations.tex}
+\input{sections_en/09-conclusion.tex}
+
+\bibliographystyle{amsplain}
+\bibliography{references}
+
+\end{document}

@@ -1,0 +1,58 @@
+COMMENTS FOR THE EDITOR — BSPM OJS SUBMISSION FORM (ENGLISH)
+[DRAFT — DO NOT SUBMIT UNTIL PRIOR AMS SUBMISSION IS FORMALLY CLOSED]
+
+1. Section Choice (Research Articles):
+This manuscript is submitted to the "Research Articles" section because it
+presents a consolidated, reproducible computational-mathematics framework
+(four-layer algebraic primality screening, unconditional deterministic
+provers including APR-CL, Hilbert+Weber ECPP, cyclotomic phi-opt, and
+special-form tests, plus tamper-evident JSON certificates) together with
+complete self-contained proofs of its elementary cellular/ring reductions,
+empirical benchmarks with explicit execution metadata, and a transparent
+list of open formalization gaps. Should the Editorial Board find "Expository
+Papers" or "Notes" more suitable, I would welcome that guidance.
+
+2. Suggested Editorial Board Member:
+Prof. Daniel Marinho Pellegrino (Universidade Federal da Paraiba, Joao
+Pessoa, Brazil) — declared areas: Number Theory and Discrete Mathematics.
+
+3. Prior Software Archive (Zenodo DOI) & Public Repository:
+The documented software release (v9.0.1, December 28, 2026) is archived on
+Zenodo as Software (NOT a peer-reviewed article):
+  - Version DOI: https://doi.org/10.5281/zenodo.25724652
+  - Concept DOI: https://doi.org/10.5281/zenodo.25724651
+  - Repository:  https://github.com/DougPomp/automato-primo
+  - Web demo:    https://dougpomp.github.io/automato-primo/
+Technical reports and slide decks also exist publicly in the repository and
+may produce legitimate overlap in Crossref Similarity Check. (Note: the
+current Zenodo metadata misspells the creator surname as "Pompemayer"; a
+manual metadata correction is pending on Zenodo.)
+
+4. Double-Blind Review, LaTeX Format & MSC Version:
+An anonymized PDF (01_Manuscript_Anonymous_EN.pdf) with author details and
+PDF metadata removed is uploaded alongside a separate Title Page
+(04_Title_Page.pdf). Because the official sample.zip (BSPMsample.sty, 2004)
+prohibits modification, redefines \enddocument, and uses \2010mathclass
+while the online guidelines request AMS 2000, the initial PDF uses standard
+amsart, amsplain references, and MSC 2000 (all four codes are identical in
+MSC 2000, 2010, and 2020). After acceptance, the LaTeX source will be
+adapted to the journal's preferred production template.
+
+5. Software License & Copyright Clarification:
+The companion source code is distributed under a source-available
+non-commercial license with patent rights reserved (no patent license
+granted). Please confirm that BSPM's CC BY 4.0 publication and copyright
+transfer apply exclusively to the manuscript text and do not alter the
+separate license of the software repository.
+
+6. AI Assistance Disclosure (COPE):
+No AI system is listed as an author. An agentic AI assistant (Google
+Antigravity / Google Gemini family models) was used for substantive
+assistive tasks documented in 09_AI_Disclosure.txt and the manuscript.
+Full human review and author approval will be completed prior to submission.
+
+7. Prior Submission Check [REQUIRED BEFORE SENDING]:
+A descriptive manuscript on Automato Primo was previously submitted for
+preliminary editorial screening to Mathematics of Computation (AMS). Confirm
+that the AMS process is formally closed or withdrawn BEFORE submitting here,
+and update this item accordingly.

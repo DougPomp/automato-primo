@@ -1,0 +1,81 @@
+% Grayscale-compatible vector TikZ diagram of the four-layer cascade (EN)
+\begin{tikzpicture}[
+  font=\small,
+  layer/.style={
+    rectangle, rounded corners=3pt, draw=black, line width=0.8pt,
+    minimum width=10.3cm, minimum height=1.22cm, align=left,
+    inner sep=6pt, text width=9.8cm
+  },
+  l1/.style={layer, fill=black!4, densely dotted},
+  l2/.style={layer, fill=black!10, dashed},
+  l3/.style={layer, fill=black!16, dashdotted},
+  l4/.style={layer, fill=black!24, solid, line width=1.1pt},
+  exitbox/.style={
+    rectangle, rounded corners=2pt, draw=black, line width=0.65pt,
+    fill=white, font=\scriptsize, align=center, inner sep=4pt,
+    minimum width=2.8cm, text width=2.5cm
+  },
+  certbox/.style={
+    rectangle, rounded corners=2pt, draw=black, line width=0.8pt,
+    fill=white, font=\scriptsize, align=center, inner sep=5pt,
+    minimum width=6.6cm
+  },
+  arr/.style={-{Stealth[length=2.4mm]}, line width=0.8pt, black},
+  darr/.style={-{Stealth[length=2.1mm]}, line width=0.7pt, densely dashed, black!80}
+]
+
+\node[l1] (L1) at (0, 0) {
+  \textbf{Layer 1 --- Leading Pascal Residues ($\bmod\, 48!$)}\\[2pt]
+  {\footnotesize Evaluates $\binom{N}{k} \bmod N$ ($1 \le k \le 48$) via $r = (N-1)\bmod 48!$ (\cref{prop:pascal-48-period}).}
+};
+
+\node[l2, below=0.58cm of L1] (L2) {
+  \textbf{Layer 2 --- Primary Ring $r = 8$ ($\mathbb{Z}_N[\sqrt{2}]$)}\\[2pt]
+  {\footnotesize Tests $(2+\sqrt{2})^{(N-1)/2} \equiv h_0 + h_1\sqrt{2} \pmod{N}$ vs.\ \texttt{TARGET8} (\cref{prop:r8-isomorphism}).}
+};
+
+\node[l3, below=0.58cm of L2] (L3) {
+  \textbf{Layer 3 --- Orthogonal Quadratic Ring $R_D$}\\[2pt]
+  {\footnotesize Selfridge $(D/N)=-1$, $R_D = \mathbb{Z}_N[X]/(X^2 - X + Q)$: tests $X^N \equiv 1 - X$.}
+};
+
+\node[l4, below=0.58cm of L3] (L4) {
+  \textbf{Layer 4 --- Unconditional Deterministic Certification}\\[2pt]
+  {\footnotesize \texttt{phi-opt} ($\Phi_r$) $\;\mid\;$ \texttt{APR--CL} ($e(t)^2 > N$) $\;\mid\;$ \texttt{ECPP} (Hilbert+Weber) $\;\mid\;$ \texttt{Special}}
+};
+
+\node[certbox, below=0.58cm of L4] (CERT) {
+  \textbf{\texttt{automato-primo-cert-v1}}\quad Self-contained JSON $\to$ Independent Auditor
+};
+
+% Vertical cascade arrows (silent escalation)
+\draw[arr] (L1.south) -- node[right, font=\scriptsize] {all $48$ cells zero} (L2.north);
+\draw[arr] (L2.south) -- node[right, font=\scriptsize] {silent $(0,0)$} (L3.north);
+\draw[arr] (L3.south) -- node[right, font=\scriptsize] {silent \& non-square} (L4.north);
+\draw[arr] (L4.south) -- node[right, font=\scriptsize] {emits proof artifact} (CERT.north);
+
+% Composite rejection boxes positioned cleanly to the RIGHT (zero overlap)
+\node[exitbox, right=0.85cm of L1.east] (R1) {Nonzero cell\\$\Rightarrow$ \textbf{Composite}};
+\node[exitbox, right=0.85cm of L2.east] (R2) {Defect $(u,v) \ne 0$\\$\Rightarrow$ \textbf{Composite}};
+\node[exitbox, right=0.85cm of L3.east] (R3) {Defect $\ne 0$\\$\Rightarrow$ \textbf{Composite}};
+\node[exitbox, right=0.85cm of L4.east, densely dotted] (R4) {Machine-checkable\\proof certificate};
+
+\draw[darr] (L1.east) -- (R1.west);
+\draw[darr] (L2.east) -- (R2.west);
+\draw[darr] (L3.east) -- (R3.west);
+\draw[darr] (L4.east) -- (R4.west);
+
+% Input header
+\node[font=\footnotesize\bfseries, above=0.38cm of L1] (IN) {Odd candidate integer $N \ge 3$ (after parity and small-prime filter)};
+\draw[arr] (IN.south) -- (L1.north);
+
+% Left-side brace separating screening from proof
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.75pt]
+  ([xshift=-0.30cm]L1.north west) -- ([xshift=-0.30cm]L3.south west)
+  node[midway, left=7pt, rotate=90, anchor=south, font=\scriptsize\itshape] {Screening layers (no certificate)};
+
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.75pt]
+  ([xshift=-0.30cm]L4.north west) -- ([xshift=-0.30cm]L4.south west)
+  node[midway, left=7pt, rotate=90, anchor=south, font=\scriptsize\bfseries] {Proof};
+
+\end{tikzpicture}

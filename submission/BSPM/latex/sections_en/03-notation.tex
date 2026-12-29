@@ -1,0 +1,20 @@
+\section{Definitions and Notation}
+\label{sec:notation}
+
+Throughout this paper, logarithms are natural unless subscripted (e.g., $\log_2$), $\mathbb{Z}_N = \mathbb{Z}/N\mathbb{Z}$ denotes the residue ring modulo an odd integer $N \ge 3$, and multi-precision unsigned integers are represented internally in little-endian base $2^{64}$ using $k$ machine words (\emph{limbs}). When citing binary sizes, we distinguish decimal kilobytes ($\mathrm{KB} = 10^3$~B) from binary kibibytes ($\mathrm{KiB} = 2^{10}$~B) where ambiguity could arise, and report raw byte counts whenever measured directly from disk. \Cref{tab:symbols} collects the principal mathematical symbols.
+
+\input{\tabdir/tab_symbols_en.tex}
+
+\subsection{Epistemic Classification Labels}
+
+Because \emph{Aut\^omato Primo} mixes didactic screening layers, probabilistic checks, GRH-conditional checks, and unconditional proof engines inside a single interface, we apply explicit epistemic labels both in the software UI and throughout this manuscript (\cref{tab:epistemic}):
+\begin{itemize}
+  \item \textbf{Definition:} formal specification of an algebraic object, ring, or data schema.
+  \item \textbf{Classical Result:} established theorem from the peer-reviewed literature, cited without claiming originality.
+  \item \textbf{Documented Proposition:} algebraic property implemented in the repository; we supply a complete proof only when it is fully self-contained, and clearly label any informal argument or unformalized step.
+  \item \textbf{Remark / Heuristic:} engineering note or search heuristic lacking a completeness or worst-case termination guarantee.
+  \item \textbf{Experimental Evidence:} empirical count observed on a bounded finite domain (e.g., $[3, 200{,}000]$) without extrapolation as a theorem.
+  \item \textbf{Computational Result:} measured timing, artifact byte count, or test outcome recorded under explicitly stated hardware and software metadata.
+\end{itemize}
+
+\input{\tabdir/tab_epistemic_en.tex}

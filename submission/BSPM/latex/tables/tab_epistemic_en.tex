@@ -1,0 +1,23 @@
+\begin{table}[ht]
+  \centering
+  \caption{Epistemic classification of validation modes exposed in \emph{Aut\^omato Primo}.}
+  \label{tab:epistemic}
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Mode} & \textbf{Mathematical Guarantee} & \textbf{Assumption / Basis} & \textbf{Output Artifact} \\
+    \midrule
+    Pascal ($1\text{--}48$) & Composite if nonzero & Binomial identity & Visual cell defect \\
+    $r = 8$ ($\mathbb{Z}_N[\sqrt{2}]$) & Composite if nonzero & Frobenius identity & Residual $(u,v)$ \\
+    $R_D$ (Selfridge) & Composite if nonzero & Quadratic conjugation & Residual $(u_D,v_D)$ \\
+    \texttt{rapido} ($\le 64$b) & Exact & Exhaustive witness bases & Verdict only \\
+    \texttt{rapido} ($> 64$b) & Probable prime (MR32) & Probabilistic ($\le 4^{-32}$) & Labeled \emph{Probable} \\
+    \texttt{grh} (Miller--Bach) & Deterministic & GRH \cite{miller1976,bach1990} & Conditional label \\
+    \texttt{phi-opt} & Unconditional & Cyclotomic $\Phi_r(X)$ \cite{aks2004} & JSON certificate \\
+    \texttt{aprcl} & Unconditional & Jacobi sums \cite{apr1983,cohenlenstra1984} & JSON certificate \\
+    \texttt{ecpp} & Unconditional & CM elliptic curves \cite{goldwasserkilian1999,atkinmorain1993} & JSON certificate \\
+    \texttt{special} & Unconditional & LL / Proth / P\'epin / LLR \cite{lehmer1930,rodseth1994} & JSON certificate \\
+    \bottomrule
+  \end{tabular}
+\end{table}

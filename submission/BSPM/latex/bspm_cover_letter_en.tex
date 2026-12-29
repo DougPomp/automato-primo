@@ -1,0 +1,91 @@
+% BSPM Submission — Cover Letter (English) — NO digital signature applied on author's behalf
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[english]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  urlcolor=black!70!blue,
+  pdftitle={Cover Letter — BSPM Submission (EN)},
+  pdfauthor={Douglas Pompermayer}
+}
+
+\pagestyle{empty}
+\begin{document}
+\emergencystretch=2em
+
+\noindent\textbf{Douglas Pompermayer}\\
+Independent Researcher\\
+Louveira, S\~ao Paulo, Brazil\\
+ORCID: \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}\\
+E-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}
+
+\vspace{12pt}
+\noindent\textbf{Date:} December 28, 2026 \quad\emph{[Update to actual submission date]}
+
+\vspace{12pt}
+\noindent To the Editors-in-Chief,\\
+\emph{Boletim da Sociedade Paranaense de Matem\'atica} (BSPM)\\
+Sociedade Paranaense de Matem\'atica / Universidade Estadual de Maring\'a (UEM)\\
+Maring\'a, Paran\'a, Brazil
+
+\vspace{12pt}
+\noindent\textbf{Subject:} Submission Draft --- \emph{Research Articles} --- ``Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers''
+
+\vspace{10pt}
+\noindent Dear Editors-in-Chief,
+
+\medskip
+I am submitting the draft manuscript titled \textbf{``Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers''} for consideration under the \textbf{Research Articles} section of the \emph{Boletim da Sociedade Paranaense de Matem\'atica} (BSPM).
+
+\medskip
+\noindent\textbf{Summary and Fit to Scope.}
+The manuscript consolidates and documents \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available computational environment executing visual algebraic primality screening alongside unconditional deterministic primality certification (\texttt{phi-opt}, APR--CL, Hilbert+Weber ECPP, and special-form tests) directly inside standard web browsers via a zero-dependency Rust/WebAssembly engine and message-passing Web Workers. Every unconditional proof emits a self-contained JSON certificate (\texttt{automato-primo-cert-v1}) independently re-verified on the client. No unproven claims of algorithmic superiority or absolute novelty are made; classical foundations, engineering choices, bounded empirical observations, single-machine limitations, and seven open formalization gaps are separated explicitly. This bridges computational number theory, mathematical software reproducibility, and accessible mathematical exposition within the journal's scope.
+
+\medskip
+\noindent\textbf{Suggested Editor.}
+In accordance with BSPM guidelines, I respectfully suggest \textbf{Prof.\ Daniel Marinho Pellegrino} (Universidade Federal da Para\'iba, Jo\~ao Pessoa, Brazil), whose declared Editorial Board specialties include \emph{Number Theory} and \emph{Discrete Mathematics}, matching the topic of this manuscript.
+
+\medskip
+\noindent\textbf{Double-Blind Review and Formatting.}
+An anonymized PDF (\texttt{01\_\allowbreak Manuscript\_\allowbreak Anonymous\_\allowbreak EN.pdf}) with author identifiers and PDF metadata stripped is provided together with a separate identified Title Page (\texttt{04\_\allowbreak Title\_\allowbreak Page.pdf}). Because the official \texttt{sample.zip} (\texttt{BSPMsample.sty}, 2004) conflicts with modern \texttt{hyperref} metadata removal and defines \texttt{\textbackslash 2010mathclass} while the author guidelines cite AMS~2000, the initial manuscript uses standard \texttt{amsart}, \texttt{amsplain} references, and \texttt{\textbackslash subjclass[2000]} (the four assigned codes are identical across MSC 2000, 2010, and 2020). Should the manuscript be accepted, I will gladly adapt the \LaTeX{} source to any template preferred by the editorial office.
+
+\medskip
+\noindent\textbf{Prior Public Software Archive and Similarity Disclosure.}
+The software snapshot (\texttt{v9.0.1}, dated December~28, 2026) is publicly archived on Zenodo as \emph{Software} (Version DOI: \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652}; Concept DOI: \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}) and hosted on GitHub (\url{https://github.com/DougPomp/automato-primo}) alongside technical reports and slide decks. None of these items is a peer-reviewed journal article. Because Crossref Similarity Check may detect legitimate textual or tabular overlap with those public author-owned repository documents, I disclose them transparently here. Note that the current Zenodo metadata spells my surname as ``Pompemayer'' (manual correction pending on Zenodo).
+
+\medskip
+\noindent\textbf{Prior Submission Declaration \emph{[ACTION REQUIRED BEFORE SENDING]}.}
+A descriptive manuscript on \emph{Aut\^omato Primo} was previously submitted for preliminary editorial screening to \emph{Mathematics of Computation} (AMS). \textbf{Do not submit this letter or manuscript to BSPM until that earlier AMS submission has been formally closed or withdrawn in writing.} Once closed, this paragraph must be updated truthfully to confirm that the manuscript is not under consideration elsewhere.
+
+\medskip
+\noindent\textbf{AI Assistance Disclosure (COPE).}
+In accordance with COPE guidelines, no AI system is listed as an author. An agentic AI assistant (Google Antigravity, powered by Google Gemini family models) was used for substantive assistive tasks documented in the manuscript and in \texttt{09\_AI\_Disclosure.txt} (structural reorganization, assisted drafting and Portuguese--English translation, \LaTeX{}/TikZ typesetting, API-assisted bibliographic checks, and prior software-engineering assistance). Before submitting, I will complete full line-by-line human verification and assume full responsibility for the final content.
+
+\medskip
+\noindent\textbf{Supplementary Materials and Licensing.}
+The companion repository and interactive demonstration are available under a source-available non-commercial license with explicit reservation of patent rights (no patent license granted). I would appreciate confirmation during review/acceptance that any CC~BY~4.0 publication and copyright transfer applies strictly to the manuscript text and does not alter the separate license of the companion software repository.
+
+\vspace{16pt}
+\noindent Respectfully submitted,
+
+\vspace{20pt}
+\noindent\rule{7cm}{0.4pt}\\
+\textbf{Douglas Pompermayer} \quad\emph{[Author signature / approval pending --- NOT digitally signed]}\\
+Independent Researcher --- Louveira, S\~ao Paulo, Brazil\\
+\href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}} \quad$\cdot$\quad \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}
+
+\end{document}

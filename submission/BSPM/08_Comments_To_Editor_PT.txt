@@ -1,0 +1,60 @@
+COMENTÁRIOS AO EDITOR — FORMULÁRIO OJS DO BSPM (TRADUÇÃO PARA REVISÃO)
+[MINUTA — NÃO ENVIAR ENQUANTO A SUBMISSÃO PRÉVIA NA AMS ESTIVER ABERTA]
+
+1. Escolha da Seção (Research Articles):
+Este manuscrito é submetido à seção "Research Articles" porque apresenta um
+arcabouço consolidado e reproduzível de matemática computacional (triagem
+algébrica de primalidade em quatro camadas, provadores determinísticos
+incondicionais incluindo APR-CL, ECPP com Hilbert+Weber, phi-opt ciclotômico
+e testes de formas especiais, além de certificados JSON resistentes a
+adulteração), acompanhado de provas completas e autocontidas das reduções
+elementares em autômato/anéis, benchmarks empíricos com metadados explícitos
+de execução e lista transparente de lacunas formais em aberto. Caso o Conselho
+Editorial entenda que "Expository Papers" ou "Notes" seja mais adequado,
+receberei com satisfação essa orientação.
+
+2. Editor Sugerido:
+Prof. Daniel Marinho Pellegrino (Universidade Federal da Paraíba, João
+Pessoa, Brasil) — áreas declaradas: Teoria dos Números e Matemática Discreta.
+
+3. Depósito Prévio de Software (DOI Zenodo) e Repositório Público:
+A versão documentada do software (v9.0.1, 28 de dezembro de 2026) está
+arquivada no Zenodo como Software (NÃO é artigo revisado por pares):
+  - DOI de versão:  https://doi.org/10.5281/zenodo.25724652
+  - DOI conceitual: https://doi.org/10.5281/zenodo.25724651
+  - Repositório:    https://github.com/DougPomp/automato-primo
+  - Demo web:       https://dougpomp.github.io/automato-primo/
+Relatórios técnicos e apresentações também existem publicamente no repositório
+e podem gerar sobreposição legítima no Crossref Similarity Check. (Nota: os
+metadados atuais no Zenodo grafam o sobrenome como "Pompemayer"; a correção
+manual está pendente no Zenodo.)
+
+4. Avaliação Duplo-Cega, Formato LaTeX e Versão da MSC:
+Um PDF anonimizado (01_Manuscript_Anonymous_EN.pdf), sem identificação nem
+metadados PDF pessoais, é enviado junto com uma Folha de Rosto separada
+(04_Title_Page.pdf). Como o arquivo oficial sample.zip (BSPMsample.sty, 2004)
+proíbe modificação, redefine \enddocument e usa \2010mathclass enquanto as
+normas online pedem AMS 2000, o PDF inicial utiliza amsart padrão, estilo
+amsplain e MSC 2000 (todos os quatro códigos são idênticos em MSC 2000, 2010
+e 2020). Após eventual aceitação, o fonte LaTeX será adaptado ao modelo
+final de produção da revista.
+
+5. Esclarecimento sobre Licença de Software e Copyright:
+O código-fonte complementar é distribuído sob licença source-available não
+comercial com reserva de direitos patentários (nenhuma licença de patente
+concedida). Solicita-se confirmar que a publicação CC BY 4.0 e a transferência
+de copyright do BSPM aplicam-se exclusivamente ao texto do artigo, sem alterar
+a licença separada do repositório de software.
+
+6. Declaração de Assistência por IA (COPE):
+Nenhum sistema de IA é listado como autor. Um assistente agêntico de IA
+(Google Antigravity / modelos da família Google Gemini) foi utilizado em
+tarefas substantivas de apoio documentadas em 09_AI_Disclosure.txt e no
+manuscrito. A revisão humana integral e a aprovação final do autor serão
+concluídas antes da submissão.
+
+7. Verificação de Submissão Prévia [OBRIGATÓRIO ANTES DE ENVIAR]:
+Um manuscrito descritivo do Autômato Primo foi submetido anteriormente para
+triagem editorial preliminar à revista Mathematics of Computation (AMS).
+Confirme que o processo na AMS foi formalmente encerrado ou retirado ANTES
+de submeter aqui e atualize este item de acordo.

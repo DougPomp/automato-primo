@@ -1,0 +1,18 @@
+\begin{table}[ht]
+  \centering
+  \caption{Posicionamento qualitativo do \emph{Aut\^omato Primo} em rela\c{c}\~ao a ferramentas consolidadas de prova de primalidade. As caracter\'isticas refletem modelos p\'ublicos de distribui\c{c}\~ao, e n\~ao compara\c{c}\~oes diretas de desempenho.}
+  \label{tab:related}
+  \resizebox{\linewidth}{!}{%
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Sistema} & \textbf{Navegador (Cliente)} & \textbf{N\'ucleo Zero-Dep} & \textbf{Certificados} & \textbf{Visualiza\c{c}\~ao Guiada} \\
+    \midrule
+    \texttt{Primo} (ECPP) & N\~ao (CLI) & Bin\'ario fechado & Sim (formato PRIMO) & N\~ao \\
+    \texttt{PARI/GP} (APR--CL) & Parcial (porte Wasm) & N\~ao (C/GMP) & Sem esquema JSON & N\~ao \\
+    \texttt{FLINT} & N\~ao (biblioteca C) & N\~ao (GMP/MPFR) & Parcial & N\~ao \\
+    \emph{Aut\^omato Primo} & Sim (Wasm puro) & Sim (Rust puro) & Sim ($4$ esquemas JSON) & Sim ($4$ camadas + tour) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

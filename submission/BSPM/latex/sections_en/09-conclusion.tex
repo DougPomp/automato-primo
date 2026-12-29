@@ -1,0 +1,30 @@
+\section{Conclusions}
+\label{sec:conclusion}
+
+We have documented \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available computational environment that combines visual exploration of primality screening with unconditional deterministic primality certification and independent JSON certificate auditing inside standard web browsers. Compiled from zero-dependency Rust to a single $815{,}845$-byte WebAssembly module ($18$ exports, no \texttt{SharedArray\-Buffer}), the platform executes \texttt{phi-opt}, APR--CL, Hilbert+Weber ECPP, and special-form provers directly on the client while separating probabilistic, GRH-conditional, and unconditional guarantees explicitly.
+
+Future work within this primality-certification scope includes (i) automating reproducible benchmark collection across Linux, ARM64, and x86\_64 platforms, (ii) publishing an independent non-Rust reference verifier (e.g., Python or \texttt{PARI/GP}) for \texttt{automato-primo-\allowbreak cert-v1}, (iii) completing the formal proofs and $\mathbb{Z}[X]$ Weber cross-checks logged in \ifanonymous the supplementary open-issues appendix\else \texttt{PENDENCIAS\_\allowbreak MATEMATICAS.md}\fi, and (iv) adding a completed \texttt{v9.0} $4{,}096$-bit APR--CL measurement and bundled $M_{44497}$ certificate.
+
+\section*{Data and Software Availability}
+\ifanonymous
+The interactive web application, source code repository, persistent software archive (release \texttt{v9.0.1}, dated December~28, 2026), and author ORCID URI are \emph{withheld here to preserve double-blind peer review} and are provided to the Editors in the separate Title Page. All software artifacts and bundled JSON certificates (\texttt{automato-primo-\allowbreak cert-v1}) remain accessible under a source-available non-commercial license with explicit reservation of patent rights (no patent license granted). A persistent software DOI identifies the archived software snapshot and does not constitute peer review or scientific endorsement.
+\else
+\begin{itemize}
+  \item \textbf{Interactive Web Application:} \url{https://dougpomp.github.io/automato-primo/}
+  \item \textbf{Source Code \& Continuous Integration:} \url{https://github.com/DougPomp/automato-primo} (tag \texttt{v9.0.1})
+  \item \textbf{Persistent Software Archive (Zenodo):} Version DOI \href{https://doi.org/10.5281/zenodo.25724652}{\nolinkurl{10.5281/zenodo.25724652}} (release \texttt{v9.0.1}, 2026-12-28); Concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{\nolinkurl{10.5281/zenodo.25724651}} \cite{pompermayer2026zenodo}.
+  \item \textbf{Archival Notice:} A Zenodo DOI provides persistent identification and citability for the archived software snapshot; it does \emph{not} constitute peer review, originality certification, or scientific endorsement. Note that the current Zenodo deposit metadata spells the creator surname as \emph{``Pompemayer''} (manual external correction pending by the author).
+  \item \textbf{Author Identifier (ORCID):} \href{https://orcid.org/0009-0005-0398-3895}{\nolinkurl{https://orcid.org/0009-0005-0398-3895}} (Douglas Pompermayer, Independent Researcher; Louveira, S\~ao Paulo, Brazil; e-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}).
+  \item \textbf{Licensing and Patent Reservation:} Source-available strictly for personal, educational, academic, non-profit research, and demonstration use. Commercial use requires prior written authorization, and \textbf{no patent license is granted}. See \texttt{LICENSE}, \texttt{PATENTS.md}, and \texttt{NOTICE} in the repository.
+\end{itemize}
+\fi
+
+\section*{Declaration of AI Assistance}
+In accordance with the Committee on Publication Ethics (COPE) guidelines adopted by the \emph{Boletim da Sociedade Paranaense de Matem\'atica} (BSPM), no artificial intelligence (AI) system is listed as an author or co-author of this manuscript. During the preparation of this manuscript and its supporting materials, an agentic AI assistant (Google Antigravity, powered by Google Gemini family large language models) was used for substantive assistive tasks beyond grammar checking, including structural reorganization of existing technical documentation, assisted drafting and Portuguese--English technical translation, \LaTeX{} typesetting and TikZ grayscale diagram generation, automated API-assisted bibliographic metadata verification against Crossref, Zenodo, and ORCID records, and prior software-engineering assistance on the documented codebase. All claims, proofs, attributions, references, and disclosures require full line-by-line human verification and final approval before submission. \emph{[Draft statement for final author validation prior to submission.]}
+
+\section*{Acknowledgments}
+\ifanonymous
+\emph{[Withheld for double-blind review. Funding, conflicts-of-interest, and acknowledgment statements are provided to the Editors in the separate Title Page and remain pending final author confirmation.]}
+\else
+\emph{[Draft --- pending final confirmation by the author: This work is conducted as independent research without external institutional funding. No competing financial or personal interests are declared. Acknowledgments, if any, and final approval of all statements remain to be confirmed by Douglas Pompermayer prior to submission.]}
+\fi

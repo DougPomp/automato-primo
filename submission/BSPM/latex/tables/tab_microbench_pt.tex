@@ -1,0 +1,27 @@
+\begin{table}[ht]
+  \centering
+  \caption{Microbenchmarks de aritm\'etica de baixo n\'ivel (\texttt{rustc 1.100.1 --release}, x86\_64). Topo: cruzamento de \texttt{redc\_wide} (\texttt{v3} hist\'orica); meio: Passo~5 do APR--CL (\texttt{v3}); base: multiplica\c{c}\~ao ampla (\texttt{v9.0}).}
+  \label{tab:microbench}
+  \resizebox{\linewidth}{!}{%
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    \textbf{N\'ucleo / Limbs ($k$)} & \textbf{Bits} & \textbf{Refer\^encia} & \textbf{Alternativa} & \textbf{Raz\~ao (mais r\'apido)} \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{REDC: escolar vs.\ Karatsuba--Hensel (\texttt{v3}, cruzamento fixado em $k \ge 80$)}} \\
+    \texttt{redc\_wide}, $k = 32$ & $2.048$ & $2{,}35\;\mu\text{s}$ (escolar) & $3{,}85\;\mu\text{s}$ (Karatsuba) & $1{,}64\times$ (escolar) \\
+    \texttt{redc\_wide}, $k = 48$ & $3.072$ & $6{,}07\;\mu\text{s}$ (escolar) & $6{,}93\;\mu\text{s}$ (Karatsuba) & $1{,}14\times$ (escolar) \\
+    \texttt{redc\_wide}, $k = 64$ & $4.096$ & $16{,}12\;\mu\text{s}$ (escolar) & $40{,}28\;\mu\text{s}$ (Karatsuba) & $2{,}50\times$ (escolar) \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{Passo~5 do APR--CL ($N^i \bmod e_{\mathrm{odd}}$): \texttt{BarrettCtx} vs.\ \texttt{MontCtx + from\_mont\_into} (\texttt{v3})}} \\
+    Passo~5, $k = 19$ & $1.216$ & $1{,}54\;\mu\text{s}$ (\texttt{MontCtx}) & $0{,}74\;\mu\text{s}$ (\texttt{BarrettCtx}) & $2{,}08\times$ (\texttt{BarrettCtx}) \\
+    Passo~5, $k = 27$ & $1.728$ & $4{,}55\;\mu\text{s}$ (\texttt{MontCtx}) & $2{,}65\;\mu\text{s}$ (\texttt{BarrettCtx}) & $1{,}72\times$ (\texttt{BarrettCtx}) \\
+    Passo~5, $k = 35$ & $2.240$ & $11{,}26\;\mu\text{s}$ (\texttt{MontCtx}) & $2{,}97\;\mu\text{s}$ (\texttt{BarrettCtx}) & $3{,}79\times$ (\texttt{BarrettCtx}) \\
+    \midrule
+    \multicolumn{5}{@{}l}{\textit{Multiplica\c{c}\~ao ampla: Toom-3 de Bodrato vs.\ NTT Goldilocks (\texttt{v9.0}, \texttt{NTT\_THRESHOLD = 384})}} \\
+    \texttt{mul\_raw}, $k = 512$ & $32.768$ & $1{,}3795\;\text{ms}$ (Toom-3) & $0{,}6028\;\text{ms}$ (NTT) & $2{,}29\times$ (NTT) \\
+    Ajuste de limiar em $M_{19937}$ & $19.937$ & $8.366{,}8\;\text{ms}$ ($T\!=\!160$) & $1.178{,}4\;\text{ms}$ ($T\!=\!384$) & $7{,}10\times$ ($T\!=\!384$) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
