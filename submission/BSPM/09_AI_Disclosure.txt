@@ -8,29 +8,41 @@ intelligence (AI) system is listed as an author or co-author of this
 manuscript.
 
 During the project and the preparation of this software-documentation
-manuscript and its supporting materials, the author used two AI tools:
+manuscript and its supporting materials, the author confirms having used
+two AI tool families iteratively over several months (presenting ideas to
+the tools to help understand, develop, create, and test them across
+documentation, code creation, and research assistance):
 
-1. Google Gemini (via the agentic assistant Google Antigravity):
-   Used for substantive assistive tasks beyond mere spell-checking or
-   grammar polishing, including:
+1. Google Gemini (including the Gemini Neon orchestrator within the
+   agentic assistant Google Antigravity):
+   Confirmed by the author for:
+   - Documentation;
+   - Code creation; and
+   - Research assistance (exploring ideas and iterative testing over
+     several months).
+   Additional editorial tasks documented in this repository's session
+   include:
    - Structural reorganization of existing technical reports and repository
      documentation into an academic manuscript format;
    - Assisted drafting and technical translation between Portuguese (pt-BR)
      and academic English;
    - LaTeX typesetting (amsart, amsplain bibliography, booktabs tables, and
      grayscale TikZ schematic diagrams), compilation, and PDF metadata
-     inspection;
+     inspection; and
    - API-assisted bibliographic metadata verification against Crossref,
      Zenodo, ORCID, and Wikisource facsimile transcriptions (with
      unresolved primary historical sources, namely Pepin 1877, explicitly
-     flagged as pending); and
-   - Prior software-engineering assistance on the documented
-     source-available codebase (Rust/WebAssembly, web interface, and tests).
+     flagged as pending).
 
-2. OpenAI ChatGPT:
-   Used by the author during the project/preparation.
-   [AUTHOR ACTION REQUIRED: insert exact model version(s) and specific
-   role(s) played prior to submission — do not leave this placeholder.]
+2. OpenAI ChatGPT (exact model version not confirmed by the author):
+   Confirmed by the author for:
+   - Documentation;
+   - Code creation; and
+   - Research assistance (presenting ideas to help understand, develop,
+     create, and iteratively test them over several months).
+   [PENDING: exact ChatGPT model version is not confirmed — do not invent
+   a version number — and any additional unconfirmed roles remain pending
+   author confirmation.]
 
 All numerical claims, mathematical proofs, classical attributions,
 bibliographic entries, and editorial disclosures require full line-by-line
@@ -39,7 +51,7 @@ author assumes full responsibility for the accuracy, integrity, and
 originality of the submitted version.
 
 [AUTHOR ACTION REQUIRED BEFORE SUBMISSION:
- - Confirm exact model version(s) and specific role(s) of OpenAI ChatGPT;
- - Add any other AI tools used outside the documented sessions;
+ - Confirm exact ChatGPT model version only if reliably known (do not guess);
+ - Confirm whether any additional AI tools or roles were used;
  - Complete full human review of the manuscript, proofs, and references;
  - Replace bracketed notices with a confirmed final statement.]

@@ -36,22 +36,33 @@ amsart, amsplain references, and MSC 2000 (all four codes are identical in
 MSC 2000, 2010, and 2020). After acceptance, the LaTeX source will be
 adapted to the journal's preferred production template.
 
-5. Software License & Copyright Clarification:
-The companion source code is distributed under a source-available
-non-commercial license with patent rights reserved (no patent license
-granted). Please confirm that BSPM's CC BY 4.0 publication and copyright
-transfer apply exclusively to the manuscript text and do not alter the
-separate license of the software repository.
+5. Software License, Funding, Conflicts, Patent Status & Copyright:
+The research is independent with no external funding (author personally paid
+for computer, AI tools, and electricity), no external financial interests or
+relevant personal relationships, and no acknowledgments to external people
+or institutions. The companion source code is distributed under the
+author-created GitHub license (Automato Primo Non-Commercial Source-Available
+License v1.0, retaining copyright ownership; commercial use restricted). No
+formal patent application has been filed and no patent has been granted; the
+project was only recorded on GitHub with signatures and cryptographic hashes
+(which are NOT a patent, and no legal effect is inferred therefrom). Existing
+LICENSE and PATENTS.md files are preserved unchanged. Because the author
+wishes to retain ownership, please clarify how BSPM's CC BY 4.0 publication
+and SPM copyright transfer apply to the manuscript text versus the separate
+software repository.
 
 6. AI Assistance Disclosure (COPE):
-No AI system is listed as an author. Two AI tools were used during the
-project and manuscript preparation, as detailed in 09_AI_Disclosure.txt
-and the manuscript: (a) Google Gemini (via Google Antigravity) for
-documented editorial, LaTeX/TikZ, translation, API-assisted bibliographic
-checks, and prior software-engineering assistance; and (b) OpenAI ChatGPT
-(exact model version(s) and specific role to be confirmed by the author
-prior to submission). Full human review and author approval will be
-completed before submitting.
+No AI system is listed as an author. As confirmed by the author, two AI
+tools were used iteratively over several months to help understand,
+develop, create, and test the author's ideas (covering documentation, code
+creation, and research assistance), as detailed in 09_AI_Disclosure.txt
+and the manuscript: (a) Google Gemini (including the Gemini Neon
+orchestrator within Google Antigravity; session-documented editorial tasks
+also include structural reorganization, assisted drafting/translation,
+LaTeX/TikZ typesetting, and API-assisted bibliographic checks); and
+(b) OpenAI ChatGPT (exact model version not confirmed). Any additional
+unconfirmed roles, full human review, and final approval remain pending
+before submitting.
 
 7. Prior Submission History (No Active Simultaneous Submission):
 An earlier 2-page Portuguese manuscript on Automato Primo was submitted to

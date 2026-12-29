@@ -11,8 +11,8 @@
 
 | Ferramenta / Ambiente | Modelo / Família | Período / Contexto | Natureza do Uso |
 | :--- | :--- | :--- | :--- |
-| **Google Antigravity** (assistente agêntico de desenvolvimento e edição) | **Google Gemini** (incluindo subagentes especializados em pesquisa, revisão documental, LaTeX e verificação automatizada) | Desenvolvimento do repositório (`v1`–`v9.0.1`), consolidação acadêmica (`docs/scientific-manuscript`) e adequação editorial BSPM/AMS (2026) | Uso substantivo assistido (detalhado na Seção 2 abaixo) |
-| **OpenAI ChatGPT** | **`[versão exata a confirmar pelo autor]`** | Utilizado pelo autor durante o projeto/preparação | **`[papel específico a confirmar pelo autor antes da submissão — NÃO presumir/inventar]`** |
+| **Google Antigravity** (assistente agêntico de desenvolvimento e edição) | **Google Gemini** (incluindo o orquestrador **Gemini Neon** e subagentes especializados) | Ao longo de meses no desenvolvimento do repositório (`v1`–`v9.0.1`), consolidação acadêmica (`docs/scientific-manuscript`) e adequação editorial BSPM/AMS (2026) | **Confirmado pelo autor:** documentação, criação de código e auxílio na pesquisa (compreensão de ideias e testes iterativos ao longo de meses). Tarefas editoriais adicionais documentadas nesta sessão na Seção 2 abaixo. |
+| **OpenAI ChatGPT** | **`[versão exata não confirmada — NÃO inventar número]`** | Ao longo de meses durante o projeto/preparação | **Confirmado pelo autor:** documentação, criação de código e auxílio na pesquisa (apresentou ideias à ferramenta para ajudar a entendê-las, criá-las e testá-las ao longo de meses). **`[Eventuais papéis adicionais não confirmados permanecem pendentes]`** |
 
 *(Se outras ferramentas de IA — como Codex, Copilot ou revisores gramaticais automáticos — foram utilizadas diretamente por Douglas em etapas anteriores fora desta sessão, o autor deve adicioná-las explicitamente nesta tabela antes da submissão.)*
 
@@ -36,13 +36,13 @@
 
 - A IA **não** é autora nem coautora do manuscrito (não possui personalidade jurídica, não pode assumir responsabilidade pública nem assinar transferência de copyright).
 - A IA **não** executou revisão matemática independente equivalente a parecer de especialista humano em teoria dos números.
-- **Estado real da revisão humana nesta data (29/12/2026):** os manuscritos, traduções, cartas e declarações gerados nesta etapa **ainda aguardam leitura integral, validação matemática e aprovação final pelo autor Douglas Pompermayer** (incluindo o preenchimento da versão exata e do papel específico do **OpenAI ChatGPT**). Por isso, a declaração em `09_AI_Disclosure.txt` **não** afirma falsamente que essa revisão humana já foi concluída — ela está marcada explicitamente para confirmação final do autor antes do envio.
+- **Estado real da revisão humana nesta data (29/12/2026):** o autor confirmou: (a) uso de **OpenAI ChatGPT** (*versão exata não confirmada*) e **Google Gemini** (incluindo o orquestrador **Gemini Neon**) para documentação, criação de código e auxílio na pesquisa (compreensão, criação e testes iterativos ao longo de meses); (b) **Financiamento:** pesquisa independente, sem nenhum financiamento externo (custeou pessoalmente computador, IA e energia elétrica); (c) **Conflitos de Interesse:** nenhum interesse financeiro externo nem relação pessoal relevante, tendo criado a licença no GitHub e desejando manter sua titularidade; (d) **Patentes:** nenhum pedido formal depositado e nenhuma patente concedida (apenas registro no GitHub com assinaturas e hashes criptográficos — não tratados como patente, sem inferência de efeito jurídico); e (e) **Agradecimentos:** nenhum a pessoas ou instituições externas (*"fiz tudo sozinho"*). Permanecem **pendentes**: versão exata do ChatGPT (se conhecida), eventuais papéis adicionais de IA, confirmação final da redação de **autoria integral** (considerando a assistência iterativa de IA) e leitura/validação humana integral linha a linha. Por isso, a declaração em `09_AI_Disclosure.txt` **não** afirma falsamente que essa revisão humana já foi concluída.
 
 ---
 
 ## 4. Checklist de Validação Humana Obrigatória Antes da Submissão
 
-- [ ] Preencher na tabela da Seção 1 (e em `09_AI_Disclosure.txt` / manuscrito) a **versão exata e o papel específico do OpenAI ChatGPT**.
+- [ ] Confirmar a versão exata do **OpenAI ChatGPT** apenas se conhecida com segurança (*não inventar número*) e informar se houve algum papel adicional além de documentação, criação de código e auxílio na pesquisa/testes iterativos já confirmados.
 - [ ] Ler integralmente os manuscritos finais em inglês e português.
 - [ ] Verificar cada equação, prova (`thm:frobenius-binomial`, `prop:pascal-48-period`, `prop:r8-isomorphism`) e limitação declarada.
 - [ ] Conferir se todas as ferramentas de IA usadas ao longo de toda a pesquisa (inclusive fora desta sessão) estão listadas acima.

@@ -12,8 +12,13 @@
    - **Ação restante:** escolher o periódico-alvo definitivo (**AMS MCOM em inglês** — ver `paper/supplementary/AMS_MCOM_REQUIREMENTS.md` — vs. **BSPM**).
 2. **Revisão humana integral e aprovação pelo autor:**
    - Os manuscritos, cartas e declarações de IA preparados nesta etapa precisam ser lidos linha a linha e validados por **Douglas Pompermayer** antes de remover os marcadores `[DRAFT / FOR FINAL AUTHOR VALIDATION]`.
-3. **Declarações obrigatórias ainda em minuta:**
-   - Confirmar definitivamente: Financiamento, Conflitos de Interesse (decidindo se declara titularidade da licença comercial / reserva de patentes em `LICENSE`/`PATENTS.md`), Agradecimentos, Contribuições de Autoria (CRediT), **versão exata e papel específico do OpenAI ChatGPT** (ao lado do **Google Gemini / Antigravity** já documentado em `09_AI_Disclosure.txt`) e assinatura pessoal da carta de apresentação.
+3. **Declarações editoriais — confirmadas pelo autor em 29/12/2026 vs. ainda pendentes:**
+   - **Financiamento (confirmado):** pesquisa independente, **sem nenhum financiamento externo**; o autor custeou pessoalmente computador, ferramentas de IA e energia elétrica.
+   - **Conflitos de Interesse e Titularidade (confirmados):** **nenhum interesse financeiro externo nem relação pessoal relevante**. O autor criou o software e sua licença no GitHub (`LICENSE`, preservada sem alteração) e deseja manter sua titularidade (*"eu que fiz"*).
+   - **Situação de Patentes (confirmada):** o autor **não fez nenhum pedido formal de patente e não possui patente concedida**; apenas registrou o projeto no GitHub com assinaturas e hashes criptográficos (explicitamente **não** tratados como patente, sem inferência de efeito jurídico). `LICENSE` e `PATENTS.md` não foram alterados.
+   - **Agradecimentos (confirmados):** **nenhum** a pessoas ou instituições externas (*"fiz tudo sozinho"*; declaração de uso de IA mantida separada).
+   - **Uso de IA (parcialmente confirmado):** **OpenAI ChatGPT** (*versão exata não confirmada — não inventar número*) e **Google Gemini** (incluindo o orquestrador **Gemini Neon**, no Google Antigravity) para documentação, criação de código e auxílio na pesquisa (compreensão, criação e testes iterativos ao longo de meses). Permanecem pendentes a versão exata do ChatGPT (se conhecida) e eventuais papéis adicionais.
+   - **Ainda pendentes do autor:** confirmação final da redação de **autoria integral** (conciliando *"eu que fiz"* / *"fiz tudo sozinho"* com o uso iterativo de IA divulgado), decisão sobre **transferência de copyright do texto do artigo** (BSPM/SPM CC BY 4.0 ou AMS) vs. desejo de manter titularidade, leitura humana integral linha a linha e assinatura pessoal da carta de apresentação.
 
 ---
 

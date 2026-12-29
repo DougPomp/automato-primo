@@ -21,12 +21,14 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 ## 3. Autoria, Declarações e Transparência
 - [x] E-mail autorizado do autor correspondente preenchido (`contatoinfomega@gmail.com`) em `CITATION.cff` e nos manuscritos.
 - [ ] Confirmar afiliação honesta (`Pesquisador Independente` / `Independent Researcher`) e ORCID `0009-0005-0398-3895`.
-- [ ] Redigir e aprovar pessoalmente todas as declarações atualmente marcadas como `[Pendente de confirmação final do autor]`:
-  - [ ] Financiamento (*Funding*);
-  - [ ] Conflitos de interesse (*Competing Interests*);
-  - [ ] Agradecimentos (*Acknowledgments*);
-  - [ ] Contribuições de autoria (*Author Contributions*);
-  - [ ] **Uso de ferramentas de IA generativa** (**Google Gemini** via Antigravity + **OpenAI ChatGPT**, com versão exata e papel específico do ChatGPT a confirmar pelo autor — obrigatório segundo políticas da AMS e COPE/BSPM).
+- [ ] Revisar e aprovar pessoalmente as declarações editoriais:
+  - [x] **Financiamento (*Funding*):** confirmado em 29/12/2026 — pesquisa independente, **sem nenhum financiamento externo** (autor custeou computador, ferramentas de IA e energia elétrica);
+  - [x] **Conflitos de interesse (*Competing Interests*):** confirmado em 29/12/2026 — **nenhum interesse financeiro externo nem relação pessoal relevante**; licença criada pelo autor no GitHub (`LICENSE`, preservada sem alteração) e desejo de manter titularidade;
+  - [x] **Situação de patentes:** confirmado em 29/12/2026 — **nenhum pedido formal depositado e nenhuma patente concedida** (apenas registro no GitHub com assinaturas e hashes criptográficos — não tratados como patente, sem inferência de efeito jurídico);
+  - [x] **Agradecimentos (*Acknowledgments*):** confirmado em 29/12/2026 — **nenhum** a pessoas ou instituições externas (*"fiz tudo sozinho"*, mantendo IA separada);
+  - [ ] **Contribuições de autoria (*Author Contributions* / autoria integral):** pendente confirmação final da redação (considerando *"eu que fiz"* / *"fiz tudo sozinho"* junto ao uso iterativo de IA divulgado);
+  - [ ] **Uso de ferramentas de IA generativa:** *parcialmente confirmado:* **OpenAI ChatGPT** [versão exata não confirmada] e **Google Gemini** [incluindo **Gemini Neon**] confirmados para documentação, código e pesquisa/testes iterativos ao longo de meses; **pendentes:** versão exata do ChatGPT, eventuais papéis adicionais e aprovação final — obrigatório segundo AMS e COPE/BSPM;
+  - [ ] **Decisão de copyright do texto do artigo:** avaliar transferência de copyright (BSPM/SPM CC BY 4.0 ou AMS) frente ao desejo de manter titularidade.
 - [ ] Assegurar explicitamente que nenhuma ferramenta de IA consta como coautora.
 - [ ] Manter a nota clara de que o DOI do Zenodo identifica arquivamento persistente de software, **não** revisão por pares.
 

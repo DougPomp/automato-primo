@@ -37,22 +37,35 @@ amsplain e MSC 2000 (todos os quatro códigos são idênticos em MSC 2000, 2010
 e 2020). Após eventual aceitação, o fonte LaTeX será adaptado ao modelo
 final de produção da revista.
 
-5. Esclarecimento sobre Licença de Software e Copyright:
-O código-fonte complementar é distribuído sob licença source-available não
-comercial com reserva de direitos patentários (nenhuma licença de patente
-concedida). Solicita-se confirmar que a publicação CC BY 4.0 e a transferência
-de copyright do BSPM aplicam-se exclusivamente ao texto do artigo, sem alterar
-a licença separada do repositório de software.
+5. Licença de Software, Financiamento, Conflitos, Patentes e Copyright:
+A pesquisa é independente e sem nenhum financiamento externo (o autor custeou
+pessoalmente computador, ferramentas de IA e energia elétrica), sem
+interesses financeiros externos nem relações pessoais relevantes e sem
+agradecimentos a pessoas ou instituições externas. O código-fonte
+complementar é distribuído sob a licença criada pelo autor no GitHub
+(Automato Primo Non-Commercial Source-Available License v1.0, mantendo a
+titularidade; uso comercial restrito). Nenhum pedido formal de patente foi
+depositado e nenhuma patente foi concedida; o projeto foi apenas registrado
+no GitHub com assinaturas e hashes criptográficos (que NÃO são uma patente,
+sem inferência de efeito jurídico). Os arquivos LICENSE e PATENTS.md foram
+preservados sem alteração. Como o autor deseja manter sua titularidade,
+solicita-se esclarecer como a publicação CC BY 4.0 e a transferência de
+copyright à SPM se aplicam ao texto do artigo versus ao repositório de
+software separado.
 
 6. Declaração de Assistência por IA (COPE):
-Nenhum sistema de IA é listado como autor. Duas ferramentas de IA foram
-utilizadas durante o projeto e a preparação do manuscrito, conforme
-detalhado em 09_AI_Disclosure.txt e no texto: (a) Google Gemini (via Google
-Antigravity) em tarefas documentadas de edição, LaTeX/TikZ, tradução,
-conferência bibliográfica assistida por APIs e apoio prévio de engenharia
-de software; e (b) OpenAI ChatGPT (versão(ões) exata(s) e papel específico
-a confirmar pelo autor antes da submissão). A revisão humana integral e a
-aprovação final do autor serão concluídas antes do envio.
+Nenhum sistema de IA é listado como autor. Conforme confirmado pelo autor,
+duas ferramentas de IA foram utilizadas de forma iterativa ao longo de
+meses para ajudar a compreender, desenvolver, criar e testar suas ideias
+(documentação, criação de código e auxílio na pesquisa), conforme
+detalhado em 09_AI_Disclosure.txt e no texto: (a) Google Gemini (incluindo
+o orquestrador Gemini Neon, no ambiente Google Antigravity; tarefas
+editoriais documentadas nesta sessão também incluem reorganização
+estrutural, redação assistida/tradução, LaTeX/TikZ e conferência
+bibliográfica assistida por APIs); e (b) OpenAI ChatGPT (versão exata do
+modelo não confirmada). Eventuais papéis adicionais não confirmados, a
+revisão humana integral e a aprovação final do autor permanecem pendentes
+antes do envio.
 
 7. Histórico de Submissão Prévia (Sem Submissão Simultânea Ativa):
 Uma versão inicial de 2 páginas em português sobre o Autômato Primo foi
