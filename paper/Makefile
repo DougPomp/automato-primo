@@ -12,7 +12,7 @@ all: main en pt
 
 main: $(BUILD_DIR)
 ifneq ($(TECTONIC),)
-	$(TECTONIC) -X compile main.tex --outdir $(BUILD_DIR)
+	$(TECTONIC) --outdir $(BUILD_DIR) main.tex
 	cp $(BUILD_DIR)/main.pdf $(BUILD_DIR)/Automato_Primo_Manuscrito.pdf
 else
 	$(PDFLATEX) -output-directory=$(BUILD_DIR) -interaction=nonstopmode main.tex
@@ -24,7 +24,7 @@ endif
 
 en: $(BUILD_DIR)
 ifneq ($(TECTONIC),)
-	cd en && $(TECTONIC) -X compile Automato_Primo_EN.tex --outdir ../$(BUILD_DIR)
+	cd en && $(TECTONIC) --outdir ../$(BUILD_DIR) Automato_Primo_EN.tex
 else
 	cd en && $(PDFLATEX) -output-directory=../$(BUILD_DIR) -interaction=nonstopmode Automato_Primo_EN.tex
 	cd en && BIBINPUTS=..: $(BIBTEX) ../$(BUILD_DIR)/Automato_Primo_EN
@@ -34,7 +34,7 @@ endif
 
 pt: $(BUILD_DIR)
 ifneq ($(TECTONIC),)
-	cd pt-BR && $(TECTONIC) -X compile Automato_Primo_PT.tex --outdir ../$(BUILD_DIR)
+	cd pt-BR && $(TECTONIC) --outdir ../$(BUILD_DIR) Automato_Primo_PT.tex
 else
 	cd pt-BR && $(PDFLATEX) -output-directory=../$(BUILD_DIR) -interaction=nonstopmode Automato_Primo_PT.tex
 	cd pt-BR && BIBINPUTS=..: $(BIBTEX) ../$(BUILD_DIR)/Automato_Primo_PT

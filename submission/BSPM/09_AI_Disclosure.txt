@@ -1,36 +1,59 @@
 Declaration of Artificial Intelligence (AI) Assistance
 [DRAFT FOR FINAL AUTHOR VALIDATION AND CONFIRMATION BEFORE SUBMISSION]
 
-In accordance with the Committee on Publication Ethics (COPE) guidelines
-adopted by the Boletim da Sociedade Paranaense de Matematica (BSPM), no
-artificial intelligence (AI) system is listed as an author or co-author of
-this manuscript.
+In accordance with the Committee on Publication Ethics (COPE) guidelines,
+no artificial intelligence (AI) system is listed as an author or co-author
+of this manuscript.
 
-During the preparation of this software-documentation manuscript and its
-supporting materials, the author used an agentic AI coding and editorial
-assistant (Google Antigravity, powered by Google Gemini family large
-language models) for substantive assistive tasks beyond mere spell-checking
-or grammar polishing, including:
-  1. Structural reorganization of existing technical reports and repository
+The author confirms that NO other AI tools were used beyond the two tool
+families listed below, used iteratively over several months (covering
+assisted drafting, documentation, code creation, and research assistance —
+presenting ideas to the tools to help understand, develop, create, test,
+and draft them):
+
+1. Google Gemini (including the Gemini Neon orchestrator within the
+   agentic assistant Google Antigravity):
+   Confirmed by the author for:
+   - Assisted drafting (redação);
+   - Documentation;
+   - Code creation; and
+   - Research assistance (exploring ideas and iterative testing over
+     several months).
+   Additional editorial tasks documented in this repository's session
+   include:
+   - Structural reorganization of existing technical reports and repository
      documentation into an academic manuscript format;
-  2. Assisted drafting and technical translation between Portuguese (pt-BR)
+   - Assisted drafting and technical translation between Portuguese (pt-BR)
      and academic English;
-  3. LaTeX typesetting (amsart, amsplain bibliography, booktabs tables, and
+   - LaTeX typesetting (amsart, amsplain bibliography, booktabs tables, and
      grayscale TikZ schematic diagrams), compilation, and PDF metadata
-     inspection;
-  4. Automated API-assisted bibliographic metadata verification against
-     Crossref, Zenodo, and ORCID records (with unresolved primary historical
-     sources explicitly flagged as pending); and
-  5. Prior software-engineering assistance on the documented open-access /
-     source-available codebase (Rust/WebAssembly, web interface, and tests).
+     inspection; and
+   - API-assisted bibliographic metadata verification against Crossref,
+     Zenodo, ORCID, and Wikisource facsimile transcriptions (with
+     unresolved primary historical sources, namely Pepin 1877, explicitly
+     flagged as pending).
+
+2. OpenAI ChatGPT (reported by the author as "GPT Astra 6.3"):
+   Confirmed by the author for:
+   - Assisted drafting (redação);
+   - Documentation;
+   - Code creation; and
+   - Research assistance (presenting ideas to help understand, develop,
+     create, and iteratively test them over several months).
+   [PENDING: the author has not yet read the updated manuscript. Approval of
+   the authorship declaration, full line-by-line human review, and final
+   author approval remain pending.]
 
 All numerical claims, mathematical proofs, classical attributions,
 bibliographic entries, and editorial disclosures require full line-by-line
 human verification and final approval by the author before submission. The
-author will assume full responsibility for the accuracy, integrity, and
+author assumes full responsibility for the accuracy, integrity, and
 originality of the submitted version.
 
 [AUTHOR ACTION REQUIRED BEFORE SUBMISSION:
- - Add any other AI tools used outside the documented Antigravity session;
- - Complete full human review of the manuscript, proofs, and references;
- - Replace this bracketed notice with a confirmed statement once verified.]
+ - Read the updated manuscript completely (line by line), verifying proofs,
+   references, and disclosures;
+ - Review and approve the authorship declaration;
+ - Choose a compatible target journal (no journal selected; AMS discarded)
+   that respects the author's decision to retain article ownership;
+ - Replace bracketed notices with a confirmed final statement.]

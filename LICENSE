@@ -18,7 +18,7 @@ This license governs the use of **Autômato Primo** ("the Software"), including 
 ### 2. Limited Copyright Grant (Non-Commercial Use Only)
 Subject to full compliance with this License, the Licensor hereby grants You a worldwide, royalty-free, non-exclusive, non-transferable, non-sublicensable, revocable **copyright-only license** to view, download, compile, execute, study, benchmark, and privately test or demonstrate the Software strictly for **Non-Commercial Use**, provided that:
 1. You retain all copyright notices, `LICENSE`, `PATENTS.md`, and `NOTICE` files intact in every copy or derivative work; and
-2. Any public citation, academic paper, fork, or presentation credits **Douglas Pompermayer** and links to `https://github.com/DougPomp/automato-primo`.
+2. **Whenever any third party uses the Software or any portion or derivative thereof** — including any personal, educational, academic, research, auditing, benchmarking, fork, derivative work, publication, presentation, or demonstration — **You MUST clearly cite and credit Douglas Pompermayer as the author of *Autômato Primo*** and include a reference/link to `https://github.com/DougPomp/automato-primo` (and Zenodo DOI `https://doi.org/10.5281/zenodo.25724652`, where applicable).
 
 ### 3. Restrictions & Commercial Licensing
 You may **NOT**, without a prior separate written Commercial License agreement executed by **Douglas Pompermayer**:
@@ -59,7 +59,7 @@ THE SOFTWARE IS PROVIDED **"AS IS"**, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 ### 2. Concessão Limitada de Direitos Autorais (Apenas Uso Não-Comercial)
 Observado o cumprimento integral desta Licença (nos termos da Lei nº 9.609/1998 e da Lei nº 9.610/1998), o Licenciante concede a Você uma licença mundial, gratuita, não exclusiva, intransferível, não sublicenciável e revogável **exclusivamente de direito autoral** para visualizar, baixar, compilar, executar, estudar, auditar e demonstrar o Software estritamente para **Uso Não-Comercial**, desde que:
 1. Sejam mantidos intactos todos os avisos de autoria, copyright e os arquivos `LICENSE`, `PATENTS.md` e `NOTICE`; e
-2. Qualquer citação pública, artigo acadêmico, fork ou apresentação atribua crédito a **Douglas Pompermayer** com link para `https://github.com/DougPomp/automato-primo`.
+2. **Sempre que terceiros utilizarem o Software, ou qualquer parte ou obra derivada dele** — incluindo qualquer uso pessoal, educacional, acadêmico, pesquisa, auditoria, benchmark, fork, trabalho derivado, artigo, apresentação ou demonstração — **é obrigatório citar e atribuir crédito claro a Douglas Pompermayer como autor do *Autômato Primo***, com referência/link para `https://github.com/DougPomp/automato-primo` (e DOI Zenodo `https://doi.org/10.5281/zenodo.25724652`, quando aplicável).
 
 ### 3. Restrições e Licenciamento Comercial
 É expressamente **PROIBIDO**, sem contrato escrito prévio de Licença Comercial firmado diretamente com **Douglas Pompermayer**:

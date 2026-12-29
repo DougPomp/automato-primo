@@ -29,7 +29,7 @@
 
 \begin{center}
   {\Large\textbf{TITLE PAGE}}\\[4pt]
-  {\small\emph{Boletim da Sociedade Paranaense de Matem\'atica} (BSPM) --- Double-Blind Review Submission}\\[10pt]
+  {\small Contingency / Reference Draft --- \textbf{No Target Journal Selected} (prepared for double-blind review if applicable)}\\[10pt]
   \hrule\vspace{12pt}
   {\large\textbf{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}}\\[6pt]
   {\normalsize\emph{Portuguese title: Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}}\\[8pt]
@@ -40,7 +40,7 @@
 \hrule
 \vspace{10pt}
 
-\noindent\textbf{Submission Category:} Research Articles (regular section)\\
+\noindent\textbf{Target Journal / Section:} Undefined --- no target journal is currently selected; editor and section remain undefined until a future venue is chosen.\\
 \textbf{Classification (MSC 2000):} Primary 11Y11, 11-04; Secondary 11Y16, 68W30\\
 \textbf{Keywords:} primality certification, APR--CL, ECPP, Weber class polynomials, cyclotomic rings, Lucas--Lehmer, WebAssembly, Rust, reproducible certificates
 
@@ -53,13 +53,8 @@
   \textbf{E-mail:} & \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}} \\
 \end{tabular}
 
-\subsection*{Suggested Editorial Board Member}
-\begin{tabular}{@{}lp{11.5cm}@{}}
-  \textbf{Editor:} & Prof.\ Daniel Marinho Pellegrino \\
-  \textbf{Institution:} & Universidade Federal da Para\'iba, Jo\~ao Pessoa, Brazil \\
-  \textbf{Declared areas:} & Functional Analysis, Banach Space Theory and Multilinear Algebra, Number Theory, Discrete Mathematics \\
-  \textbf{Rationale:} & Active BSPM Editorial Board member (verified on 2026-12-28) covering Number Theory and Discrete Mathematics, matching the computational number theory scope of the manuscript. \\
-\end{tabular}
+\subsection*{Suggested Editor}
+Undefined --- no target journal is currently selected (\emph{Mathematics of Computation}/AMS has been discarded; BSPM is kept only as a contingency reference, not selected). Suggested editor and section remain undefined until a future compatible journal is chosen.
 
 \subsection*{Abstract (English, 132 words)}
 Determining whether a large integer is prime is fundamental in number theory. Unlike probabilistic tests, deterministic primality certification emits an independently checkable proof. We document \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available environment executing visual screening and unconditional primality certification inside standard web browsers without backend servers. Its zero-dependency Rust core compiles to native binaries and an $815{,}845$-byte WebAssembly module parallelized via Web Workers. The architecture separates three algebraic screening layers from four unconditional provers: a cyclotomic polynomial prover, APR--CL up to $8{,}278$ bits, Hilbert and Weber ECPP using $1{,}638$ discriminants, and special-form tests. Each prover emits a JSON certificate audited client-side. On one Windows~11 laptop, browser workers certify $2^{2048}-1557$ in $24.2$~s via APR--CL and audit a $2{,}048$-bit ECPP certificate in $5.3$~s. Remaining formal gaps and limitations are explicitly documented.
@@ -69,15 +64,17 @@ Determining whether a large integer is prime is fundamental in number theory. Un
   \item \textbf{Interactive Web Application:} \url{https://dougpomp.github.io/automato-primo/}
   \item \textbf{Source Repository:} \url{https://github.com/DougPomp/automato-primo} (tag \texttt{v9.0.1})
   \item \textbf{Persistent Software Archive (Zenodo):} Version DOI \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652} (release \texttt{v9.0.1}, December~28, 2026; type: Software; Concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). This DOI identifies an archived software snapshot and does \emph{not} constitute peer review or scientific endorsement.
-  \item \textbf{Software License:} Source-available non-commercial license with explicit reservation of patent rights (no patent license granted); distinct from the CC~BY~4.0 license of the manuscript text.
+  \item \textbf{Software License and Patent Status:} Non-commercial uses are permitted under the author-created \texttt{LICENSE} on GitHub (\emph{Aut\^omato Primo Non-Commercial Source-Available License v1.0}, updated in English and Portuguese), requiring a prior written agreement for any commercial use and \textbf{mandatory citation of Douglas Pompermayer (\emph{Aut\^omato Primo}) whenever third parties use his creation}. The author \textbf{wishes to obtain a patent in the future, but has not filed any formal patent application and has not obtained a patent}; GitHub signatures and cryptographic hashes are \emph{not} a patent, and no legal effect is inferred therefrom. \texttt{PATENTS.md} is preserved unchanged.
 \end{itemize}
 
-\subsection*{Editorial Declarations \emph{(Draft --- Pending Final Author Confirmation)}}
+\subsection*{Editorial Declarations}
 \begin{itemize}
-  \item \textbf{Funding:} Independent research without external institutional funding. \emph{[Pending author confirmation.]}
-  \item \textbf{Conflicts of Interest:} No competing financial or personal interests declared. \emph{[Pending author confirmation.]}
-  \item \textbf{Use of AI Tools:} In accordance with COPE guidelines, no AI system is listed as an author. An agentic AI assistant (Google Antigravity / Google Gemini family) was used for substantive assistive tasks (structural reorganization, assisted drafting/translation, \LaTeX{}/TikZ typesetting, API-assisted bibliographic checks, and prior codebase assistance). See full disclosure in \texttt{09\_AI\_Disclosure.txt}. \emph{[Pending final human review and confirmation.]}
-  \item \textbf{Prior Submission Status:} \emph{[IMPORTANT: Active submission at Mathematics of Computation (AMS) under official identifier \texttt{261228-Pompemayer} (kept verbatim). On December~29, 2026, an e-mail requested surname correction to Pompermayer and replacement of the initial $2$-page document with the full $15$-page manuscript; response pending. Do not submit simultaneously to BSPM until formally closed/withdrawn.]}
+  \item \textbf{Funding:} Confirmed --- independent research with \textbf{no external funding}; the author personally paid for his own computer, AI tools, and electricity.
+  \item \textbf{Conflicts of Interest, Ownership, and Patent Status:} Confirmed --- \textbf{no external financial interests or relevant personal relationships}. The author intends to retain ownership of both the software and the article (no copyright transfer is assumed). He \textbf{wishes to pursue patent protection in the future, but has not filed any formal patent application and has not obtained a patent} (only GitHub registration with signatures and cryptographic hashes, which are \emph{not} a patent and carry no inferred legal effect). \texttt{PATENTS.md} was not modified.
+  \item \textbf{Acknowledgments:} Confirmed --- \textbf{none} (no acknowledgments to external individuals or institutions; AI assistance disclosed separately).
+  \item \textbf{Author Contributions:} \emph{[Pending --- NOT yet approved: the author has not yet read the updated manuscript. Approval of the authorship declaration and full line-by-line reading remain pending.]}
+  \item \textbf{Use of AI Tools:} In accordance with COPE guidelines, no AI system is listed as an author. The author confirms \textbf{no other AI tools were used} beyond two tool families used iteratively over several months for assisted drafting, documentation, code creation, and research/testing: \textbf{Google Gemini} (including the \textbf{Gemini Neon} orchestrator within Google Antigravity; session-documented editorial tasks also include structural reorganization, Portuguese--English translation, \LaTeX{}/TikZ typesetting, and API-assisted bibliographic checks) and \textbf{OpenAI ChatGPT} \emph{(reported by the author as ``GPT Astra 6.3'')}. \emph{[Pending: the author has not yet read the updated manuscript; final human review and approval remain pending.]} See full disclosure in \texttt{09\_AI\_Disclosure.txt}.
+  \item \textbf{Target Journal and Prior Submission Status:} \textbf{No target journal is currently selected}, and \textbf{editor and section remain undefined}. \emph{Mathematics of Computation} (AMS) has been \textbf{discarded} (historical record: initial $2$-page Portuguese submission originally registered as \texttt{261228-Pompemayer}, corrected by AMS to \texttt{261228-Pompermayer}, status \textbf{Withdrawn} on December~29, 2026 because AMS publishes only in English or French). There is \textbf{no active simultaneous submission}.
 \end{itemize}
 
 \end{document}

@@ -1,21 +1,14 @@
-COMENTÁRIOS AO EDITOR — FORMULÁRIO OJS DO BSPM (TRADUÇÃO PARA REVISÃO)
-[MINUTA — NÃO ENVIAR ENQUANTO A SUBMISSÃO PRÉVIA NA AMS ESTIVER ABERTA]
+COMENTÁRIOS AO EDITOR — MINUTA DE CONTINGÊNCIA (NENHUMA REVISTA ESCOLHIDA)
+[NÃO ENVIAR — AGUARDANDO ESCOLHA FUTURA DE REVISTA, LEITURA E APROVAÇÃO]
 
-1. Escolha da Seção (Research Articles):
-Este manuscrito é submetido à seção "Research Articles" porque apresenta um
-arcabouço consolidado e reproduzível de matemática computacional (triagem
-algébrica de primalidade em quatro camadas, provadores determinísticos
-incondicionais incluindo APR-CL, ECPP com Hilbert+Weber, phi-opt ciclotômico
-e testes de formas especiais, além de certificados JSON resistentes a
-adulteração), acompanhado de provas completas e autocontidas das reduções
-elementares em autômato/anéis, benchmarks empíricos com metadados explícitos
-de execução e lista transparente de lacunas formais em aberto. Caso o Conselho
-Editorial entenda que "Expository Papers" ou "Notes" seja mais adequado,
-receberei com satisfação essa orientação.
+1. Escolha da Seção:
+Indefinida — não há revista escolhida no momento; a seção permanece
+indefinida até a escolha futura de periódico compatível com a manutenção da
+titularidade do artigo pelo autor.
 
 2. Editor Sugerido:
-Prof. Daniel Marinho Pellegrino (Universidade Federal da Paraíba, João
-Pessoa, Brasil) — áreas declaradas: Teoria dos Números e Matemática Discreta.
+Indefinido — não há revista escolhida no momento (indicação de editor
+adiada até a escolha futura do periódico).
 
 3. Depósito Prévio de Software (DOI Zenodo) e Repositório Público:
 A versão documentada do software (v9.0.1, 28 de dezembro de 2026) está
@@ -37,26 +30,36 @@ amsplain e MSC 2000 (todos os quatro códigos são idênticos em MSC 2000, 2010
 e 2020). Após eventual aceitação, o fonte LaTeX será adaptado ao modelo
 final de produção da revista.
 
-5. Esclarecimento sobre Licença de Software e Copyright:
-O código-fonte complementar é distribuído sob licença source-available não
-comercial com reserva de direitos patentários (nenhuma licença de patente
-concedida). Solicita-se confirmar que a publicação CC BY 4.0 e a transferência
-de copyright do BSPM aplicam-se exclusivamente ao texto do artigo, sem alterar
-a licença separada do repositório de software.
+5. Licença de Software, Financiamento, Conflitos, Titularidade e Patentes:
+A pesquisa é independente e sem nenhum financiamento externo (o autor custeou
+pessoalmente computador, ferramentas de IA e energia elétrica), sem
+interesses financeiros externos nem relações pessoais relevantes e sem
+agradecimentos a pessoas ou instituições externas. Sob a licença criada pelo
+autor no GitHub (atualizada em português e inglês: Automato Primo
+Non-Commercial Source-Available License v1.0), usos não comerciais são
+permitidos, uso comercial exige acordo escrito prévio e Douglas Pompermayer
+(Autômato Primo) deve ser citado sempre que terceiros utilizarem sua criação.
+O autor deseja patente no futuro, mas NÃO depositou pedido formal nem obteve
+patente; registros, assinaturas e hashes criptográficos no GitHub NÃO são
+uma patente, sem inferência de efeito jurídico (PATENTS.md preservado sem
+alteração). O autor deseja manter a titularidade/copyright do artigo; NENHUMA
+cessão de direitos autorais é presumida ou aceita.
 
 6. Declaração de Assistência por IA (COPE):
-Nenhum sistema de IA é listado como autor. Um assistente agêntico de IA
-(Google Antigravity / modelos da família Google Gemini) foi utilizado em
-tarefas substantivas de apoio documentadas em 09_AI_Disclosure.txt e no
-manuscrito. A revisão humana integral e a aprovação final do autor serão
-concluídas antes da submissão.
+Nenhum sistema de IA é listado como autor. O autor confirma que NÃO houve
+outras ferramentas de IA além das duas famílias usadas iterativamente ao
+longo de meses para auxílio na redação, documentação, criação de código e
+pesquisa/testes, conforme detalhado em 09_AI_Disclosure.txt: (a) Google
+Gemini (incluindo o orquestrador Gemini Neon, no Google Antigravity; tarefas
+editoriais documentadas incluem reorganização estrutural, tradução
+português-inglês, LaTeX/TikZ e conferência bibliográfica assistida por
+APIs); e (b) OpenAI ChatGPT (relatado pelo autor como "GPT Astra 6.3").
+PENDENTE: o autor ainda NÃO leu o manuscrito atualizado; a aprovação da
+declaração de autoria e a revisão integral linha a linha seguem pendentes.
 
-7. Verificação de Submissão Prévia [OBRIGATÓRIO ANTES DE ENVIAR]:
-Há uma submissão ativa sobre o Autômato Primo registrada na revista
-Mathematics of Computation (AMS) sob o identificador oficial
-261228-Pompemayer (preservado exatamente como atribuído pela revista). Em
-29/12/2026 foi enviado e-mail à AMS solicitando a correção do sobrenome
-para Pompermayer e autorização para substituir o documento inicial de 2
-páginas pelo manuscrito completo de 15 páginas; a resposta permanece
-pendente. Confirme que o processo na AMS foi formalmente encerrado ou
-retirado ANTES de submeter aqui e atualize este item de acordo.
+7. Histórico de Submissão Prévia (AMS Descartada; Sem Submissão Ativa):
+A Mathematics of Computation (AMS) foi DESCARTADA como periódico-alvo. Para
+transparência, uma versão inicial de 2 páginas em português foi inicialmente
+registrada como 261228-Pompemayer, corrigida pela AMS para
+261228-Pompermayer, e consta como Withdrawn (29/12/2026) porque a AMS
+publica apenas em inglês ou francês. Não há submissão ativa simultânea.
