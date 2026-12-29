@@ -62,9 +62,7 @@ detalhado em 09_AI_Disclosure.txt e no texto: (a) Google Gemini (incluindo
 o orquestrador Gemini Neon, no ambiente Google Antigravity; tarefas
 editoriais documentadas nesta sessão também incluem reorganização
 estrutural, redação assistida/tradução, LaTeX/TikZ e conferência
-bibliográfica assistida por APIs); e (b) OpenAI ChatGPT (versão exata do
-modelo não confirmada; o autor relatou "GPT 6.3" e mencionou um nome
-adicional cuja grafia exata aguarda esclarecimento por escrito). Eventuais papéis adicionais não confirmados, a
+bibliográfica assistida por APIs); e (b) OpenAI ChatGPT (relatado pelo autor como "GPT Astra 6.3"). Eventuais papéis adicionais não confirmados, a
 revisão humana integral e a aprovação final do autor permanecem pendentes
 antes do envio.
 

@@ -34,17 +34,14 @@ documentation, code creation, and research assistance):
      unresolved primary historical sources, namely Pepin 1877, explicitly
      flagged as pending).
 
-2. OpenAI ChatGPT (exact model version not confirmed by the author):
+2. OpenAI ChatGPT (reported by the author as "GPT Astra 6.3"):
    Confirmed by the author for:
    - Documentation;
    - Code creation; and
    - Research assistance (presenting ideas to help understand, develop,
      create, and iteratively test them over several months).
-   [PENDING: exact ChatGPT model version is not confirmed — do not invent
-   a version number; the author reported "GPT 6.3" and mentioned an
-   additional model/tool name whose exact spelling was not reliably
-   understood and remains pending written clarification. Any additional
-   unconfirmed roles also remain pending author confirmation.]
+   [PENDING: any additional unconfirmed roles, full line-by-line human
+   review, and final author approval remain pending.]
 
 All numerical claims, mathematical proofs, classical attributions,
 bibliographic entries, and editorial disclosures require full line-by-line
@@ -53,7 +50,6 @@ author assumes full responsibility for the accuracy, integrity, and
 originality of the submitted version.
 
 [AUTHOR ACTION REQUIRED BEFORE SUBMISSION:
- - Confirm exact ChatGPT model version only if reliably known (do not guess);
  - Confirm whether any additional AI tools or roles were used;
  - Complete full human review of the manuscript, proofs, and references;
  - Replace bracketed notices with a confirmed final statement.]
