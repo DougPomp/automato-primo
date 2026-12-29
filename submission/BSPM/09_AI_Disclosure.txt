@@ -1,21 +1,20 @@
 Declaration of Artificial Intelligence (AI) Assistance
 [DRAFT FOR FINAL AUTHOR VALIDATION AND CONFIRMATION BEFORE SUBMISSION]
 
-In accordance with the Committee on Publication Ethics (COPE) guidelines
-(adopted by the Boletim da Sociedade Paranaense de Matematica — BSPM) and
-the American Mathematical Society (AMS) policy on AI tools, no artificial
-intelligence (AI) system is listed as an author or co-author of this
-manuscript.
+In accordance with the Committee on Publication Ethics (COPE) guidelines,
+no artificial intelligence (AI) system is listed as an author or co-author
+of this manuscript.
 
-During the project and the preparation of this software-documentation
-manuscript and its supporting materials, the author confirms having used
-two AI tool families iteratively over several months (presenting ideas to
-the tools to help understand, develop, create, and test them across
-documentation, code creation, and research assistance):
+The author confirms that NO other AI tools were used beyond the two tool
+families listed below, used iteratively over several months (covering
+assisted drafting, documentation, code creation, and research assistance —
+presenting ideas to the tools to help understand, develop, create, test,
+and draft them):
 
 1. Google Gemini (including the Gemini Neon orchestrator within the
    agentic assistant Google Antigravity):
    Confirmed by the author for:
+   - Assisted drafting (redação);
    - Documentation;
    - Code creation; and
    - Research assistance (exploring ideas and iterative testing over
@@ -36,12 +35,14 @@ documentation, code creation, and research assistance):
 
 2. OpenAI ChatGPT (reported by the author as "GPT Astra 6.3"):
    Confirmed by the author for:
+   - Assisted drafting (redação);
    - Documentation;
    - Code creation; and
    - Research assistance (presenting ideas to help understand, develop,
      create, and iteratively test them over several months).
-   [PENDING: any additional unconfirmed roles, full line-by-line human
-   review, and final author approval remain pending.]
+   [PENDING: the author has not yet read the updated manuscript. Approval of
+   the authorship declaration, full line-by-line human review, and final
+   author approval remain pending.]
 
 All numerical claims, mathematical proofs, classical attributions,
 bibliographic entries, and editorial disclosures require full line-by-line
@@ -50,6 +51,9 @@ author assumes full responsibility for the accuracy, integrity, and
 originality of the submitted version.
 
 [AUTHOR ACTION REQUIRED BEFORE SUBMISSION:
- - Confirm whether any additional AI tools or roles were used;
- - Complete full human review of the manuscript, proofs, and references;
+ - Read the updated manuscript completely (line by line), verifying proofs,
+   references, and disclosures;
+ - Review and approve the authorship declaration;
+ - Choose a compatible target journal (no journal selected; AMS discarded)
+   that respects the author's decision to retain article ownership;
  - Replace bracketed notices with a confirmed final statement.]

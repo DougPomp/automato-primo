@@ -1,20 +1,14 @@
-COMMENTS FOR THE EDITOR — BSPM OJS SUBMISSION FORM (ENGLISH)
-[DRAFT — FOR FINAL AUTHOR REVIEW AND CONFIRMATION BEFORE SUBMISSION]
+COMMENTS FOR THE EDITOR — CONTINGENCY DRAFT (NO TARGET JOURNAL SELECTED)
+[NOT FOR SUBMISSION — PENDING FUTURE JOURNAL CHOICE, READING & APPROVAL]
 
-1. Section Choice (Research Articles):
-This manuscript is submitted to the "Research Articles" section because it
-presents a consolidated, reproducible computational-mathematics framework
-(four-layer algebraic primality screening, unconditional deterministic
-provers including APR-CL, Hilbert+Weber ECPP, cyclotomic phi-opt, and
-special-form tests, plus tamper-evident JSON certificates) together with
-complete self-contained proofs of its elementary cellular/ring reductions,
-empirical benchmarks with explicit execution metadata, and a transparent
-list of open formalization gaps. Should the Editorial Board find "Expository
-Papers" or "Notes" more suitable, I would welcome that guidance.
+1. Section Choice:
+Undefined — no target journal is currently selected; intended section
+remains undefined until a future venue compatible with retaining article
+ownership is chosen.
 
-2. Suggested Editorial Board Member:
-Prof. Daniel Marinho Pellegrino (Universidade Federal da Paraiba, Joao
-Pessoa, Brazil) — declared areas: Number Theory and Discrete Mathematics.
+2. Suggested Editor:
+Undefined — no target journal is currently selected (editor choice deferred
+until a future venue is selected).
 
 3. Prior Software Archive (Zenodo DOI) & Public Repository:
 The documented software release (v9.0.1, December 28, 2026) is archived on
@@ -36,38 +30,37 @@ amsart, amsplain references, and MSC 2000 (all four codes are identical in
 MSC 2000, 2010, and 2020). After acceptance, the LaTeX source will be
 adapted to the journal's preferred production template.
 
-5. Software License, Funding, Conflicts, Patent Status & Copyright:
+5. Software License, Funding, Conflicts, Ownership, Patents & Copyright:
 The research is independent with no external funding (author personally paid
 for computer, AI tools, and electricity), no external financial interests or
 relevant personal relationships, and no acknowledgments to external people
-or institutions. The companion source code is distributed under the
-author-created GitHub license (Automato Primo Non-Commercial Source-Available
-License v1.0, retaining copyright ownership; commercial use restricted). No
-formal patent application has been filed and no patent has been granted; the
-project was only recorded on GitHub with signatures and cryptographic hashes
-(which are NOT a patent, and no legal effect is inferred therefrom). Existing
-LICENSE and PATENTS.md files are preserved unchanged. Because the author
-wishes to retain ownership, please clarify how BSPM's CC BY 4.0 publication
-and SPM copyright transfer apply to the manuscript text versus the separate
-software repository.
+or institutions. Under the author-created LICENSE on GitHub (updated in
+English and Portuguese: Automato Primo Non-Commercial Source-Available
+License v1.0), non-commercial uses are permitted, commercial use requires a
+prior written agreement, and Douglas Pompermayer (Automato Primo) must be
+cited whenever third parties use his creation. The author wishes to obtain a
+patent in the future, but has NOT filed any formal patent application and
+has NOT obtained a patent; GitHub records, signatures, and cryptographic
+hashes are NOT a patent, and no legal effect is inferred therefrom
+(PATENTS.md was preserved unchanged). The author wishes to retain
+ownership/copyright of the article; NO copyright transfer is assumed or
+accepted.
 
 6. AI Assistance Disclosure (COPE):
-No AI system is listed as an author. As confirmed by the author, two AI
-tools were used iteratively over several months to help understand,
-develop, create, and test the author's ideas (covering documentation, code
-creation, and research assistance), as detailed in 09_AI_Disclosure.txt
-and the manuscript: (a) Google Gemini (including the Gemini Neon
-orchestrator within Google Antigravity; session-documented editorial tasks
-also include structural reorganization, assisted drafting/translation,
+No AI system is listed as an author. The author confirms NO other AI tools
+were used beyond two tool families used iteratively over several months for
+assisted drafting, documentation, code creation, and research/testing, as
+detailed in 09_AI_Disclosure.txt: (a) Google Gemini (including the Gemini
+Neon orchestrator within Google Antigravity; session-documented editorial
+tasks also include structural reorganization, Portuguese-English translation,
 LaTeX/TikZ typesetting, and API-assisted bibliographic checks); and
-(b) OpenAI ChatGPT (reported by the author as "GPT Astra 6.3"). Any additional
-unconfirmed roles, full human review, and final approval remain pending
-before submitting.
+(b) OpenAI ChatGPT (reported by the author as "GPT Astra 6.3").
+PENDING: the author has NOT yet read the updated manuscript; approval of the
+authorship declaration and full line-by-line review remain pending.
 
-7. Prior Submission History (No Active Simultaneous Submission):
-An earlier 2-page Portuguese manuscript on Automato Primo was submitted to
-Mathematics of Computation (AMS), initially logged as 261228-Pompemayer and
-subsequently corrected by AMS to 261228-Pompermayer. Its status is now
-Withdrawn (December 29, 2026) because Mathematics of Computation publishes
-articles only in English or French. There is no active simultaneous
-submission to any other peer-reviewed journal.
+7. Prior Submission History (AMS Discarded; No Active Submission):
+Mathematics of Computation (AMS) has been DISCARDED as a target venue. For
+transparency, an earlier 2-page Portuguese manuscript was initially logged
+as 261228-Pompemayer, corrected by AMS to 261228-Pompermayer, and carries
+status Withdrawn (December 29, 2026) because AMS publishes only in English
+or French. There is no active simultaneous submission.

@@ -5,8 +5,8 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 ---
 
 ## 1. Ética Editorial e Submissão Única
-- [x] Histórico formal na *Mathematics of Computation* (AMS) encerrado em **29/12/2026**: originalmente `261228-Pompemayer`, corrigido pela AMS para **`261228-Pompermayer`**, e agora **`Withdrawn`** porque a AMS publica artigos **apenas em inglês ou francês** (o depósito inicial de 2 páginas estava em português). **Não há bloqueio de submissão simultânea ativa.**
-- [ ] Escolher o periódico-alvo definitivo (**AMS *Mathematics of Computation* em inglês**, **BSPM** ou outro — ver [`AMS_MCOM_REQUIREMENTS.md`](AMS_MCOM_REQUIREMENTS.md) e [`REVISTAS_E_SUBMISSAO.md`](REVISTAS_E_SUBMISSAO.md)).
+- [x] Histórico formal na *Mathematics of Computation* (AMS) encerrado em **29/12/2026**: originalmente `261228-Pompemayer`, corrigido pela AMS para **`261228-Pompermayer`**, e agora **`Withdrawn`** (AMS publica apenas em inglês ou francês). **AMS descartada pelo autor; não há submissão simultânea ativa.**
+- [ ] Escolher futuramente um periódico-alvo compatível com a **manutenção da titularidade do artigo pelo autor** (**nenhuma revista escolhida no momento**; editor e seção indefinidos; nenhuma cessão de direitos presumida — ver [`REVISTAS_E_SUBMISSAO.md`](REVISTAS_E_SUBMISSAO.md)).
 - [ ] Garantir que **não** existe submissão simultânea em outro periódico ao enviar a nova submissão.
 - [ ] Preparar carta de apresentação (*cover letter*) transparente descrevendo o histórico de software público/Zenodo e (se aplicável) o histórico encerrado `261228-Pompemayer` → `261228-Pompermayer` (`Withdrawn`).
 
@@ -24,11 +24,13 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 - [ ] Revisar e aprovar pessoalmente as declarações editoriais:
   - [x] **Financiamento (*Funding*):** confirmado em 29/12/2026 — pesquisa independente, **sem nenhum financiamento externo** (autor custeou computador, ferramentas de IA e energia elétrica);
   - [x] **Conflitos de interesse (*Competing Interests*):** confirmado em 29/12/2026 — **nenhum interesse financeiro externo nem relação pessoal relevante**; licença criada pelo autor no GitHub (`LICENSE`, preservada sem alteração) e desejo de manter titularidade;
-  - [x] **Situação de patentes:** confirmado em 29/12/2026 — **nenhum pedido formal depositado e nenhuma patente concedida** (apenas registro no GitHub com assinaturas e hashes criptográficos — não tratados como patente, sem inferência de efeito jurídico);
+  - [x] **Situação de patentes:** confirmado em 29/12/2026 — autor **deseja patente no futuro, mas não depositou nenhum pedido formal nem obteve patente** (apenas registro no GitHub com assinaturas e hashes criptográficos — não tratados como patente, sem inferência de efeito jurídico);
+  - [x] **Licença do código (`LICENSE`):** atualizada em EN e PT-BR — usos não comerciais permitidos, acordo escrito prévio para uso comercial e citação obrigatória sempre que terceiros usarem a criação;
   - [x] **Agradecimentos (*Acknowledgments*):** confirmado em 29/12/2026 — **nenhum** a pessoas ou instituições externas (*"fiz tudo sozinho"*, mantendo IA separada);
-  - [ ] **Contribuições de autoria (*Author Contributions* / autoria integral):** pendente confirmação final da redação (considerando *"eu que fiz"* / *"fiz tudo sozinho"* junto ao uso iterativo de IA divulgado);
-  - [ ] **Uso de ferramentas de IA generativa:** *parcialmente confirmado:* **OpenAI ChatGPT** [relatado pelo autor como `"GPT Astra 6.3"`] e **Google Gemini** [incluindo **Gemini Neon**] confirmados para documentação, código e pesquisa/testes iterativos ao longo de meses; **pendentes:** eventuais papéis adicionais não confirmados e aprovação final linha a linha — obrigatório segundo AMS e COPE/BSPM;
-  - [ ] **Decisão de copyright do texto do artigo:** avaliar transferência de copyright (BSPM/SPM CC BY 4.0 ou AMS) frente ao desejo de manter titularidade.
+  - [ ] **Leitura integral do manuscrito atualizado:** **pendente** (o autor ainda não leu o manuscrito atualizado);
+  - [ ] **Contribuições de autoria (*Author Contributions* / autoria integral):** **pendente** aprovação (não marcada como concluída até leitura completa);
+  - [x] **Ferramentas e funções de IA:** confirmado em 29/12/2026 — **nenhuma outra IA** além de **OpenAI ChatGPT** [`"GPT Astra 6.3"`] e **Google Gemini** [`Gemini Neon`], incluindo **auxílio na redação**, documentação, código e pesquisa/testes iterativos (aprovação final após leitura continua pendente);
+  - [ ] **Titularidade do artigo:** autor deseja **manter titularidade/copyright do artigo** (**nenhuma cessão presumida**; escolher revista compatível no futuro).
 - [ ] Assegurar explicitamente que nenhuma ferramenta de IA consta como coautora.
 - [ ] Manter a nota clara de que o DOI do Zenodo identifica arquivamento persistente de software, **não** revisão por pares.
 

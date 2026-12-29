@@ -1,7 +1,7 @@
 # Análise de Materiais Públicos Anteriores, Sobreposição e Rascunho de Consulta Prévia ao Editor
 
 **Data:** 29 de dezembro de 2026  
-**Finalidade:** Cumprir a política de transparência e *Crossref Similarity Check* do BSPM (Seção 8 da adequação editorial) e documentar o histórico encerrado da AMS. **Nenhuma mensagem foi enviada ao editor.**
+**Status atual:** **nenhuma revista escolhida**; **AMS descartada** (`Withdrawn` preservado); **BSPM mantido apenas como referência de contingência** (transferência automática de copyright conflita com o desejo do autor de manter titularidade do artigo). Editor e seção permanecem **indefinidos**. **Nenhuma mensagem foi enviada a nenhum editor.**
 
 ---
 
@@ -45,17 +45,16 @@ O BSPM utiliza **Crossref Similarity Check**. Deve-se esperar sinalização auto
 
 ## 4. Rascunho de Consulta Prévia ao Editor (NÃO ENVIADO)
 
-Use este rascunho **somente se desejar** consultar previamente o Editor-in-Chief ou o Prof. Daniel Marinho Pellegrino **antes** de efetuar qualquer submissão ao BSPM.
+Use este rascunho genérico **somente se desejar** consultar previamente os editores de um futuro periódico compatível (editor e seção indefinidos até escolha futura) **antes** de efetuar qualquer submissão.
 
 ```text
-Subject: Pre-submission inquiry — Mathematical software manuscript (Research Articles) — Autômato Primo
+Subject: Pre-submission inquiry — Mathematical software manuscript ([Section undefined]) — Autômato Primo
 
-Dear Editors-in-Chief of the Boletim da Sociedade Paranaense de Matemática
-(and Prof. Daniel Marinho Pellegrino, suggested Editorial Board member in Number Theory),
+Dear Editors ([Target journal and editor undefined until a compatible venue is chosen]),
 
 I am writing to make a brief pre-submission inquiry regarding a manuscript titled:
 "Autômato Primo: An Interactive Computational Environment for Visualization and
-Reproducible Primality Certification in Web Browsers" (18 pages approx., English).
+Reproducible Primality Certification in Web Browsers" (16 pages approx., English).
 
 The manuscript documents a zero-dependency Rust/WebAssembly environment combining
 four-layer algebraic primality screening, unconditional deterministic provers
@@ -63,26 +62,25 @@ four-layer algebraic primality screening, unconditional deterministic provers
 auditable JSON primality certificates, explicitly distinguishing established classical
 theorems from implementation notes, bounded empirical evidence, and open formal gaps.
 
-Before preparing a formal submission, I would appreciate clarification on four points:
-1. Section suitability: Would this manuscript best fit "Research Articles", or would
-   the Editorial Board recommend another section such as "Expository Papers" or "Notes"?
+Before considering any submission, I would appreciate clarification on four points:
+1. Section suitability: Which section would best fit this manuscript?
 2. Prior public software & documentation: The software (v9.0.1) is archived on Zenodo
    (DOI: 10.5281/zenodo.25724652, Software type, not peer-reviewed) and hosted on GitHub
-   with technical reports and slide decks. Is an original manuscript consolidating and
-   documenting that software compatible with BSPM's prior-publication policy (with full
-   disclosure for Crossref Similarity Check and double-blind anonymization)?
-3. LaTeX template & MSC version: Your author guidelines mention MSC AMS 2000, while
-   sample.zip contains a 2004 BSPMsample.sty defining \2010mathclass. Would preparing
-   the initial double-blind PDF with standard amsart, amsplain references, and
-   \subjclass[2000] be acceptable for review?
-4. Copyright vs. software license: Under BSPM's CC BY 4.0 publication and copyright
-   transfer upon acceptance, may the companion source code remain separately licensed
-   under its existing source-available non-commercial license with patent reservation?
+   with technical reports and slide decks. Is a manuscript consolidating and documenting
+   that software compatible with your prior-publication and similarity policies?
+3. LaTeX template & MSC version: Is standard amsart with amsplain references and
+   MSC 2020 acceptable for initial review?
+4. Copyright & article ownership: The author wishes to RETAIN copyright/ownership of
+   the article itself (no copyright transfer/assignment is assumed), while the companion
+   source code remains under its source-available non-commercial license (non-commercial
+   uses permitted, prior written agreement for commercial use, mandatory citation whenever
+   third parties use the creation). Does your journal allow publication without
+   transferring copyright of the article?
 
-(Note: An earlier 2-page Portuguese manuscript submitted to Mathematics of
-Computation (AMS) — initially 261228-Pompemayer, corrected by AMS to
-261228-Pompermayer — is now Withdrawn because AMS accepts only English or
-French. There is no active simultaneous submission to any other journal.)
+(Note: An earlier 2-page Portuguese manuscript submitted to Mathematics of Computation
+(AMS) — initially 261228-Pompemayer, corrected by AMS to 261228-Pompermayer — is now
+Withdrawn because AMS accepts only English or French. AMS has been discarded as a target
+venue, and there is no active simultaneous submission to any other journal.)
 
 Thank you very much for your time and guidance.
 

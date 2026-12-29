@@ -7,18 +7,19 @@
 
 ## 1. Pendências Imediatas do Autor (Antes de Enviar)
 
-1. **Histórico AMS encerrado (sem bloqueio de submissão simultânea ativa):**
-   - A submissão anterior de 2 páginas em português à *Mathematics of Computation* (AMS) foi originalmente atribuída como `261228-Pompemayer`, corrigida pela AMS para **`261228-Pompermayer`**, e agora aparece como **`Withdrawn`** (29/12/2026) porque a AMS publica artigos **apenas em inglês ou francês**.
-   - **Ação restante:** escolher o periódico-alvo definitivo (**AMS MCOM em inglês** — ver `paper/supplementary/AMS_MCOM_REQUIREMENTS.md` — vs. **BSPM**).
-2. **Revisão humana integral e aprovação pelo autor:**
-   - Os manuscritos, cartas e declarações de IA preparados nesta etapa precisam ser lidos linha a linha e validados por **Douglas Pompermayer** antes de remover os marcadores `[DRAFT / FOR FINAL AUTHOR VALIDATION]`.
-3. **Declarações editoriais — confirmadas pelo autor em 29/12/2026 vs. ainda pendentes:**
+1. **Revista-alvo, editor, seção e AMS:**
+   - **Nenhuma revista escolhida no momento**; **editor sugerido e seção permanecem indefinidos** até escolha futura.
+   - A *Mathematics of Computation* (AMS) foi **descartada** como periódico-alvo (histórico preservado: `261228-Pompemayer` → `261228-Pompermayer` → **`Withdrawn`** em 29/12/2026, porque a AMS publica apenas em inglês ou francês; **sem submissão simultânea ativa**).
+   - **Titularidade do artigo:** o autor deseja **manter a titularidade/copyright do artigo** (**nenhuma cessão presumida**). Atenção: a transferência automática de copyright do BSPM à SPM conflita com essa exigência.
+2. **Leitura humana integral e aprovação da autoria (NÃO concluídas):**
+   - O autor **ainda não leu o manuscrito atualizado**. A leitura completa linha a linha, a **aprovação da declaração de autoria** e a assinatura de eventual carta permanecem **pendentes**.
+3. **Declarações editoriais — confirmadas pelo autor em 29/12/2026 vs. pendentes:**
    - **Financiamento (confirmado):** pesquisa independente, **sem nenhum financiamento externo**; o autor custeou pessoalmente computador, ferramentas de IA e energia elétrica.
-   - **Conflitos de Interesse e Titularidade (confirmados):** **nenhum interesse financeiro externo nem relação pessoal relevante**. O autor criou o software e sua licença no GitHub (`LICENSE`, preservada sem alteração) e deseja manter sua titularidade (*"eu que fiz"*).
-   - **Situação de Patentes (confirmada):** o autor **não fez nenhum pedido formal de patente e não possui patente concedida**; apenas registrou o projeto no GitHub com assinaturas e hashes criptográficos (explicitamente **não** tratados como patente, sem inferência de efeito jurídico). `LICENSE` e `PATENTS.md` não foram alterados.
-   - **Agradecimentos (confirmados):** **nenhum** a pessoas ou instituições externas (*"fiz tudo sozinho"*; declaração de uso de IA mantida separada).
-   - **Uso de IA (parcialmente confirmado):** **OpenAI ChatGPT** (*relatado e soletrado pelo autor como **`"GPT Astra 6.3"`***) e **Google Gemini** (incluindo o orquestrador **Gemini Neon**, no Google Antigravity) para documentação, criação de código e auxílio na pesquisa (compreensão, criação e testes iterativos ao longo de meses). Permanecem pendentes eventuais papéis adicionais não confirmados e a validação final linha a linha.
-   - **Ainda pendentes do autor:** confirmação final da redação de **autoria integral** (conciliando *"eu que fiz"* / *"fiz tudo sozinho"* com o uso iterativo de IA divulgado), decisão sobre **transferência de copyright do texto do artigo** (BSPM/SPM CC BY 4.0 ou AMS) vs. desejo de manter titularidade, leitura humana integral linha a linha e assinatura pessoal da carta de apresentação.
+   - **Conflitos de Interesse e Licença do Código (confirmados):** **nenhum interesse financeiro externo nem relação pessoal relevante**. `LICENSE` foi **atualizada em português e inglês** (preservando demais condições) para explicitar: usos não comerciais permitidos, acordo escrito prévio para uso comercial e **citação obrigatória de Douglas Pompermayer (*Autômato Primo*) sempre que terceiros utilizarem sua criação**.
+   - **Situação de Patentes (confirmada):** o autor **deseja patente no futuro, mas não depositou nenhum pedido formal nem obteve patente**; apenas registrou o projeto no GitHub com assinaturas e hashes criptográficos (explicitamente **não** tratados como patente, sem inferência de efeito jurídico). `PATENTS.md` não foi alterado.
+   - **Agradecimentos (confirmados):** **nenhum** a pessoas ou instituições externas (*"fiz tudo sozinho"*; divulgação de IA separada).
+   - **Uso de IA (confirmado quanto às ferramentas e funções):** **nenhuma outra IA** além de **OpenAI ChatGPT** (*relatado e soletrado como **`"GPT Astra 6.3"`***) e **Google Gemini** (incluindo **Gemini Neon**), ambas usadas também com **auxílio na redação**, além de documentação, criação de código e pesquisa/testes iterativos ao longo de meses.
+   - **Ainda pendentes:** leitura do manuscrito atualizado pelo autor, aprovação da **declaração de autoria**, escolha futura de revista compatível com manter a titularidade do artigo, editor e seção.
 
 ---
 
@@ -55,5 +56,5 @@ Conforme detalhado em [`paper/supplementary/PENDENCIAS_MATEMATICAS.md`](../../pa
 
 1. **Zenodo (`10.5281/zenodo.25724652`):** **sobrenome corrigido e concluído em 29/12/2026** (`"Pompermayer, Douglas"`, confirmado na API pública mantendo DOI e `v9.0.1`; protegido no CI pelo workflow `Publication metadata` / `checks/publication_metadata.py`, commit `49f45355` da `main`). Restam apenas campos opcionais (`license`, `keywords`, `related_identifiers`) no painel do Zenodo (`internal/COPYRIGHT_AND_LICENSE_ANALYSIS.md` §3).
 2. **Release `v9.0.1` no GitHub:** anexar binários/PDFs ou registrar claramente que os binários estão na `v9.0.0`.
-3. **Atualização futura de `LICENSE` e `PATENTS.md`:** ambos foram **preservados intocados** nesta etapa (conforme Seção 14 da missão BSPM) e ainda citam `420` polinômios de Hilbert em vez de `1.638` Hilbert+Weber da `v9.0.1`. Se desejar atualizá-los, faça isso em um PR/commit jurídico separado.
+3. **Alinhamento futuro opcional de `PATENTS.md` (e seção descritiva de `LICENSE`):** `LICENSE` foi atualizada apenas na Seção 2 (EN/PT-BR) para explicitar uso não comercial, acordo escrito prévio para uso comercial e citação obrigatória. `PATENTS.md` permaneceu **intocado** e, assim como o trecho técnico da Seção 4 de `LICENSE`, ainda cita `420` polinômios de Hilbert em vez de `1.638` Hilbert+Weber da `v9.0.1` — qualquer ajuste jurídico adicional fica para decisão futura separada do autor.
 4. **Apresentações originais (`Apresentacao_*.pdf`):** ainda não contêm ORCID, DOI Zenodo nem links `/URI` clicáveis; Slide 12 do PDF de foco mistura cabeçalho `v3 (16t)` com números `v9.0 (12t)`.
