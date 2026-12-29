@@ -50,7 +50,7 @@
 - [x] Nenhum dado residencial privado versionado no GitHub público.
 - [x] `LICENSE` e `PATENTS.md` preservados intocados (conforme Seção 14 da missão BSPM).
 - [x] `11_LaTeX_Source.zip` compilado em ambiente limpo (*clean-room*): **6/6 PASS** (`EXIT=0`) e compatível com Overleaf.
-- [ ] **PENDENTE:** Encerramento/retirada formal da submissão prévia à *Mathematics of Computation* (AMS).
+- [x] **CONCLUÍDO (29/12/2026):** Sobrenome corrigido no Zenodo (`10.5281/zenodo.25724652` → `"Pompermayer, Douglas"`, mantendo DOI e `v9.0.1`) e protegido automaticamente no CI pelo workflow `Publication metadata` (`checks/publication_metadata.py`, commit `49f45355` da `main`).
+- [ ] **PENDENTE:** Encerramento/retirada formal da submissão ativa na *Mathematics of Computation* (AMS) — ID oficial **`261228-Pompemayer`** (*preservado verbatim*; e-mail enviado em 29/12/2026 solicitando correção para `Pompermayer` e substituição de 2p → 15p; resposta pendente).
 - [ ] **PENDENTE:** Revisão humana integral pelo autor e revisão matemática especializada das 7 lacunas em `paper/supplementary/PENDENCIAS_MATEMATICAS.md`.
 - [ ] **PENDENTE:** Remoção dos marcadores `[DRAFT]` e assinatura final da carta de apresentação pelo autor.
-- [ ] **PENDENTE:** Correção manual do sobrenome no portal Zenodo (`10.5281/zenodo.25724652`).

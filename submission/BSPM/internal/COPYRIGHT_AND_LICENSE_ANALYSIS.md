@@ -31,20 +31,18 @@
 
 ---
 
-## 3. Procedimento Manual para Corrigir o Depósito no Zenodo (`10.5281/zenodo.25724652`)
+## 3. Status e Campos Opcionais do Depósito no Zenodo (`10.5281/zenodo.25724652`)
 
-Como esta etapa **não** altera registros externos sem autorização, segue o passo a passo para você executar manualmente no painel do Zenodo (sem perder o DOI existente!):
+- **Sobrenome do autor — CONCLUÍDO em 29/12/2026:** corrigido diretamente no Zenodo para **`Pompermayer, Douglas`**, mantendo intactos o DOI `10.5281/zenodo.25724652` e a versão `v9.0.1` (confirmado via API pública em 29/12/2026). No GitHub, a `main` (commit `49f45355`) adicionou o validador automático `checks/publication_metadata.py` no workflow `Publication metadata`.
+- **Campos opcionais restantes (caso deseje complementar sem alterar o DOI):**
 
 1. Acesse [https://zenodo.org/records/25724652](https://zenodo.org/records/25724652) e faça login com a conta vinculada ao seu GitHub / ORCID.
-2. Clique no botão **Edit** (editar metadados — **não** clique em *New version*, pois corrigir metadados mantém o mesmo DOI `10.5281/zenodo.25724652`).
-3. Em **Creators**, corrija o sobrenome:
-   - De: `Pompemayer, Douglas`
-   - Para: **`Pompermayer, Douglas`**
-   - Confirme o ORCID: `0009-0005-0398-3895` e afiliação `Independent Researcher` (opcional: `Louveira, São Paulo, Brazil`).
+2. Clique no botão **Edit** (editar metadados — **não** clique em *New version*, pois editar metadados mantém o mesmo DOI `10.5281/zenodo.25724652`).
+3. Em **Creators**, confirme `Pompermayer, Douglas`, ORCID `0009-0005-0398-3895` e afiliação opcional `Independent Researcher` (`Louveira, São Paulo, Brazil`).
 4. Em **License**, como o repositório usa licença própria não-comercial com reserva de patentes (e não MIT/Apache/CC), selecione *Other / Custom* ou descreva explicitamente *"Source-Available Non-Commercial License v1.0 (no patent license granted); see LICENSE and PATENTS.md in repository."* (não marque CC BY ou MIT para o software se quiser manter a restrição comercial!).
 5. Em **Keywords**, adicione:
    `primality certification`, `APR-CL`, `ECPP`, `Weber class polynomials`, `cyclotomic rings`, `Lucas-Lehmer`, `WebAssembly`, `Rust`, `reproducible certificates`.
 6. Em **Related identifiers**, adicione:
    - `https://github.com/DougPomp/automato-primo/tree/v9.0.1` (Relation: *Is identical to* ou *Is supplement to*, Resource type: *Software*).
 7. Em **Description**, confira se o resumo reflete corretamente `v9.0.1` (e deixe claro que o depósito é de software, não artigo revisado por pares).
-8. Clique em **Save** e depois em **Publish** (a publicação de edição de metadados atualiza o registro sem alterar o DOI nem criar nova versão).
+8. Clique em **Save** e depois em **Publish** (a edição de metadados atualiza o registro sem alterar o DOI nem criar nova versão).

@@ -7,9 +7,10 @@
 
 ## 1. Bloqueios Críticos (Impedem Submissão Imediata)
 
-1. **Submissão prévia aberta na *Mathematics of Computation* (AMS):**
-   - O autor informou em 28/12/2026 que submeteu um manuscrito descritivo do *Autômato Primo* à AMS (*checagem editorial preliminar*).
-   - **Ação exigida:** aguardar decisão editorial final ou retirar formalmente por escrito a submissão na AMS **antes** de submeter ao BSPM (regra de não-dupla submissão do COPE e de ambos os periódicos).
+1. **Submissão ativa na *Mathematics of Computation* (AMS) — ID oficial `261228-Pompemayer`:**
+   - **ATENÇÃO:** o identificador oficial atribuído pela revista é **`261228-Pompemayer`** e deve permanecer **exatamente como recebido** (inclusive com a grafia anterior — **não corrigir**).
+   - Em **29/12/2026** foi enviado e-mail à AMS solicitando: (a) correção do sobrenome para `Pompermayer` e (b) autorização para substituir o documento inicial de 2 páginas pelo manuscrito completo de 15 páginas. **A resposta permanece pendente** (não declarar que a AMS já corrigiu).
+   - **Ação exigida:** aguardar decisão editorial final / resposta formal ou retirar por escrito a submissão na AMS **antes** de submeter ao BSPM (regra de não-dupla submissão do COPE e de ambos os periódicos).
 2. **Revisão humana integral e aprovação pelo autor:**
    - Os manuscritos, cartas e declarações de IA preparados nesta etapa precisam ser lidos linha a linha e validados por **Douglas Pompermayer** antes de remover os marcadores `[DRAFT / FOR FINAL AUTHOR VALIDATION]`.
 3. **Declarações obrigatórias ainda em minuta:**
@@ -48,7 +49,7 @@ Conforme detalhado em [`paper/supplementary/PENDENCIAS_MATEMATICAS.md`](../../pa
 
 ## 4. Pendências de Metadados Externos e Repositório
 
-1. **Zenodo (`10.5281/zenodo.25724652`):** corrigir manualmente `"Pompemayer, Douglas"` → `"Pompermayer, Douglas"` e preencher `license`, `keywords` e `related_identifiers` (passo a passo em `internal/COPYRIGHT_AND_LICENSE_ANALYSIS.md` §3).
+1. **Zenodo (`10.5281/zenodo.25724652`):** **sobrenome corrigido e concluído em 29/12/2026** (`"Pompermayer, Douglas"`, confirmado na API pública mantendo DOI e `v9.0.1`; protegido no CI pelo workflow `Publication metadata` / `checks/publication_metadata.py`, commit `49f45355` da `main`). Restam apenas campos opcionais (`license`, `keywords`, `related_identifiers`) no painel do Zenodo (`internal/COPYRIGHT_AND_LICENSE_ANALYSIS.md` §3).
 2. **Release `v9.0.1` no GitHub:** anexar binários/PDFs ou registrar claramente que os binários estão na `v9.0.0`.
 3. **Atualização futura de `LICENSE` e `PATENTS.md`:** ambos foram **preservados intocados** nesta etapa (conforme Seção 14 da missão BSPM) e ainda citam `420` polinômios de Hilbert em vez de `1.638` Hilbert+Weber da `v9.0.1`. Se desejar atualizá-los, faça isso em um PR/commit jurídico separado.
 4. **Apresentações originais (`Apresentacao_*.pdf`):** ainda não contêm ORCID, DOI Zenodo nem links `/URI` clicáveis; Slide 12 do PDF de foco mistura cabeçalho `v3 (16t)` com números `v9.0 (12t)`.

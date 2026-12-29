@@ -74,7 +74,7 @@ Metadados retornados diretamente pela API oficial do Zenodo em `2026-12-28`:
 - **Acesso:** `open`
 - **Licença nos metadados da API:** *vazia (`null`)* — recomenda-se que o autor verifique e preencha no próximo depósito/edição de metadados (fora do escopo desta auditoria alterar registros externos).
 - **ORCID registrado:** `0009-0005-0398-3895`
-- **Erro tipográfico detectado no depósito atual:** o campo `creators[0].name` no Zenodo consta como **`"Pompemayer, Douglas"`** (falta o primeiro **`r`** em `"Pompermayer"`). Esse typo foi explicitamente anotado no campo `note` de `pompermayer2026zenodo` e **não** foi alterado externamente.
+- **Registro histórico (28/12/2026) — RESOLVIDO em 29/12/2026:** na verificação inicial de 28/12/2026, o campo `creators[0].name` no Zenodo constava erroneamente como `"Pompemayer, Douglas"` (sem o primeiro `r`). Em **29/12/2026**, o autor corrigiu diretamente o registro público no Zenodo (mantendo DOI `10.5281/zenodo.25724652` e `v9.0.1`), e nova consulta ao vivo à API confirmou `creators[0].name = "Pompermayer, Douglas"`. A observação obsoleta foi removida do campo `note` de `pompermayer2026zenodo` nos arquivos `.bib`.
 - **Natureza do DOI:** um DOI do Zenodo identifica de forma persistente e citável um arquivamento de software/dados, **não constituindo revisão por pares nem chancela editorial**.
 
 ---

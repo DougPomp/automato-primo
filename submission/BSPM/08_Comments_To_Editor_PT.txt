@@ -25,9 +25,7 @@ arquivada no Zenodo como Software (NÃO é artigo revisado por pares):
   - Repositório:    https://github.com/DougPomp/automato-primo
   - Demo web:       https://dougpomp.github.io/automato-primo/
 Relatórios técnicos e apresentações também existem publicamente no repositório
-e podem gerar sobreposição legítima no Crossref Similarity Check. (Nota: os
-metadados atuais no Zenodo grafam o sobrenome como "Pompemayer"; a correção
-manual está pendente no Zenodo.)
+e podem gerar sobreposição legítima no Crossref Similarity Check.
 
 4. Avaliação Duplo-Cega, Formato LaTeX e Versão da MSC:
 Um PDF anonimizado (01_Manuscript_Anonymous_EN.pdf), sem identificação nem
@@ -54,7 +52,11 @@ manuscrito. A revisão humana integral e a aprovação final do autor serão
 concluídas antes da submissão.
 
 7. Verificação de Submissão Prévia [OBRIGATÓRIO ANTES DE ENVIAR]:
-Um manuscrito descritivo do Autômato Primo foi submetido anteriormente para
-triagem editorial preliminar à revista Mathematics of Computation (AMS).
-Confirme que o processo na AMS foi formalmente encerrado ou retirado ANTES
-de submeter aqui e atualize este item de acordo.
+Há uma submissão ativa sobre o Autômato Primo registrada na revista
+Mathematics of Computation (AMS) sob o identificador oficial
+261228-Pompemayer (preservado exatamente como atribuído pela revista). Em
+29/12/2026 foi enviado e-mail à AMS solicitando a correção do sobrenome
+para Pompermayer e autorização para substituir o documento inicial de 2
+páginas pelo manuscrito completo de 15 páginas; a resposta permanece
+pendente. Confirme que o processo na AMS foi formalmente encerrado ou
+retirado ANTES de submeter aqui e atualize este item de acordo.

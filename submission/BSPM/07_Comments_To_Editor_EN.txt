@@ -24,9 +24,7 @@ Zenodo as Software (NOT a peer-reviewed article):
   - Repository:  https://github.com/DougPomp/automato-primo
   - Web demo:    https://dougpomp.github.io/automato-primo/
 Technical reports and slide decks also exist publicly in the repository and
-may produce legitimate overlap in Crossref Similarity Check. (Note: the
-current Zenodo metadata misspells the creator surname as "Pompemayer"; a
-manual metadata correction is pending on Zenodo.)
+may produce legitimate overlap in Crossref Similarity Check.
 
 4. Double-Blind Review, LaTeX Format & MSC Version:
 An anonymized PDF (01_Manuscript_Anonymous_EN.pdf) with author details and
@@ -52,7 +50,11 @@ assistive tasks documented in 09_AI_Disclosure.txt and the manuscript.
 Full human review and author approval will be completed prior to submission.
 
 7. Prior Submission Check [REQUIRED BEFORE SENDING]:
-A descriptive manuscript on Automato Primo was previously submitted for
-preliminary editorial screening to Mathematics of Computation (AMS). Confirm
-that the AMS process is formally closed or withdrawn BEFORE submitting here,
-and update this item accordingly.
+An active submission on Automato Primo is registered at Mathematics of
+Computation (AMS) under the official journal-assigned identifier
+261228-Pompemayer (preserved verbatim as assigned). On December 29, 2026,
+an e-mail was sent to the AMS requesting surname correction to Pompermayer
+and authorization to replace the initial 2-page document with the full
+15-page manuscript; the response remains pending. Confirm that the AMS
+process is formally closed or withdrawn BEFORE submitting here, and update
+this item accordingly.

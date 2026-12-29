@@ -15,7 +15,7 @@
 | **Relatórios em `artefatos/*.md`** | `teoria_aneis_orbitas_automato_primo.md`, `relatorio_certificacao_ciclotomica_rust.md`, etc. | Relatórios técnicos públicos | **NÃO** |
 | **Apresentações em slides** | `Apresentacao_Foco_Automato_Primo.pdf` (`15` págs), `Apresentacao_Automato_Primo.pdf` (`14` págs) | Material de divulgação técnica | **NÃO** |
 | **Manuscrito preliminar em `paper/`** | Branch pública/PR #1 `docs/scientific-manuscript` (`Automato_Primo_EN.pdf`, `Automato_Primo_PT.pdf`) | Manuscrito científico / rascunho não publicado | **NÃO** |
-| **Submissão à *Mathematics of Computation* (AMS)** | Informada pelo autor em 28/12/2026 (*checagem editorial preliminar*) | **Submissão ativa a periódico revisado por pares** | Não publicado (**BLOQUEIO ÉTICO** abaixo) |
+| **Submissão à *Mathematics of Computation* (AMS)** | ID oficial **`261228-Pompemayer`** (*preservado verbatim*) | **Submissão ativa a periódico revisado por pares** (e-mail enviado em 29/12/2026 pedindo correção para `Pompermayer` e substituição de 2p → 15p; resposta pendente) | Não publicado (**BLOQUEIO ÉTICO** abaixo) |
 
 ---
 
@@ -25,7 +25,13 @@ As normas oficiais do BSPM estabelecem expressamente:
 
 > *"The manuscript described has not been published before; The manuscript is not under consideration for publication elsewhere."*
 
-Como o autor informou que submeteu um manuscrito descritivo do *Autômato Primo* à revista ***Mathematics of Computation*** (AMS) e que esse processo está em *checagem editorial preliminar*, **o presente manuscrito NÃO deve ser submetido ao BSPM enquanto a submissão na AMS não estiver formalmente encerrada** (por decisão editorial ou retirada por escrito solicitada pelo autor).
+Existe uma submissão ativa do *Autômato Primo* registrada na revista ***Mathematics of Computation*** (AMS) sob o identificador oficial **`261228-Pompemayer`** (**ATENÇÃO: não corrigir este identificador** — ele foi atribuído oficialmente pela revista e deve permanecer exatamente como recebido).
+
+Em **29/12/2026**, foi enviado e-mail à AMS solicitando:
+- a correção do sobrenome para **`Pompermayer`**; e
+- autorização para substituir o documento inicial de 2 páginas pelo manuscrito completo de 15 páginas.
+
+**A resposta editorial permanece pendente** (não declarar que a AMS já corrigiu o sobrenome). Por isso, **o presente manuscrito NÃO deve ser submetido ao BSPM enquanto a submissão na AMS não estiver formalmente encerrada** (por decisão editorial ou retirada por escrito solicitada pelo autor).
 
 Submeter o mesmo artigo (ou versão substancialmente equivalente) a duas revistas simultaneamente configura infração às diretrizes éticas do COPE e das duas revistas.
 

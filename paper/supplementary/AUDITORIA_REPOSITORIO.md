@@ -14,7 +14,7 @@
 | :--- | :--- | ---: | :--- |
 | **Raiz / Metadados** | `README.md` | `23.590 B` | Atualizado até `v9.0`, com badge `v9.0.1` apontando para `releases/tag/v9.0.0` (descompasso). |
 | **Raiz / Metadados** | `CITATION.cff` | `~1,9 KB` | CFF 1.2.0; `version: 9.0.1`, DOI `10.5281/zenodo.25724652`, ORCID `0009-0005-0398-3895`, nome correto (`Pompermayer`). Cita `447.3 KB gzip`. |
-| **Raiz / Metadados** | `.zenodo.json` | `351 B` | **Contém erro tipográfico `"Pompemayer, Douglas"`** (falta o `'r'`). Aponta `LICENSE` em `blob/5860463/LICENSE` (commit de `v9.0.1`), enquanto `CITATION.cff` usa `blob/v9.0.1/LICENSE`. Sem `keywords` nem `license`. |
+| **Raiz / Metadados** | `.zenodo.json` | `~1,8 KB` | *(Registro histórico de 28/12/2026: continha typo `"Pompemayer, Douglas"`, sem `keywords`/`description`.)* **Resolvido em 29/12/2026:** corrigido para `"Pompermayer, Douglas"` (na `main`, commit `49f45355`, e mesclado nesta branch com `description`, `keywords`, `related_identifiers` e validação automática `checks/publication_metadata.py`). |
 | **Raiz / Legal** | `LICENSE` | `10.191 B` | Licença *source-available* não-comercial v1.0 com reserva explícita de patentes. Desatualizada quanto aos módulos da `v9.0` (`weber_table.rs`, `special.rs`, `Toom-3`/`Goldilocks NTT`). |
 | **Raiz / Legal** | `PATENTS.md` | `4.910 B` | PT/EN; **ainda cita `420` polinômios de Hilbert** sem mencionar os `1.218` polinômios de classe de Weber (`1.638` total), `Toom-3`/`Goldilocks NTT` ou `special.rs`. |
 | **Raiz / Legal** | `NOTICE` | `609 B` | Alinhado com `LICENSE` e `PATENTS.md`; sem ORCID/DOI (opcional). |
@@ -97,16 +97,16 @@
 | Registro | Identificador / URL | Status Verificado | Divergências / Pendências |
 | :--- | :--- | :--- | :--- |
 | **GitHub Releases** | `DougPomp/automato-primo/releases` | `5` releases (`v6.2.0`, `v8.0.0`, `v8.1.0`, `v9.0.0`, `v9.0.1`) | `v9.0.1` (`Latest`, tag em `5860463`) não possui binários anexados (`assets: []`); `README.md:9` mostra `v9.0.1` mas linka para `v9.0.0`. |
-| **Zenodo (Version DOI)** | `10.5281/zenodo.25724652` | Depósito manual ativo (`version: v9.0.1`, `date: 2026-12-28`) | **Typo no criador:** `"Pompemayer, Douglas"` (mesmo typo em `.zenodo.json`); `license: null`, `keywords: null`, `related_identifiers: null`. **Nota:** DOI ≠ revisão por pares ou endosso científico. |
+| **Zenodo (Version DOI)** | `10.5281/zenodo.25724652` | Depósito manual ativo (`version: v9.0.1`, `date: 2026-12-28`) | *(Histórico 28/12/2026: exibiu `"Pompemayer, Douglas"`.)* **Correção concluída em 29/12/2026:** confirmado ao vivo na API Zenodo como `"Pompermayer, Douglas"`, mantendo DOI e `v9.0.1`. Campos opcionais `license`/`keywords` seguem vazios. **Nota:** DOI ≠ revisão por pares ou endosso científico. |
 | **Zenodo (Concept DOI)** | `10.5281/zenodo.25724651` | Conceito persistente agrupando versões | Mesmo lembrete: corrigir manualmente no painel do Zenodo fora desta branch. |
 | **ORCID** | `0009-0005-0398-3895` | Perfil público `Douglas Pompermayer` | Nome correto (`Pompermayer`), divergindo do typo no depósito Zenodo. |
-| **Submissão prévia** | *Mathematics of Computation* (AMS) | Manuscrito descritivo submetido (checagem editorial preliminar, conforme `outline_executivo.md`) | **Alerta ético de não-dupla submissão:** não submeter simultaneamente o mesmo manuscrito a outro periódico revisado por pares antes do encerramento formal na AMS. |
+| **Submissão prévia** | *Mathematics of Computation* (AMS) | **Ativa** — ID oficial **`261228-Pompemayer`** (*preservado verbatim*) | Em **29/12/2026** foi enviado e-mail à AMS solicitando correção do sobrenome para `Pompermayer` e autorização para substituir o documento de 2 páginas pelo manuscrito completo de 15 páginas (**resposta pendente**). **Alerta ético:** não submeter simultaneamente ao BSPM ou a outro periódico antes do encerramento formal na AMS. |
 
 ---
 
 ## 5. Recomendações de Governança (Commits Futuros nesta Branch)
 
-1. Corrigir o typo `"Pompemayer"` → `"Pompermayer"` e alinhar metadados em `.zenodo.json` (**Commit 6**; correção externa no Zenodo fica a cargo do autor).
+1. *(Concluído em 29/12/2026)* Typo corrigido para `"Pompermayer, Douglas"` em `.zenodo.json` (commit `49f45355` na `main` + workflow `Publication metadata` / `checks/publication_metadata.py`) e diretamente no registro público do Zenodo (`10.5281/zenodo.25724652`, mantendo DOI e `v9.0.1`).
 2. Atualizar `CITATION.cff` para apontar tamanho gzip verificado (`455.943 B` / `445,3 KiB`) e notas claras de licença/DOI (**Commit 6**).
 3. Alinhar `README.md` (badge `v9.0.1`, link de release, `paper/main.tex` / `paper/en/` / `paper/pt-BR/`, faixa `checks/` `31b–19.937b`) e `PATENTS.md` / `LICENSE` se desejado pelo autor (**Commit 7**).
 4. Adicionar padrões LaTeX temporários (`*.aux`, `*.bbl`, `*.blg`, `*.out`, `*.fls`, `*.fdb_latexmk`, `*.synctex.gz`) ao `.gitignore` caso necessário.
@@ -117,4 +117,10 @@
 
 - E-mail autorizado do autor correspondente (`contatoinfomega@gmail.com`) inserido em `paper/main.tex`, `paper/en/Automato_Primo_EN.tex`, `paper/pt-BR/Automato_Primo_PT.tex`, `09-conclusion.tex` (EN/PT-BR) e `CITATION.cff`.
 - **`LICENSE` e `PATENTS.md` preservados intocados** (idênticos a `main`), em cumprimento estrito à diretriz da Seção 14 da adequação editorial ao BSPM (*"Não alterar LICENSE ou PATENTS.md"*). A atualização descritiva da menção antiga a `420` polinômios de Hilbert fica registrada como pendência documental para decisão separada do autor em `submission/BSPM/13_Editorial_Pending_Items.md`.
-- `.zenodo.json` complementado com `description` compatível com `CITATION.cff`, preservando `"Pompermayer, Douglas"`, `v9.0.1`, `keywords` e `related_identifiers`. *(A correção no portal externo do Zenodo `10.5281/zenodo.25724652` permanece manual pelo autor.)*
+- `.zenodo.json` complementado com `description` compatível com `CITATION.cff`, preservando `"Pompermayer, Douglas"`, `v9.0.1`, `keywords` e `related_identifiers`.
+
+## 7. Adendo de Resolução (29/12/2026 — Zenodo, CI e Status AMS)
+
+- **Sobrenome corrigido no Zenodo e na `main` (CONCLUÍDO em 29/12/2026):** o registro público `10.5281/zenodo.25724652` foi atualizado diretamente pelo autor para `"Pompermayer, Douglas"` (mantendo DOI e `v9.0.1`, confirmado via API Zenodo em 29/12/2026). A `main` (commit `49f45355c6ae0b34fe573aa032b0c3f7f283af81`) adicionou o workflow `.github/workflows/publication-metadata.yml` e o validador `checks/publication_metadata.py`, ambos mesclados e preservados nesta branch.
+- **Observações obsoletas removidas** de todos os documentos destinados à publicação (`references.bib`, `10_References.bib`, `08-limitations.tex`, `09-conclusion.tex`, cartas e comentários ao editor).
+- **Submissão ativa na AMS:** registrada sob o identificador oficial **`261228-Pompemayer`** (mantido exatamente como atribuído pela revista). Em **29/12/2026** foi enviado e-mail à AMS solicitando correção do sobrenome para `Pompermayer` e autorização para substituir o documento de 2 páginas pelo manuscrito completo de 15 páginas; resposta permanece pendente.
