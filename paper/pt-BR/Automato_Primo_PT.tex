@@ -1,4 +1,4 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[11pt,a4paper,reqno]{amsart}
 
 \usepackage{iftex}
 \ifPDFTeX
@@ -50,8 +50,8 @@
 \Crefname{theorem}{Teorema}{Teoremas}
 \crefname{proposition}{Proposi\c{c}\~ao}{Proposi\c{c}\~oes}
 \Crefname{proposition}{Proposi\c{c}\~ao}{Proposi\c{c}\~oes}
-\crefname{lemma}{Lema}{Lemmas}
-\Crefname{lemma}{Lema}{Lemmas}
+\crefname{lemma}{Lema}{Lemas}
+\Crefname{lemma}{Lema}{Lemas}
 \crefname{corollary}{Corol\'ario}{Corol\'arios}
 \Crefname{corollary}{Corol\'ario}{Corol\'arios}
 \crefname{definition}{Defini\c{c}\~ao}{Defini\c{c}\~oes}
@@ -73,29 +73,26 @@
 \newcommand{\tabdir}{../tables}
 \graphicspath{{../figures/}}
 
-\title{\textbf{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}\thanks{T\'itulo em ingl\^es: \emph{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}. Vers\~ao arquivada do software: \texttt{v9.0.1} (\href{https://doi.org/10.5281/zenodo.25724652}{doi:10.5281/zenodo.25724652}; DOI conceitual \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). Um DOI do Zenodo identifica um arquivamento persistente de software e n\~ao constitui revis\~ao por pares nem endosso cient\'ifico.}}
+\title[Aut\^omato Primo: Certifica\c{c}\~ao de Primalidade em Navegadores]{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}
 
-\author{
-  Douglas Pompermayer\thanks{Autor correspondente. E-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}.}\\
-  \small Pesquisador Independente\\
-  \small ORCID: \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895}\\
-  \small \href{https://github.com/DougPomp/automato-primo}{github.com/DougPomp/automato-primo}
-  \quad$\cdot$\quad
-  \href{https://dougpomp.github.io/automato-primo/}{dougpomp.github.io/automato-primo}
-}
+\author[D. Pompermayer]{Douglas Pompermayer}
+\address{Pesquisador Independente, Louveira, S\~ao Paulo, Brasil}
+\email{contatoinfomega@gmail.com}
+\thanks{T\'itulo em ingl\^es: \emph{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}. ORCID: \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}. Autor correspondente. Vers\~ao arquivada do software \texttt{v9.0.1}: \href{https://doi.org/10.5281/zenodo.25724652}{doi:10.5281/zenodo.25724652} (DOI conceitual \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). Um DOI do Zenodo identifica um arquivamento persistente de software e n\~ao constitui revis\~ao por pares nem endosso cient\'ifico.}
 
-\date{28 de dezembro de 2026 \quad (Vers\~ao do software \texttt{v9.0.1})}
+\subjclass[2020]{Primary 11Y11, 11-04; Secondary 11Y16, 68W30}
+\keywords{certifica\c{c}\~ao de primalidade, APR--CL, ECPP, polin\^omios de classe de Weber, an\'eis ciclot\^omicos, Lucas--Lehmer, WebAssembly, Rust, certificados reproduz\'iveis, software matem\'atico}
+
+\date{29 de dezembro de 2026 \quad (Vers\~ao do software \texttt{v9.0.1})}
 
 \begin{document}
-\maketitle
+\emergencystretch=1.5em
 
 \begin{abstract}
-Documentamos o \textbf{Aut\^omato Primo} (\texttt{v9.0.1}), um ambiente computacional interativo e de c\'odigo-fonte dispon\'ivel voltado \`a explora\c{c}\~ao visual e \`a certifica\c{c}\~ao determin\'istica e reproduz\'ivel de primalidade diretamente em navegadores web modernos, sem instala\c{c}\~ao local nem servidor de retaguarda. A plataforma organiza a an\'alise de primalidade em uma cascata de quatro camadas que separa triagem de prova: (i) primeiros res\'iduos binomiais de Pascal $\binom{N}{k} \bmod N$ ($1 \le k \le 48$) obtidos pelo per\'iodo fatorial $48!$; (ii) dobramento c\'iclico em $r = 8$, comprimido ao anel de duas coordenadas $\mathbb{Z}_N[\sqrt{2}]$; (iii) anel quadr\'atico ortogonal $R_D$ com discriminantes de Selfridge e s\'imbolo de Jacobi $(D/N) = -1$; e (iv) certifica\c{c}\~ao determin\'istica incondicional. Seu n\'ucleo (\texttt{rust-cyclotomic}) foi escrito em Rust puro sem depend\^encias externas e compilado tanto para execut\'aveis nativos x86\_64 quanto para um \'unico m\'odulo WebAssembly ($815.845$~bytes brutos; $455.943$~bytes em \texttt{gzip -9} local; $18$ \textit{exports}; sem \texttt{SharedArray\-Buffer} nem cabe\c{c}alhos \texttt{COOP}/\allowbreak\texttt{COEP}). Ele integra multiplica\c{c}\~ao em quatro n\'iveis (escolar, Karatsuba, Toom--Cook 3-way de Bodrato e NTT exata de Goldilocks m\'odulo $2^{64}-2^{32}+1$), \textbf{APR--CL} com escada de par\^ametros at\'e $e(t)^2 = 8.278$~bits, \textbf{ECPP} combinando $1.638$ discriminantes ($420$ polin\^omios de classe de Hilbert e $1.218$ de Weber comprimidos em $217.628$~bytes) com ECM Montgomery Est\'agio~1, provador polinomial ciclot\^omico assim\'etrico (\texttt{phi-opt}) e provadores de formas especiais (\textbf{Lucas--Lehmer}, \textbf{Proth}, \textbf{P\'epin} e \textbf{LLR de R\"odseth}). Toda prova incondicional emite um certificado JSON autocontido (\texttt{automato-primo-\allowbreak cert-v1}) revalidado de forma independente no cliente contra JSON malformado e adultera\c{c}\~ao de $1$ d\'igito nos quatro esquemas. Em medi\c{c}\~oes da \texttt{v9.0.0}/\texttt{v9.0.1} em um \'unico notebook Windows~11 (i7-11800H, $31{,}7$~GB RAM, \texttt{rustc 1.100.1 --release}), o navegador certifica $2^{1024}-105$ em $2{,}4$~s e $2^{2048}-1557$ em $24{,}2$~s via APR--CL ($12$ Workers), $2^{512}-569$ em $2{,}9$~s via ECPP ($12$ Workers) e $M_{19937}$ ($6.002$~d\'igitos) em $2{,}4$~s, auditando o certificado ECPP de $2.048$ bits e $71$ etapas ($144.334$~B) em $5{,}3$~s com $8$ Web Workers ($223{,}6$~ms no nativo). Lacunas de demonstra\c{c}\~ao formal, limita\c{c}\~oes de m\'aquina \'unica e diverg\^encias de metadados s\~ao documentadas explicitamente.
+Determinar se um inteiro grande \'e primo \'e central na teoria computacional dos n\'umeros. Diferentemente de testes probabil\'isticos, a certifica\c{c}\~ao determin\'istica produz uma prova verific\'avel independentemente, sem conjecturas n\~ao demonstradas. Documentamos o \emph{Aut\^omato Primo} (\texttt{v9.0.1}), ambiente computacional interativo de c\'odigo-fonte dispon\'ivel que realiza triagem alg\'ebrica visual e certifica\c{c}\~ao determin\'istica incondicional diretamente em navegadores web padr\~ao, sem instala\c{c}\~ao nem servidores remotos. Seu n\'ucleo em Rust puro sem depend\^encias externas compila para execut\'aveis nativos e um \'unico m\'odulo WebAssembly paralelizado via Web Workers. A arquitetura separa tr\^es camadas de triagem --- res\'iduos binomiais de Pascal m\'odulo $48!$, dobramento c\'iclico em $\mathbb{Z}_N[\sqrt{2}]$ e anel quadr\'atico ortogonal com discriminantes de Selfridge --- de quatro provadores incondicionais: teste polinomial ciclot\^omico otimizado, teste por somas de Jacobi (Adleman--Pomerance--Rumely e Cohen--Lenstra), prova por curvas el\'ipticas com $1.638$ polin\^omios de Hilbert e Weber e testes determin\'isticos para inteiros de Mersenne, Proth, Fermat e R\"odseth. Cada prova incondicional emite certificado JSON autocontido revalidado no cliente. Medi\c{c}\~oes em um notebook Windows~11 demonstram prova e auditoria de $2.048$ bits no navegador. Lacunas formais, limita\c{c}\~oes de m\'aquina \'unica e notas de metadados s\~ao documentadas explicitamente.
 \end{abstract}
 
-\noindent\textbf{Palavras-chave:} certifica\c{c}\~ao de primalidade; APR--CL; ECPP; polin\^omios de classe de Weber; an\'eis ciclot\^omicos; Lucas--Lehmer; WebAssembly; Rust; certificados reproduz\'iveis; software matem\'atico.
-
-\noindent\textbf{MSC (2020):} 11Y11, 11Y16, 11-04, 68W30.
+\maketitle
 
 \input{sections/01-introduction.tex}
 \input{sections/02-background.tex}
@@ -107,7 +104,7 @@ Documentamos o \textbf{Aut\^omato Primo} (\texttt{v9.0.1}), um ambiente computac
 \input{sections/08-limitations.tex}
 \input{sections/09-conclusion.tex}
 
-\bibliographystyle{plain}
+\bibliographystyle{amsplain}
 \bibliography{../references}
 
 \end{document}

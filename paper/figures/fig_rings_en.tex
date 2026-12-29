@@ -32,19 +32,19 @@
 \draw[arr, densely dashed] (SQRT2.west) -- ++(-0.38,0) |- node[pos=0.25, left, font=\tiny, align=right] {norm\\$a^2\!-\!2b^2$} (F3.west);
 
 % Middle panel: Orthogonal R_D
-\node[box, fill=black!12, dashdotted, line width=0.9pt, minimum width=3.25cm] (RD) at (4.65,0.85)
+\node[box, fill=black!12, dashdotted, line width=0.9pt, minimum width=3.15cm] (RD) at (4.65,0.85)
   {\textbf{Orthogonal Ring $R_D$}\\$\mathbb{Z}_N[X]/(X^2 - X + Q)$\\{\scriptsize $\left(\frac{D}{N}\right)=-1,\;\; Q=\frac{1-D}{4}$}};
 
-\draw[arr] (SQRT2.east) -- ++(0.65,0) |- node[pos=0.22, right, font=\tiny] {if silent} (RD.west);
+\draw[arr] (SQRT2.east) -- ++(0.55,0) |- node[pos=0.22, right, font=\tiny] {if silent} (RD.west);
 
 % Right panel: Dual-target Rust/Wasm engine & Audit
-\node[box, fill=black!6, minimum width=3.55cm] (RUST) at (9.65,2.30)
+\node[box, fill=black!6, minimum width=3.55cm] (RUST) at (10.25,2.30)
   {\textbf{\texttt{rust-cyclotomic}}\\zero-crate pure Rust\\{\scriptsize Schoolbook $\to$ Karatsuba}\\{\scriptsize $\to$ Toom-3 $\to$ Goldilocks NTT}};
 
-\node[box, fill=black!16, minimum width=3.55cm] (PROV) at (9.65,0.85)
+\node[box, fill=black!16, minimum width=3.55cm] (PROV) at (10.25,0.85)
   {\textbf{Multi-Worker Provers}\\{\scriptsize \texttt{phi-opt} $\cdot$ \texttt{APR--CL} $\cdot$ \texttt{ECPP} $\cdot$ \texttt{Special}}\\{\scriptsize 1 fetch \texttt{WebAssembly.Module}}};
 
-\node[box, fill=white, line width=1.0pt, minimum width=3.55cm] (AUD) at (9.65,-0.80)
+\node[box, fill=white, line width=1.0pt, minimum width=3.55cm] (AUD) at (10.25,-0.80)
   {\textbf{Independent Auditor}\\{\scriptsize \texttt{automato-primo-cert-v1} JSON}\\{\scriptsize CLI \texttt{--verify} / 8 Wasm Workers}};
 
 \draw[arr] (RD.east) -- node[above=3pt, font=\tiny] {escalate} (PROV.west);
@@ -54,10 +54,10 @@
 % Panel captions cleanly raised well above all box borders
 \node[font=\scriptsize\bfseries] at (-0.5,3.55) {(a) CRT decomposition of $r=8$ (odd $N$)};
 \node[font=\scriptsize\bfseries] at (4.65,3.55) {(b) Orthogonal step};
-\node[font=\scriptsize\bfseries] at (9.65,3.55) {(c) Certification \& audit};
+\node[font=\scriptsize\bfseries] at (10.25,3.55) {(c) Certification \& audit};
 
 % Subtle frame separator lines
-\draw[dotted, black!50] (2.60,-2.25) -- (2.60,3.80);
-\draw[dotted, black!50] (7.10,-2.25) -- (7.10,3.80);
+\draw[dotted, black!50] (2.55,-2.25) -- (2.55,3.80);
+\draw[dotted, black!50] (7.45,-2.25) -- (7.45,3.80);
 
 \end{tikzpicture}

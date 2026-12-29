@@ -4,11 +4,11 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 
 ---
 
-## 1. Ética Editorial e Submissão Única (Bloqueante)
-- [ ] Confirmar o status formal da submissão ativa em *Mathematics of Computation* (AMS) — identificador oficial **`261228-Pompemayer`** (*preservado verbatim*). Em **29/12/2026** foi enviado e-mail à AMS solicitando correção para `Pompermayer` e autorização para substituir o documento de 2 páginas pelo manuscrito completo de 15 páginas (resposta pendente).
-- [ ] Garantir que **não** existe submissão simultânea nem sobreposição substancial com outro manuscrito em avaliação.
-- [ ] Caso opte por outro veículo após eventual decisão final/retirada formal, preparar carta de apresentação (*cover letter*) transparente descrevendo o histórico de preprints/software público.
-- [ ] Verificar a aderência do texto final ao escopo do veículo escolhido (consultar [`REVISTAS_E_SUBMISSAO.md`](REVISTAS_E_SUBMISSAO.md)).
+## 1. Ética Editorial e Submissão Única
+- [x] Histórico formal na *Mathematics of Computation* (AMS) encerrado em **29/12/2026**: originalmente `261228-Pompemayer`, corrigido pela AMS para **`261228-Pompermayer`**, e agora **`Withdrawn`** (AMS publica apenas em inglês ou francês). **AMS descartada pelo autor; não há submissão simultânea ativa.**
+- [ ] Escolher futuramente um periódico-alvo compatível com a **manutenção da titularidade do artigo pelo autor** (**nenhuma revista escolhida no momento**; editor e seção indefinidos; nenhuma cessão de direitos presumida — ver [`REVISTAS_E_SUBMISSAO.md`](REVISTAS_E_SUBMISSAO.md)).
+- [ ] Garantir que **não** existe submissão simultânea em outro periódico ao enviar a nova submissão.
+- [ ] Preparar carta de apresentação (*cover letter*) transparente descrevendo o histórico de software público/Zenodo e (se aplicável) o histórico encerrado `261228-Pompemayer` → `261228-Pompermayer` (`Withdrawn`).
 
 ## 2. Propriedade Industrial, Licença e Dados Externos
 - [ ] **Avaliar estratégia de patentes antes de nova divulgação pública:** consultar profissional de propriedade industrial (Lei nº 9.279/1996, Art. 12 / prazos de graça e *prior art* internacional), lembrando que repositório, PDFs e Zenodo já são públicos.
@@ -21,12 +21,16 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 ## 3. Autoria, Declarações e Transparência
 - [x] E-mail autorizado do autor correspondente preenchido (`contatoinfomega@gmail.com`) em `CITATION.cff` e nos manuscritos.
 - [ ] Confirmar afiliação honesta (`Pesquisador Independente` / `Independent Researcher`) e ORCID `0009-0005-0398-3895`.
-- [ ] Redigir e aprovar pessoalmente todas as declarações atualmente marcadas como `[Pendente de confirmação final do autor]`:
-  - [ ] Financiamento (*Funding*);
-  - [ ] Conflitos de interesse (*Competing Interests*);
-  - [ ] Agradecimentos (*Acknowledgments*);
-  - [ ] Contribuições de autoria (*Author Contributions*);
-  - [ ] **Uso de ferramentas de IA generativa** (nome, versão, finalidade e escopo — obrigatório na maioria das editoras, incluindo Taylor & Francis, Elsevier e ACM quando afeta pesquisa/código).
+- [ ] Revisar e aprovar pessoalmente as declarações editoriais:
+  - [x] **Financiamento (*Funding*):** confirmado em 29/12/2026 — pesquisa independente, **sem nenhum financiamento externo** (autor custeou computador, ferramentas de IA e energia elétrica);
+  - [x] **Conflitos de interesse (*Competing Interests*):** confirmado em 29/12/2026 — **nenhum interesse financeiro externo nem relação pessoal relevante**; licença criada pelo autor no GitHub (`LICENSE`, preservada sem alteração) e desejo de manter titularidade;
+  - [x] **Situação de patentes:** confirmado em 29/12/2026 — autor **deseja patente no futuro, mas não depositou nenhum pedido formal nem obteve patente** (apenas registro no GitHub com assinaturas e hashes criptográficos — não tratados como patente, sem inferência de efeito jurídico);
+  - [x] **Licença do código (`LICENSE`):** atualizada em EN e PT-BR — usos não comerciais permitidos, acordo escrito prévio para uso comercial e citação obrigatória sempre que terceiros usarem a criação;
+  - [x] **Agradecimentos (*Acknowledgments*):** confirmado em 29/12/2026 — **nenhum** a pessoas ou instituições externas (*"fiz tudo sozinho"*, mantendo IA separada);
+  - [ ] **Leitura integral do manuscrito atualizado:** **pendente** (o autor ainda não leu o manuscrito atualizado);
+  - [ ] **Contribuições de autoria (*Author Contributions* / autoria integral):** **pendente** aprovação (não marcada como concluída até leitura completa);
+  - [x] **Ferramentas e funções de IA:** confirmado em 29/12/2026 — **nenhuma outra IA** além de **OpenAI ChatGPT** [`"GPT Astra 6.3"`] e **Google Gemini** [`Gemini Neon`], incluindo **auxílio na redação**, documentação, código e pesquisa/testes iterativos (aprovação final após leitura continua pendente);
+  - [ ] **Titularidade do artigo:** autor deseja **manter titularidade/copyright do artigo** (**nenhuma cessão presumida**; escolher revista compatível no futuro).
 - [ ] Assegurar explicitamente que nenhuma ferramenta de IA consta como coautora.
 - [ ] Manter a nota clara de que o DOI do Zenodo identifica arquivamento persistente de software, **não** revisão por pares.
 
@@ -38,7 +42,7 @@ Este checklist destina-se ao **autor (Douglas Pompermayer)** antes de qualquer s
 - [ ] Validar os certificados JSON mencionados no texto com o verificador independente local descrito no repositório.
 
 ## 5. Bibliografia e Citações
-- [ ] Conferir manualmente no fac-símile primário da BnF/Gallica as referências históricas pendentes em [`BIBLIOGRAFIA_VERIFICACAO.md`](BIBLIOGRAFIA_VERIFICACAO.md) (**Pépin, 1877** e **Proth, 1878**) **antes** de incluí-las em `references.bib`.
+- [ ] Conferir manualmente no fac-símile primário da BnF/Gallica a referência histórica ainda pendente em [`BIBLIOGRAFIA_VERIFICACAO.md`](BIBLIOGRAFIA_VERIFICACAO.md) (**Pépin, 1877**) **antes** de incluí-la em `references.bib`. *(**Proth, 1878** já foi verificado em 29/12/2026 na p. 926 do Tome 87 via Wikisource e incluído nos 3 arquivos `.bib` — total de **25 entradas verificadas**.)*
 - [ ] Conferir que **100%** das chaves `\cite{...}` resolvem em `paper/references.bib` sem erros nem `[?]`.
 - [ ] Confirmar que todas as entradas citadas têm DOI/URL funcionais e metadados consistentes com a revista-alvo.
 - [ ] Se a revista adotar revisão *double-anonymized* (ex.: *Cryptologia*, *PRIMUS* ou outra que exija), **remover** nomes, ORCID, links do GitHub/Zenodo identificáveis e autocitações diretas da cópia de avaliação.
