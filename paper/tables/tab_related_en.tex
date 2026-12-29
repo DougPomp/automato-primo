@@ -1,0 +1,18 @@
+\begin{table}[ht]
+  \centering
+  \caption{Qualitative positioning of \emph{Aut\^omato Primo} relative to established primality proving tools. Characteristics reflect publicly documented deployment models rather than head-to-head throughput benchmarks.}
+  \label{tab:related}
+  \resizebox{\linewidth}{!}{%
+  \footnotesize
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{System} & \textbf{Client-Side Browser} & \textbf{Zero-Dep Core} & \textbf{Standalone Certs} & \textbf{Guided Visualization} \\
+    \midrule
+    \texttt{Primo} (ECPP) & No (CLI) & Closed binary & Yes (PRIMO format) & No \\
+    \texttt{PARI/GP} (APR--CL) & Partial (Wasm port) & No (C/GMP) & No JSON schema & No \\
+    \texttt{FLINT} & No (C library) & No (GMP/MPFR) & Partial & No \\
+    \emph{Aut\^omato Primo} & Yes (pure Wasm) & Yes (pure Rust) & Yes ($4$ JSON schemas) & Yes ($4$ layers + tour) \\
+    \bottomrule
+  \end{tabular}}
+\end{table}

@@ -1,0 +1,29 @@
+\begin{table}[ht]
+  \centering
+  \caption{Principais s\'imbolos e nota\c{c}\~oes matem\'aticas adotados no manuscrito.}
+  \label{tab:symbols}
+  \small
+  \begin{tabular}{@{}lp{9.8cm}@{}}
+    \toprule
+    \textbf{S\'imbolo} & \textbf{Significado} \\
+    \midrule
+    $N$ & Inteiro candidato \'impar ($N \ge 3$) submetido ao teste de primalidade. \\
+    $\mathbb{Z}_N$ & Anel de inteiros m\'odulo $N$, isto \'e, $\mathbb{Z}/N\mathbb{Z}$. \\
+    $c_k^{(t)}$ & Estado da c\'elula $k$ no passo $t$ do aut\^omato celular aditivo m\'odulo $N$. \\
+    $\binom{N}{k}$ & Coeficiente binomial; os \'indices internos satisfazem $1 \le k \le N-1$. \\
+    $s = X - X^3$ & Elemento que satisfaz $s^2 = 2$ em $\mathbb{Z}_N[X]/(X^4+1)$. \\
+    $\mathrm{Nm}(a + bs)$ & Norma alg\'ebrica $a^2 - 2b^2 \pmod{N}$ em $\mathbb{Z}_N[\sqrt{2}]$. \\
+    $k = (N-1)/2$ & Semi-expoente para $N$ \'impar; o res\'iduo $k \bmod 8$ seleciona \texttt{TARGET8}. \\
+    $\left(\frac{D}{N}\right)$ & S\'imbolo de Jacobi do discriminante $D$ m\'odulo $N$ \'impar. \\
+    $R_D$ & Anel quadr\'atico ortogonal $\mathbb{Z}_N[X]/(X^2 - X + Q)$ com $Q = (1-D)/4$. \\
+    $\Phi_r(X)$ & $r$-\'esimo polin\^omio ciclot\^omico; para $r$ primo, $\Phi_r(X) = \sum_{j=0}^{r-1} X^j$. \\
+    $\operatorname{ord}_r(N)$ & Ordem multiplicativa de $N$ em $(\mathbb{Z}/r\mathbb{Z})^\times$. \\
+    $t, e(t)$ & Par\^ametro euclidiano $t$ do APR--CL e produto $e(t) = \prod_{(q-1)\mid t,\, q\text{ primo}} q$. \\
+    $\zeta_{p^k}$ & Raiz primitiva $p^k$-\'esima da unidade gerando $\mathbb{Z}_N[\zeta_{p^k}]$. \\
+    $H_D(X), W_D(X)$ & Polin\^omios de classe de Hilbert e Weber para discriminante $D < 0$. \\
+    $h(D)$ & N\'umero de classe da ordem quadr\'atica imagin\'aria de discriminante $D$. \\
+    $P_{\mathrm{G}}$ & Primo de Goldilocks $2^{64} - 2^{32} + 1$ empregado na NTT exata de $1$ primo. \\
+    $\mathrm{limbs}\; (k)$ & N\'umero de palavras de $64$ bits (\textit{little-endian}) que representam um inteiro. \\
+    \bottomrule
+  \end{tabular}
+\end{table}

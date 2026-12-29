@@ -1,0 +1,24 @@
+\begin{table}[ht]
+  \centering
+  \caption{Os $8$ certificados JSON empacotados em \texttt{dist/certs/} (tamanhos exatos em bytes verificados em 2026-12-28) e tempos de auditoria em Wasm.}
+  \label{tab:certs-bundled}
+  \resizebox{\linewidth}{!}{%
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    \textbf{Arquivo} & \textbf{M\'etodo / Estrutura} & \textbf{Tamanho (B)} & \textbf{Auditoria Wasm} \\
+    \midrule
+    \texttt{prime\_128b\_ecpp.json} & ECPP ($2$ etapas) & $625$ & $1{,}4$~ms (1W) \\
+    \texttt{prime\_256b\_ecpp.json} & ECPP ($7$ etapas) & $2.707$ & $5{,}5$~ms (1W) \\
+    \texttt{prime\_512b\_ecpp.json} & ECPP ($15$ etapas) & $9.508$ & $40{,}1$~ms (1W) \\
+    \texttt{prime\_1024b\_ecpp.json} & ECPP ($34$ etapas) & $40.563$ & $537{,}1$~ms (1W) \\
+    \texttt{prime\_2048b\_ecpp.json} & ECPP ($71$ etapas) & $144.334$ & $6.015{,}6$~ms (1W) / $5{,}3$~s (8W) \\
+    \texttt{prime\_256b\_aprcl.json} & APR--CL ($55$ somas) & $5.936$ & $46{,}9$~ms (1W) \\
+    \texttt{prime\_2048b\_aprcl.json}$^{\ast}$ & APR--CL ($399$ somas) & $41.404$ & $175{,}3$~s (1W) / $43{,}7$~s (8W) \\
+    \texttt{prime\_19937b\_mersenne.json} & Especial ($M_{19937}$) & $6.217$ & $2.777{,}7$~ms (1W) \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{2pt}
+  \parbox{0.96\linewidth}{\scriptsize $^{\ast}$Existe uma c\'opia com o mesmo tamanho ($41.404$~B) em \texttt{rust-cyclotomic/certs/}, diferindo apenas em \texttt{"timings\_ms"} ($9.217{,}4$~ms da \texttt{v3} vs.\ $8.517{,}2$~ms da \texttt{v9.0} em \texttt{dist/certs/}).}
+\end{table}

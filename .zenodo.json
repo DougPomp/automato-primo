@@ -1,1 +1,46 @@
-{"title":"Autômato Primo","creators":[{"name":"Pompermayer, Douglas","orcid":"0009-0005-0398-3895"}],"related_identifiers":[{"scheme":"doi","identifier":"10.5281/zenodo.25724652","relation":"references","resource_type":"software"}],"notes":"A v9.0.1 foi depositada manualmente. A licença não comercial própria está em https://github.com/DougPomp/automato-primo/blob/5860463/LICENSE."}
+{
+  "title": "Autômato Primo",
+  "version": "v9.0.1",
+  "upload_type": "software",
+  "description": "Interactive, source-available computational environment for visual exploration and reproducible deterministic primality certification in web browsers. Zero-dependency Rust core compiled to WebAssembly (815,845 B raw, 455,943 B gzip-9 local, 18 exports, no SharedArrayBuffer) implementing phi-opt, APR-CL (up to 8,278-bit e(t)^2 bound), ECPP (1,638 verified Hilbert + Weber class polynomials, ECM Stage 1, up to 2,048 bits), deterministic special-form provers (Lucas-Lehmer, Proth, Pépin, Rödseth LLR), and independent JSON certificate auditing (automato-primo-cert-v1).",
+  "creators": [
+    {
+      "name": "Pompermayer, Douglas",
+      "orcid": "0009-0005-0398-3895",
+      "affiliation": "Independent Researcher"
+    }
+  ],
+  "keywords": [
+    "primality certification",
+    "APR-CL",
+    "ECPP",
+    "Weber class polynomials",
+    "cyclotomic rings",
+    "Lucas-Lehmer",
+    "WebAssembly",
+    "Rust",
+    "reproducible certificates",
+    "mathematical software"
+  ],
+  "related_identifiers": [
+    {
+      "scheme": "doi",
+      "identifier": "10.5281/zenodo.25724652",
+      "relation": "isIdenticalTo",
+      "resource_type": "software"
+    },
+    {
+      "scheme": "doi",
+      "identifier": "10.5281/zenodo.25724651",
+      "relation": "isVersionOf",
+      "resource_type": "software"
+    },
+    {
+      "scheme": "url",
+      "identifier": "https://github.com/DougPomp/automato-primo",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    }
+  ],
+  "notes": "A v9.0.1 foi depositada manualmente no Zenodo (DOI 10.5281/zenodo.25724652; Concept DOI 10.5281/zenodo.25724651). A licença não comercial própria está em https://github.com/DougPomp/automato-primo/blob/v9.0.1/LICENSE. Nota: o DOI identifica o arquivamento do software e não constitui revisão por pares ou aprovação científica."
+}

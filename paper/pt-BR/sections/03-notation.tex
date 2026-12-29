@@ -1,0 +1,20 @@
+\section{Nota\c{c}\~ao, Conven\c{c}\~oes e Taxonomia Epist\^emica}
+\label{sec:notation}
+
+Ao longo deste artigo, logaritmos s\~ao naturais salvo indica\c{c}\~ao em subscrito (ex.: $\log_2$), $\mathbb{Z}_N = \mathbb{Z}/N\mathbb{Z}$ denota o anel de res\'iduos m\'odulo um inteiro \'impar $N \ge 3$ e inteiros sem sinal de multiprecis\~ao s\~ao representados internamente em base $2^{64}$ (\textit{little-endian}) com $k$ palavras de m\'aquina (\emph{limbs}). Ao reportar tamanhos bin\'arios, distinguimos quilobytes decimais ($\mathrm{KB} = 10^3$~B) de quibibytes bin\'arios ($\mathrm{KiB} = 2^{10}$~B) sempre que houver risco de ambiguidade, exibindo contagens exatas em bytes quando medidas diretamente em disco. A \cref{tab:symbols} re\'une os principais s\'imbolos matem\'aticos.
+
+\input{\tabdir/tab_symbols_pt.tex}
+
+\subsection{R\'otulos de Classifica\c{c}\~ao Epist\^emica}
+
+Como o \emph{Aut\^omato Primo} re\'une camadas did\'aticas de triagem, verifica\c{c}\~oes probabil\'isticas, testes condicionais sob GRH e motores de prova incondicional em uma mesma interface, aplicamos r\'otulos epist\^emicos expl\'icitos tanto no software quanto neste manuscrito (\cref{tab:epistemic}):
+\begin{itemize}
+  \item \textbf{Defini\c{c}\~ao:} especifica\c{c}\~ao formal de um objeto alg\'ebrico, anel ou esquema de dados.
+  \item \textbf{Resultado Cl\'assico:} teorema consolidado da literatura revisada por pares, citado sem reivindica\c{c}\~ao de originalidade.
+  \item \textbf{Proposi\c{c}\~ao Documentada:} propriedade alg\'ebrica implementada no reposit\'orio; apresentamos demonstra\c{c}\~ao completa apenas quando totalmente autocontida, sinalizando explicitamente qualquer argumento informal ou etapa pendente.
+  \item \textbf{Observa\c{c}\~ao / Heur\'istica:} nota de engenharia ou estrat\'egia de busca sem garantia formal de completude ou termina\c{c}\~ao no pior caso.
+  \item \textbf{Evid\^encia Experimental:} contagem emp\'irica observada em dom\'inio finito limitado (ex.: $[3, 200.000]$), sem extrapola\c{c}\~ao como teorema.
+  \item \textbf{Resultado Computacional:} tempo medido, tamanho em bytes ou resultado de teste registrado sob metadados expl\'icitos de hardware e software.
+\end{itemize}
+
+\input{\tabdir/tab_epistemic_pt.tex}

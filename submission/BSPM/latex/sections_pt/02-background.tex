@@ -1,0 +1,23 @@
+\section{Fundamenta\c{c}\~ao e Trabalhos Relacionados}
+\label{sec:background}
+
+Os m\'etodos de certifica\c{c}\~ao implementados no \emph{Aut\^omato Primo} apoiam-se diretamente em resultados estabelecidos da teoria computacional dos n\'umeros e da engenharia de sistemas. Resumimos a seguir os fundamentos cl\'assicos citados neste trabalho.
+
+\subsection{Pseudoprimos, Testes Condicionais e Formas Especiais Cl\'assicas}
+
+A teoria das sequ\^encias de Lucas e sua aplica\c{c}\~ao a testes de primalidade remonta \`a mem\'oria fundamental de Lucas em tr\^es partes \cite{lucas1878a,lucas1878b,lucas1878c} e \`a formula\c{c}\~ao estendida de Lehmer \cite{lehmer1930}, base do teste determin\'istico de Lucas--Lehmer para n\'umeros de Mersenne $M_p = 2^p - 1$. Para inteiros da forma $N = k \cdot 2^n - 1$ ($k < 2^n$ \'impar), R\"odseth \cite{rodseth1994} forneceu um refinamento rigoroso para os valores iniciais da sequ\^encia de Lucas (LLR). Testes determin\'isticos para n\'umeros de Fermat $2^{2^m}+1$ (historicamente atribu\'ido a P\'epin, 1877) e n\'umeros de Proth $k \cdot 2^n + 1$ com $k < 2^n$ (historicamente atribu\'ido a Proth, 1878) tamb\'em est\~ao implementados no software; as cita\c{c}\~oes prim\'arias de P\'epin (1877) e Proth (1878) permanecem pendentes de verifica\c{c}\~ao direta em fac-s\'imile e, por isso, est\~ao registradas separadamente em \texttt{paper/\allowbreak supplementary/\allowbreak BIBLIOGRAFIA\_\allowbreak VERIFICACAO.md}, fora da bibliografia verificada.
+
+Para inteiros gerais, Pomerance, Selfridge e Wagstaff \cite{psw1980} analisaram a distribui\c{c}\~ao de pseudoprimos at\'e $25 \cdot 10^9$, enquanto Baillie e Wagstaff \cite{bailliewagstaff1980} examinaram pseudoprimos de Lucas e sua intera\c{c}\~ao com pseudoprimos fortes/Fermat na base $2$. Sob a Hip\'otese de Riemann Generalizada (GRH), Miller \cite{miller1976} estabeleceu um teste determin\'istico em tempo polinomial e Bach \cite{bach1990} derivou a cota expl\'icita $a \le 2(\ln N)^2$. Exposi\c{c}\~oes abrangentes encontram-se em Cohen \cite{cohen1993} e Crandall e Pomerance \cite{crandallpomerance2005}.
+
+\subsection{Provas Incondicionais de Primalidade de Uso Geral}
+
+Tr\^es fam\'ilias principais de provas determin\'isticas incondicionais est\~ao representadas no \emph{Aut\^omato Primo}:
+\begin{enumerate}
+  \item \textbf{Testes ciclot\^omicos por somas de Jacobi (APR--CL):} Adleman, Pomerance e Rumely \cite{apr1983} introduziram um teste quase polinomial baseado em leis de reciprocidade superiores, reformulado por Cohen e Lenstra \cite{cohenlenstra1984} no arcabou\c{c}o pr\'atico APR--CL usando somas de Jacobi em an\'eis ciclot\^omicos $\mathbb{Z}_N[\zeta_{p^k}]$.
+  \item \textbf{Provas por curvas el\'ipticas (ECPP):} Goldwasser e Kilian \cite{goldwasserkilian1999} propuseram certificados recursivos de primalidade apoiados em ordens de pontos de curvas el\'ipticas sobre $\mathbb{Z}_N$. Atkin e Morain \cite{atkinmorain1993} substitu\'iram a contagem custosa de pontos por multiplica\c{c}\~ao complexa (CM) com polin\^omios de classe de Hilbert $H_D(X)$. Polin\^omios menores obtidos a partir de fun\c{c}\~oes modulares de Weber foram analisados por Yui e Zagier \cite{yuizagier1997}, e o c\'alculo quase linear de polin\^omios modulares/de classe foi desenvolvido por Enge \cite{enge2009}.
+  \item \textbf{Testes de congru\^encia em an\'eis polinomiais (AKS e variantes):} Agrawal, Kayal e Saxena \cite{aks2004} demonstraram que testar primalidade pertence a $\mathbf{P}$ via $(X+a)^N \equiv X^N + a \pmod{X^r - 1, N}$. Trabalhos posteriores de Lenstra e Pomerance \cite{lenstrapomerance2019} reduziram a complexidade assint\'otica com per\'iodos gaussianos e cotas combinat\'orias mais finas.
+\end{enumerate}
+
+\subsection{N\'ucleos Aritm\'eticos e Execu\c{c}\~ao em WebAssembly}
+
+A certifica\c{c}\~ao pr\'atica de inteiros grandes depende de redu\c{c}\~ao modular sem divis\~ao e multiplica\c{c}\~ao subquadr\'atica. A redu\c{c}\~ao de Montgomery \cite{montgomery1985} substitui divis\~oes sucessivas por multiplica\c{c}\~oes em n\'ivel de palavra m\'odulo pot\^encia da base, enquanto a redu\c{c}\~ao de Barrett \cite{barrett1987} evita convers\~oes de representa\c{c}\~ao quando o m\'odulo varia ou compara\c{c}\~oes em forma normal s\~ao frequentes. Acima das faixas escolar e de Karatsuba, a interpola\c{c}\~ao Toom--Cook 3-way de Bodrato \cite{bodrato2007} realiza avalia\c{c}\~ao balanceada em $\{0, +1, -1, -2, \infty\}$. Por fim, o WebAssembly \cite{haas2017} viabiliza execu\c{c}\~ao quase nativa e isolada de linguagens tipadas estaticamente como Rust diretamente em navegadores web. A vers\~ao documentada do software que re\'une esses componentes est\'a arquivada em \cite{pompermayer2026zenodo}.

@@ -12,3 +12,13 @@ artefatos/*.zip
 .DS_Store
 Thumbs.db
 node_modules/
+
+# LaTeX auxiliary outputs
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.out

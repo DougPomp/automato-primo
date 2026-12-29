@@ -1,0 +1,62 @@
+% Diagrama conceitual TikZ em escala de cinza: CRT r=8, R_D e auditoria (PT-BR)
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={
+    rectangle, rounded corners=2pt, draw=black, line width=0.7pt,
+    align=center, inner sep=4.5pt
+  },
+  arr/.style={-{Stealth[length=2.1mm]}, line width=0.7pt, black}
+]
+
+% Painel esquerdo: decomposição CRT de Z_N[X]/(X^8 - 1)
+\node[box, fill=black!5, minimum width=4.2cm] (FULL) at (-0.5,2.45)
+  {\textbf{Anel C\'iclico}\\$\mathbb{Z}_N[X]/(X^8 - 1)$};
+
+\node[box, fill=white, densely dotted, minimum width=1.9cm] (F1) at (-1.6,1.0)
+  {$X - 1$\\{\scriptsize $2^{N-1}\!\equiv\!1$}};
+\node[box, fill=white, densely dotted, minimum width=1.9cm] (F2) at (0.6,1.0)
+  {$X + 1$\\{\scriptsize trivial ($N$ \'impar)}};
+\node[box, fill=black!8, dashed, minimum width=1.9cm] (F3) at (-1.6,-0.3)
+  {$X^2 + 1$\\{\scriptsize $2^k\!\equiv\!\left(\frac{2}{N}\right)$}};
+\node[box, fill=black!20, solid, line width=1.0pt, minimum width=1.9cm] (F4) at (0.6,-0.3)
+  {$X^4 + 1$\\{\scriptsize $s = X - X^3$}};
+
+\draw[arr] (FULL.south) -- ++(0,-0.22) -| (F1.north);
+\draw[arr] (FULL.south) -- ++(0,-0.22) -| (F2.north);
+\draw[arr, densely dashed] (F1.south) -- (F3.north);
+\draw[arr, densely dashed] (F2.south) -- (F4.north);
+
+\node[box, fill=black!26, line width=1.0pt, minimum width=4.2cm] (SQRT2) at (-0.5,-1.65)
+  {\textbf{Subanel Comprimido}\\$\mathbb{Z}_N[s] \cong \mathbb{Z}_N[\sqrt{2}],\;\; s^2 = 2$};
+\draw[arr] (F4.south) |- (SQRT2.east);
+\draw[arr, densely dashed] (SQRT2.west) -- ++(-0.38,0) |- node[pos=0.25, left, font=\tiny, align=right] {norma\\$a^2\!-\!2b^2$} (F3.west);
+
+% Painel central: anel ortogonal R_D
+\node[box, fill=black!12, dashdotted, line width=0.9pt, minimum width=3.25cm] (RD) at (4.65,0.85)
+  {\textbf{Anel Ortogonal $R_D$}\\$\mathbb{Z}_N[X]/(X^2 - X + Q)$\\{\scriptsize $\left(\frac{D}{N}\right)=-1,\;\; Q=\frac{1-D}{4}$}};
+
+\draw[arr] (SQRT2.east) -- ++(0.65,0) |- node[pos=0.22, right, font=\tiny] {se sil\^encio} (RD.west);
+
+% Painel direito: motor Rust/Wasm e Auditoria
+\node[box, fill=black!6, minimum width=3.55cm] (RUST) at (9.65,2.30)
+  {\textbf{\texttt{rust-cyclotomic}}\\Rust puro (\textit{zero-crate})\\{\scriptsize Escolar $\to$ Karatsuba}\\{\scriptsize $\to$ Toom-3 $\to$ NTT Goldilocks}};
+
+\node[box, fill=black!16, minimum width=3.55cm] (PROV) at (9.65,0.85)
+  {\textbf{Provadores Multi-Worker}\\{\scriptsize \texttt{phi-opt} $\cdot$ \texttt{APR--CL} $\cdot$ \texttt{ECPP} $\cdot$ \texttt{Special}}\\{\scriptsize 1 fetch \texttt{WebAssembly.Module}}};
+
+\node[box, fill=white, line width=1.0pt, minimum width=3.55cm] (AUD) at (9.65,-0.80)
+  {\textbf{Auditor Independente}\\{\scriptsize JSON \texttt{automato-primo-cert-v1}}\\{\scriptsize CLI \texttt{--verify} / 8 Workers Wasm}};
+
+\draw[arr] (RD.east) -- node[above=3pt, font=\tiny] {escala} (PROV.west);
+\draw[arr] (RUST.south) -- (PROV.north);
+\draw[arr] (PROV.south) -- node[right, font=\tiny] {JSON estrito} (AUD.north);
+
+% Títulos dos painéis bem acima das caixas
+\node[font=\scriptsize\bfseries] at (-0.5,3.55) {(a) Decomposi\c{c}\~ao CRT de $r=8$ ($N$ \'impar)};
+\node[font=\scriptsize\bfseries] at (4.65,3.55) {(b) Passo ortogonal};
+\node[font=\scriptsize\bfseries] at (9.65,3.55) {(c) Certifica\c{c}\~ao e auditoria};
+
+\draw[dotted, black!50] (2.60,-2.25) -- (2.60,3.80);
+\draw[dotted, black!50] (7.10,-2.25) -- (7.10,3.80);
+
+\end{tikzpicture}

@@ -1,0 +1,44 @@
+\begin{table}[ht]
+  \centering
+  \caption{Tempos de prova e auditoria independente separados por gera\c{c}\~ao do software. O Painel~A reporta medi\c{c}\~oes atuais da \texttt{v9.0.0}/\texttt{v9.0.1} ($12$ threads nativas; $8$--$12$ Web Workers no navegador). O Painel~B preserva a s\'erie hist\'orica \texttt{v3} ($16$ threads nativas, apenas $420$ polin\^omios de Hilbert) para rastreabilidade. Entradas marcadas com \emph{[Est.]} s\~ao proje\c{c}\~oes, n\~ao execu\c{c}\~oes conclu\'idas.}
+  \label{tab:benchmarks}
+  \resizebox{\linewidth}{!}{%
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}llrrrr@{}}
+    \toprule
+    \textbf{Motor / Alvo} & \textbf{Par\^ametros} & \textbf{Prova Nativa} & \textbf{Verify Nativo} & \textbf{Prova Wasm} & \textbf{Verify Wasm} \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textbf{Painel A --- Release \texttt{v9.0.0}/\texttt{v9.0.1}} ($12$ threads nativas; $1.638$ discriminantes Hilbert+Weber; \texttt{rustc 1.100.1 --release})} \\
+    ECPP $2^{256}-189$ & $6$ etapas, base $44$b & $270{,}3$~ms & --- & --- & $5{,}5$~ms (1W)$^{a}$ \\
+    ECPP $2^{512}-569$ & $9$--$10$ etapas & $548{,}6$~ms & --- & $2{,}9$~s (12W) & $40{,}1$~ms (1W)$^{a}$ \\
+    ECPP $2^{1024}-105$ & $28$ etapas, base $52$b & $5{,}1$~s$^{b}$ & --- & --- & $537{,}1$~ms (1W)$^{a}$ \\
+    ECPP $2^{2048}-1557$ & $71$ etapas, base $43$b & $197{,}8$~s & $223{,}6$~ms & --- & $5{,}3$~s (8W) / $6{,}0$~s (1W) \\
+    APR--CL $2^{1024}-105$ & $t=166.320$, $185$ somas & $632{,}2$~ms & --- & $2{,}4$~s (12W) & --- \\
+    APR--CL $2^{2048}-1557$ & $t=2.162.160$, $399$ somas & $8{,}54$~s & $7{,}57$~s & $24{,}2$~s (12W) & $43{,}7$~s (8W) / $175{,}3$~s (1W) \\
+    APR--CL $2^{4096}-2549$ & $t=24.504.480$, $730$ somas & $\approx 3$--$4$~min \emph{[Est.]}$^{c}$ & --- & --- & --- \\
+    Especial $M_{19937}$ & $19.937$b ($6.002$ d\'igitos) & $1{,}25$~s & $1{,}15$~s & $2{,}4$~s (1W) & $2{,}78$~s (1W) \\
+    Especial $M_{44497}$ & $44.497$b ($13.395$ d\'igitos) & $36{,}56$~s & --- & --- & --- \\
+    \midrule
+    \multicolumn{6}{@{}l}{\textbf{Painel B --- S\'erie Hist\'orica \texttt{v3}} ($16$ threads nativas; apenas $420$ polin\^omios de Hilbert; CLI nativo)} \\
+    \texttt{phi-opt} $2^{31}-1$ & $\Phi_r(X)$, pares rec\'iprocos & $510{,}2$~ms$^{d}$ & $172{,}33$~ms & --- & --- \\
+    \texttt{phi-opt} $2^{64}-59$ & $\Phi_r(X)$, incondicional & $55{,}37$~s & --- & --- & --- \\
+    APR--CL $2^{31}-1$ & $31$b & $1{,}13$~ms & $14{,}62$~ms & --- & --- \\
+    APR--CL $2^{64}-59$ & $64$b & $2{,}44$~ms & --- & --- & --- \\
+    APR--CL $2^{128}-159$ & $128$b & $3{,}52$~ms & $7{,}34$~ms & --- & --- \\
+    APR--CL $2^{256}-189$ & $256$b & $8{,}34$~ms & $10{,}89$~ms & --- & --- \\
+    APR--CL $2^{512}-569$ & $512$b & $46{,}74$~ms & $62{,}61$~ms & --- & --- \\
+    APR--CL $2^{1024}-105$ & $1.024$b & $624{,}48$~ms & $871{,}84$~ms & --- & --- \\
+    APR--CL $2^{2048}-1557$ & $2.048$b & $9{,}22$~s & $10{,}93$~s & --- & --- \\
+    APR--CL $2^{3072}-47$ & $3.072$b & $38{,}82$~s & $42{,}80$~s & --- & --- \\
+    APR--CL $2^{4096}-2549$ & $4.096$b (\texttt{jacobi} $86\%$) & $132{,}29$~s & $126{,}95$~s & --- & --- \\
+    ECPP $2^{128}-159$ & $2$ etapas & $22{,}59$~ms & $2{,}79$~ms & --- & --- \\
+    ECPP $2^{256}-189$ & $7$ etapas & $91{,}10$~ms & $4{,}79$~ms & --- & --- \\
+    ECPP $2^{512}-569$ & $15$ etapas & $559{,}34$~ms & $9{,}72$~ms & --- & --- \\
+    ECPP $2^{1024}-105$ & $34$ etapas & $11{,}49$~s & $44{,}27$~ms & --- & --- \\
+    ECPP $2^{2048}-1557$ & apenas $h(D)\le 8$ & $>120$~s (limite) & --- & --- & --- \\
+    \bottomrule
+  \end{tabular}}
+  \vspace{2pt}
+  \parbox{0.98\linewidth}{\scriptsize $^{a}$Auditado sobre os certificados de \texttt{dist/certs/} (contagens de etapas na \cref{tab:certs-bundled}). $^{b}$Redu\c{c}\~ao frente a $22{,}4$~s na \texttt{v8.1.0} (ganho de $4{,}4\times$ com polin\^omios de Weber, \texttt{EcScratch} e aritm\'etica polinomial em \texttt{MontCtx}). $^{c}$Proje\c{c}\~ao a partir do tempo de $2.048$ bits na \texttt{v9.0}; a Camada~0 concluiu em $433{,}1$~ms e a execu\c{c}\~ao completa foi interrompida no teto de $180$~s. $^{d}$Comparado ao AKS cl\'assico ($8{,}80$~s) e ao \texttt{phi-lenstra} ($1{,}25$~s) na mesma bateria \texttt{v3}.}
+\end{table}

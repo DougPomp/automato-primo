@@ -1,0 +1,108 @@
+\section{Documented Results and Proof Status}
+\label{sec:results}
+
+In keeping with the epistemic discipline of \cref{sec:notation}, this section presents only results whose proof status is explicitly declared. Complete proofs are given exclusively for elementary, self-contained statements. For classical theorems or partially formalized components, we cite the primary literature or explicitly flag the pending formal verification.
+
+\begin{definition}[Additive Pascal Cellular Automaton Modulo $N$]
+\label{def:pascal-ca}
+\emph{[Definition]} For an integer $N \ge 2$, let $c^{(t)} \in \mathbb{Z}_N^{\mathbb{Z}}$ denote the configuration at discrete time $t \ge 0$ evolving under the local linear transition rule
+\begin{equation}
+  c_k^{(t+1)} \equiv c_k^{(t)} + c_{k-1}^{(t)} \pmod{N}, \qquad c_k^{(0)} = \delta_{k,0}.
+\end{equation}
+Identifying $c^{(t)}$ with the polynomial $P_t(X) = \sum_{k \ge 0} c_k^{(t)} X^k \in \mathbb{Z}_N[X]$, induction on $t$ gives $P_t(X) \equiv (1+X)^t \pmod{N}$, hence $c_k^{(t)} \equiv \binom{t}{k} \pmod{N}$.
+\end{definition}
+
+\begin{theorem}[Binomial Primality Criterion and First Active Cell]
+\label{thm:frobenius-binomial}
+\emph{[Classical result; complete self-contained proof]} An integer $N \ge 2$ is prime if and only if $c_k^{(N)} \equiv 0 \pmod{N}$ for all interior indices $1 \le k \le N - 1$. Moreover, if $N$ is composite and $p$ is its least prime factor, then $c_k^{(N)} \equiv 0 \pmod{N}$ for every $1 \le k < p$, and
+\begin{equation}
+  c_p^{(N)} \equiv \binom{N}{p} \equiv \frac{N}{p} \pmod{N}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Suppose first that $N = p$ is prime. For $1 \le k \le p - 1$, $p$ divides $p! = k!(p-k)!\binom{p}{k}$ while $\gcd(p, k!(p-k)!) = 1$; hence $p \mid \binom{p}{k}$, so $c_k^{(p)} \equiv 0 \pmod{p}$.
+
+Conversely, suppose $N$ is composite with least prime factor $p$ ($2 \le p < N$). For any $1 \le k < p$, the identity $k \binom{N}{k} = N \binom{N-1}{k-1} \equiv 0 \pmod{N}$ combined with $\gcd(k, N) = 1$ forces $\binom{N}{k} \equiv 0 \pmod{N}$. At $k = p$, write
+\[
+  \binom{N}{p} = \frac{N}{p} \cdot Q, \qquad Q = \frac{1}{(p-1)!} \prod_{j=1}^{p-1} (N - j).
+\]
+Because $p \mid N$ and $p \nmid (p-1)!$, we have $(p-1)!\,Q \in \mathbb{Z}$, so $Q$ is rational with denominator coprime to $p$; indeed, since $N \mid p \binom{N}{p}$ and $v_p(N) - 1 = v_p(N/p)$, we must check $Q \in \mathbb{Z}$ directly: write $p \binom{N}{p} = N \binom{N-1}{p-1}$, so $Q = \binom{N-1}{p-1} \in \mathbb{Z}$. Reducing $(p-1)!\,Q = \prod_{j=1}^{p-1}(N-j)$ modulo $p$ gives
+\[
+  (p-1)!\,Q \equiv \prod_{j=1}^{p-1} (-j) = (-1)^{p-1} (p-1)! \pmod{p}.
+\]
+Whether $p = 2$ (where $(-1)^1 = -1 \equiv 1 \pmod{2}$) or $p$ is odd (where $(-1)^{p-1} = 1$), we obtain $(-1)^{p-1} \equiv 1 \pmod{p}$. Canceling $(p-1)!$, which is invertible modulo $p$, yields $Q \equiv 1 \pmod{p}$. Writing $Q = 1 + tp$ for some $t \in \mathbb{Z}$, we conclude
+\[
+  \binom{N}{p} = \frac{N}{p}(1 + tp) = \frac{N}{p} + tN \equiv \frac{N}{p} \pmod{N}.
+\]
+Since $0 < N/p < N$, this cell is strictly nonzero modulo $N$.
+\end{proof}
+
+\begin{proposition}[Factorial-Period Reduction for Leading Cells]
+\label{prop:pascal-48-period}
+\emph{[Documented proposition; complete self-contained proof]} Let $N \ge 2$ and $1 \le k \le K$ be integers (in the implementation, $K = 48$). Set $r = (N - 1) \bmod K!$. Then
+\begin{equation}
+  \binom{N}{k} \bmod N = \frac{N \cdot \bigl(\binom{r}{k-1} \bmod k\bigr)}{k},
+\end{equation}
+where the right-hand side is an exact integer in $\{0, 1, \dots, N-1\}$.
+\end{proposition}
+
+\begin{proof}
+Since $1 \le k \le K$, the factorial $k! = k \cdot (k-1)!$ divides $K!$. Writing $N - 1 = r + m \cdot K!$ with $m \in \mathbb{Z}_{\ge 0}$, every factor in the falling factorial satisfies $r + mK! - j \equiv r - j \pmod{k!}$ for $0 \le j \le k-2$. Hence
+\[
+  (k-1)!\binom{N-1}{k-1} = \prod_{j=0}^{k-2}(N - 1 - j) \equiv \prod_{j=0}^{k-2}(r - j) = (k-1)!\binom{r}{k-1} \pmod{k \cdot (k-1)!}.
+\]
+(If $r < k - 1$, one factor in the product vanishes, so $\binom{r}{k-1} = 0$ and the congruence still holds.) Dividing both sides and the modulus by $(k-1)!$ yields $\binom{N-1}{k-1} \equiv \binom{r}{k-1} \pmod{k}$.
+
+Let $u = \binom{r}{k-1} \bmod k \in \{0, \dots, k-1\}$, and write $\binom{N-1}{k-1} = qk + u$ for $q \in \mathbb{Z}_{\ge 0}$. Using $k\binom{N}{k} = N\binom{N-1}{k-1} = Nqk + Nu$, we obtain
+\[
+  \binom{N}{k} = Nq + \frac{Nu}{k}.
+\]
+Since $\binom{N}{k}$ and $Nq$ are integers, $Nu/k$ is an integer; since $0 \le u < k$, we have $0 \le Nu/k < N$. Therefore $\binom{N}{k} \bmod N = Nu/k$.
+\end{proof}
+
+\begin{proposition}[{Compression of the $r = 8$ Cyclic Ring to $\mathbb{Z}_N[\sqrt{2}]$}]
+\label{prop:r8-isomorphism}
+\emph{[Documented proposition; complete self-contained proof]} Let $N = 2k + 1 \ge 3$ be odd, and set $s = X - X^3$ in $B = \mathbb{Z}_N[X]/(X^4+1)$. Then:
+\begin{enumerate}
+  \item There is a ring isomorphism $\mathbb{Z}_N[X]/(X^8-1) \cong \mathbb{Z}_N[X]/(X-1) \times \mathbb{Z}_N[X]/(X+1) \times \mathbb{Z}_N[X]/(X^2+1) \times B$.
+  \item The element $s$ satisfies $s^2 = 2$ in $B$, generating a subring $\mathbb{Z}_N[s] \cong \mathbb{Z}_N[\sqrt{2}]$, and $(1+X)^2 = X(2+s)$ in $B$.
+  \item If $N$ is prime, then $(2+s)^k \equiv h_0 + h_1 s \pmod{N}$ in $\mathbb{Z}_N[s]$, where $(h_0, h_1) = \text{\texttt{TARGET8}}[k \bmod 8]$ is given by
+  \[
+    \bigl((1,0),\,(-1,1),\,(1,-1),\,(-1,0),\,(-1,0),\,(1,-1),\,(-1,1),\,(1,0)\bigr).
+  \]
+  \item Conversely, for any odd $N \ge 3$, satisfaction of $(2+s)^k \equiv h_0 + h_1 s \pmod{N}$ implies $2^{(N-1)/2} \equiv \left(\frac{2}{N}\right) \pmod{N}$ and $2^{N-1} \equiv 1 \pmod{N}$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Since $N$ is odd, $2$ is invertible in $\mathbb{Z}_N$. The identities $(X+1)-(X-1)=2$, $(X^2+1)-(X-1)(X+1)=2$, and $(X^4+1)-(X^2-1)(X^2+1)=2$ show that $X-1, X+1, X^2+1, X^4+1$ are pairwise comaximal ideals in $\mathbb{Z}_N[X]$. Because their product is $X^8 - 1$, the Chinese Remainder Theorem yields the claimed decomposition.
+
+(2) In $B$, $X^4 = -1$ and $X^6 = -X^2$. Therefore $s^2 = X^2 - 2X^4 + X^6 = 2$. Because $\{1, X, X^2, X^3\}$ is a free $\mathbb{Z}_N$-basis of $B$, the elements $1$ and $s = X - X^3$ are $\mathbb{Z}_N$-linearly independent, so $\mathbb{Z}_N[s] \cong \mathbb{Z}_N[\sqrt{2}]$. Furthermore, $X(2+s) = 2X + X^2 - X^4 = 1 + 2X + X^2 = (1+X)^2$.
+
+(3) If $N = 2k+1$ is prime, \cref{thm:frobenius-binomial} gives $(1+X)^N \equiv 1 + X^N \pmod{X^4+1, N}$. Using (2), $(1+X)^N = (1+X) X^k (2+s)^k$. Note that $X$ is invertible ($X^{-1} = -X^3$) and $1+X$ is invertible in $B$ since $(1+X)(1-X+X^2-X^3) = 1 - X^4 = 2 \in \mathbb{Z}_N^\times$. Writing $k = 4q + j$ ($j \in \{0,1,2,3\}$) and using $X^4 = -1$:
+\begin{itemize}
+  \item $j=0$: $X^N = (-1)^q X$, so $X^k(1+X) = (-1)^q(1+X) = 1 + X^N$ times $(-1)^q$, giving $(2+s)^k = (-1)^q$.
+  \item $j=1$: $X^N = (-1)^q X^3$; since $(1+X)(-1+s) = -1+X-X^3-X+X^2-X^4 = X^2-X^3$, multiplying by $X$ gives $X(1+X)(-1+s) = X^3+1 = 1+X^3$, yielding $(2+s)^k = (-1)^q(-1+s)$.
+  \item $j=2$: $X^N = (-1)^{q+1} X$; since $(1+X)(1-s) = -X^2+X^3$, multiplying by $X^2$ gives $X^2(1+X)(1-s) = 1-X = 1+X^5$, yielding $(2+s)^k = (-1)^q(1-s)$.
+  \item $j=3$: $X^N = (-1)^{q+1} X^3 = (-1)^q X^{-1}$, so $1+X^N = (-1)^q X^{-1}(1+X)$ (for $q$ even), while $X^k = (-1)^q X^3 = -(-1)^q X^{-1}$, giving $(2+s)^k = -(-1)^q$.
+\end{itemize}
+Checking $q$ even and odd directly produces the $8$-tuple \texttt{TARGET8}$[k \bmod 8]$.
+
+(4) The norm $\mathrm{Nm}(a+bs) = a^2 - 2b^2$ is multiplicative on $\mathbb{Z}_N[s]$ with $\mathrm{Nm}(2+s) = 4 - 2 = 2$. Direct evaluation of $\mathrm{Nm}(h_0 + h_1 s)$ over \texttt{TARGET8} gives $+1$ for $k \equiv 0, 3, 4, 7 \pmod{8}$ (i.e., $N \equiv \pm 1 \pmod{8}$) and $-1$ for $k \equiv 1, 2, 5, 6 \pmod{8}$ (i.e., $N \equiv \pm 3 \pmod{8}$), matching the Jacobi symbol $\left(\frac{2}{N}\right) = (-1)^{(N^2-1)/8}$. Taking norms yields $2^k \equiv \left(\frac{2}{N}\right) \pmod{N}$, and squaring yields $2^{N-1} \equiv 1 \pmod{N}$.
+\end{proof}
+
+\begin{remark}[Empirical Behavior of Layers 2 and 3]
+\label{rem:orbits-empirical}
+\emph{[Experimental evidence]} In an exhaustive scan of odd integers in $[3, 200{,}000]$ ($82{,}016$ odd composites, performed via \texttt{dist/engine.mjs} and \texttt{checks/math.mjs}), Layer~2 ($r=8$) left only $2$ composite survivors ($15{,}841$ and $162{,}401$, both Carmichael numbers), and the combined cascade $r=8 \times R_D$ left $0/82{,}016$ surviving composites and $0$ false rejections of primes. \textbf{This is strictly bounded experimental evidence}, not a proof that no joint pseudoprime exists for $N > 200{,}000$.
+\end{remark}
+
+\begin{remark}[Unformalized Optimization Results]
+\label{rem:pending-proofs}
+\emph{[Documented implementation / pending formalization]} The correctness of the classical APR--CL \cite{apr1983,cohenlenstra1984}, ECPP \cite{goldwasserkilian1999,atkinmorain1993}, AKS \cite{aks2004}, Lucas--Lehmer \cite{lehmer1930}, and LLR \cite{rodseth1994} tests is established in the cited literature. However, several implementation-specific details---namely (a) a self-contained lemma-by-lemma proof of the asymmetric bound and reciprocal-pair non-collision condition in \texttt{phi-opt}, (b) an explicit overflow-margin proof for the single-prime Goldilocks NTT modulo $P_{\mathrm{G}}$, (c) exhaustive verification of edge cases in \texttt{T\_TABLE} up to $t = 245{,}044{,}800$ (e.g., $p = 2, k \ge 3$), and (d) independent coefficient cross-checking of all $1{,}218$ Weber polynomials in $\mathbb{Z}[X]$ against canonical tables---are \emph{not} claimed as proved theorems in this manuscript and are logged in \texttt{paper/\allowbreak supplementary/\allowbreak PENDENCIAS\_\allowbreak MATEMATICAS.md}. Note, however, that the \emph{soundness} of any emitted ECPP certificate is verified independently by \texttt{verify\_ecpp\_cert} regardless of the heuristics used to locate curves or roots.
+\end{remark}
+
+\begin{example}[Representative Verified Cases]
+\label{ex:verified-cases}
+\emph{[Computational result]} In the bundled test suite (\texttt{dist/certs/}), the $2{,}048$-bit prime $2^{2048}-1557$ is certified both by a $71$-step ECPP chain (\texttt{prime\_\allowbreak 2048b\_\allowbreak ecpp.json}, $144{,}334$~B) terminating at a $43$-bit APR--CL base prime and by APR--CL with $t = 2{,}162{,}160$ and $399$ Jacobi sums (\texttt{prime\_\allowbreak 2048b\_\allowbreak aprcl.json}, $41{,}404$~B). The $6{,}002$-digit Mersenne prime $M_{19937} = 2^{19937}-1$ is certified under \texttt{special} (\texttt{prime\_\allowbreak 19937b\_\allowbreak mersenne.json}, $6{,}217$~B).
+\end{example}

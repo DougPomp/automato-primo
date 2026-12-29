@@ -1,0 +1,90 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[english]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,babel}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black!75!blue,
+  citecolor=black!70!green,
+  urlcolor=black!70!blue,
+  pdftitle={Automato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers},
+  pdfauthor={Douglas Pompermayer},
+  pdfsubject={Computational Number Theory, Deterministic Primality Certification, Mathematical Software},
+  pdfkeywords={primality certification, APR-CL, ECPP, Weber class polynomials, cyclotomic rings, Lucas-Lehmer, WebAssembly, Rust, reproducible certificates}
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\figdir}{../figures}
+\newcommand{\tabdir}{../tables}
+\graphicspath{{../figures/}}
+
+\title{\textbf{Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers}\thanks{Portuguese title: \emph{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}. Archived software release: \texttt{v9.0.1} (\href{https://doi.org/10.5281/zenodo.25724652}{doi:10.5281/zenodo.25724652}; concept DOI \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). A Zenodo DOI identifies a persistent software archive and does not constitute peer review or scientific endorsement.}}
+
+\author{
+  Douglas Pompermayer\thanks{Corresponding author. E-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}.}\\
+  \small Independent Researcher\\
+  \small ORCID: \href{https://orcid.org/0009-0005-0398-3895}{0009-0005-0398-3895}\\
+  \small \href{https://github.com/DougPomp/automato-primo}{github.com/DougPomp/automato-primo}
+  \quad$\cdot$\quad
+  \href{https://dougpomp.github.io/automato-primo/}{dougpomp.github.io/automato-primo}
+}
+
+\date{December 28, 2026 \quad (Software release \texttt{v9.0.1})}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document \textbf{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available computational environment for visual exploration and reproducible deterministic primality certification directly inside modern web browsers, without local installation or backend servers. The platform organizes primality analysis into a four-layer cascade separating screening from proof: (i) leading Pascal binomial residues $\binom{N}{k} \bmod N$ ($1 \le k \le 48$) computed via the factorial period $48!$; (ii) cyclic folding onto $r = 8$, compressed to the two-coordinate ring $\mathbb{Z}_N[\sqrt{2}]$; (iii) an orthogonal quadratic ring $R_D$ using Selfridge discriminants with Jacobi symbol $(D/N) = -1$; and (iv) unconditional deterministic certification. Its core engine (\texttt{rust-cyclotomic}) is written in zero-dependency pure Rust and compiled both to native x86\_64 executables and to a single WebAssembly module ($815{,}845$~bytes raw; $455{,}943$~bytes local \texttt{gzip -9}; $18$ exports; no \texttt{SharedArray\-Buffer} or \texttt{COOP}/\allowbreak\texttt{COEP} headers). It integrates four-tier unsigned multiplication (schoolbook, Karatsuba, Bodrato Toom--Cook 3-way, and single-prime Goldilocks NTT modulo $2^{64}-2^{32}+1$), \textbf{APR--CL} with parameter ladder reaching $e(t)^2 = 8{,}278$~bits, \textbf{ECPP} combining $1{,}638$ discriminants ($420$ Hilbert and $1{,}218$ Weber class polynomials compressed in $217{,}628$~bytes) with Stage-1 Montgomery ECM, an asymmetric cyclotomic polynomial prover (\texttt{phi-opt}), and exact special-form provers (\textbf{Lucas--Lehmer}, \textbf{Proth}, \textbf{P\'epin}, and \textbf{R\"odseth LLR}). Every unconditional proof emits a self-contained JSON certificate (\texttt{automato-primo-\allowbreak cert-v1}) independently re-verified client-side against malformed JSON and single-digit tampering across all four schemas. Under \texttt{v9.0.0}/\texttt{v9.0.1} measurements on a single Windows~11 laptop (i7-11800H, $31.7$~GB RAM, \texttt{rustc 1.100.1 --release}), the browser certifies $2^{1024}-105$ in $2.4$~s and $2^{2048}-1557$ in $24.2$~s via $12$-worker APR--CL, $2^{512}-569$ in $2.9$~s via $12$-worker ECPP, and $M_{19937}$ ($6{,}002$~digits) in $2.4$~s, while auditing a $71$-step $2{,}048$-bit ECPP certificate ($144{,}334$~B) in $5.3$~s across $8$ Web Workers ($223.6$~ms natively). Formal proof gaps, single-machine limitations, and metadata discrepancies are documented explicitly.
+\end{abstract}
+
+\noindent\textbf{Keywords:} primality certification; APR--CL; ECPP; Weber class polynomials; cyclotomic rings; Lucas--Lehmer; WebAssembly; Rust; reproducible certificates; mathematical software.
+
+\noindent\textbf{MSC (2020):} 11Y11, 11Y16, 11-04, 68W30.
+
+\input{../sections/01-introduction.tex}
+\input{../sections/02-background.tex}
+\input{../sections/03-notation.tex}
+\input{../sections/04-mathematical-framework.tex}
+\input{../sections/05-existing-results.tex}
+\input{../sections/06-experimental-results.tex}
+\input{../sections/07-discussion.tex}
+\input{../sections/08-limitations.tex}
+\input{../sections/09-conclusion.tex}
+
+\bibliographystyle{plain}
+\bibliography{../references}
+
+\end{document}

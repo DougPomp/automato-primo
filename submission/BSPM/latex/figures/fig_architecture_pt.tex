@@ -1,0 +1,78 @@
+% Diagrama vetorial TikZ em escala de cinza da cascata em 4 camadas (PT-BR)
+\begin{tikzpicture}[
+  font=\small,
+  layer/.style={
+    rectangle, rounded corners=3pt, draw=black, line width=0.8pt,
+    minimum width=10.3cm, minimum height=1.22cm, align=left,
+    inner sep=6pt, text width=9.8cm
+  },
+  l1/.style={layer, fill=black!4, densely dotted},
+  l2/.style={layer, fill=black!10, dashed},
+  l3/.style={layer, fill=black!16, dashdotted},
+  l4/.style={layer, fill=black!24, solid, line width=1.1pt},
+  exitbox/.style={
+    rectangle, rounded corners=2pt, draw=black, line width=0.65pt,
+    fill=white, font=\scriptsize, align=center, inner sep=4pt,
+    minimum width=2.8cm, text width=2.5cm
+  },
+  certbox/.style={
+    rectangle, rounded corners=2pt, draw=black, line width=0.8pt,
+    fill=white, font=\scriptsize, align=center, inner sep=5pt,
+    minimum width=6.8cm
+  },
+  arr/.style={-{Stealth[length=2.4mm]}, line width=0.8pt, black},
+  darr/.style={-{Stealth[length=2.1mm]}, line width=0.7pt, densely dashed, black!80}
+]
+
+\node[l1] (L1) at (0, 0) {
+  \textbf{Camada 1 --- Primeiros Res\'iduos de Pascal ($\bmod\, 48!$)}\\[2pt]
+  {\footnotesize Avalia $\binom{N}{k} \bmod N$ ($1 \le k \le 48$) via $r = (N-1)\bmod 48!$ (\cref{prop:pascal-48-period}).}
+};
+
+\node[l2, below=0.58cm of L1] (L2) {
+  \textbf{Camada 2 --- Anel Prim\'ario $r = 8$ ($\mathbb{Z}_N[\sqrt{2}]$)}\\[2pt]
+  {\footnotesize Testa $(2+\sqrt{2})^{(N-1)/2} \equiv h_0 + h_1\sqrt{2} \pmod{N}$ vs.\ \texttt{TARGET8} (\cref{prop:r8-isomorphism}).}
+};
+
+\node[l3, below=0.58cm of L2] (L3) {
+  \textbf{Camada 3 --- Anel Quadr\'atico Ortogonal $R_D$}\\[2pt]
+  {\footnotesize Selfridge $(D/N)=-1$, $R_D = \mathbb{Z}_N[X]/(X^2 - X + Q)$: testa $X^N \equiv 1 - X$.}
+};
+
+\node[l4, below=0.58cm of L3] (L4) {
+  \textbf{Camada 4 --- Certifica\c{c}\~ao Determin\'istica Incondicional}\\[2pt]
+  {\footnotesize \texttt{phi-opt} ($\Phi_r$) $\;\mid\;$ \texttt{APR--CL} ($e(t)^2 > N$) $\;\mid\;$ \texttt{ECPP} (Hilbert+Weber) $\;\mid\;$ \texttt{Special}}
+};
+
+\node[certbox, below=0.58cm of L4] (CERT) {
+  \textbf{\texttt{automato-primo-cert-v1}}\quad JSON autocontido $\to$ Auditor Independente
+};
+
+\draw[arr] (L1.south) -- node[right, font=\scriptsize] {$48$ c\'elulas nulas} (L2.north);
+\draw[arr] (L2.south) -- node[right, font=\scriptsize] {sil\^encio $(0,0)$} (L3.north);
+\draw[arr] (L3.south) -- node[right, font=\scriptsize] {sil\^encio e n\~ao-quadrado} (L4.north);
+\draw[arr] (L4.south) -- node[right, font=\scriptsize] {emite certificado} (CERT.north);
+
+% Caixas de rejeição posicionadas totalmente à DIREITA (zero sobreposição)
+\node[exitbox, right=0.85cm of L1.east] (R1) {C\'elula n\~ao nula\\$\Rightarrow$ \textbf{Composto}};
+\node[exitbox, right=0.85cm of L2.east] (R2) {Defeito $(u,v) \ne 0$\\$\Rightarrow$ \textbf{Composto}};
+\node[exitbox, right=0.85cm of L3.east] (R3) {Defeito $\ne 0$\\$\Rightarrow$ \textbf{Composto}};
+\node[exitbox, right=0.85cm of L4.east, densely dotted] (R4) {Certificado de prova\\audit\'avel};
+
+\draw[darr] (L1.east) -- (R1.west);
+\draw[darr] (L2.east) -- (R2.west);
+\draw[darr] (L3.east) -- (R3.west);
+\draw[darr] (L4.east) -- (R4.west);
+
+\node[font=\footnotesize\bfseries, above=0.38cm of L1] (IN) {Inteiro candidato \'impar $N \ge 3$ (ap\'os filtro de paridade e primos pequenos)};
+\draw[arr] (IN.south) -- (L1.north);
+
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.75pt]
+  ([xshift=-0.30cm]L1.north west) -- ([xshift=-0.30cm]L3.south west)
+  node[midway, left=7pt, rotate=90, anchor=south, font=\scriptsize\itshape] {Triagem (sem certificado)};
+
+\draw[decorate, decoration={brace, amplitude=5pt, mirror}, line width=0.75pt]
+  ([xshift=-0.30cm]L4.north west) -- ([xshift=-0.30cm]L4.south west)
+  node[midway, left=7pt, rotate=90, anchor=south, font=\scriptsize\bfseries] {Prova};
+
+\end{tikzpicture}

@@ -1,0 +1,91 @@
+% BSPM Submission — Cover Letter (Portuguese Review Copy) — NO digital signature applied on author's behalf
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[brazilian]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  urlcolor=black!70!blue,
+  pdftitle={Carta de Apresentacao — Submissao BSPM (PT)},
+  pdfauthor={Douglas Pompermayer}
+}
+
+\pagestyle{empty}
+\begin{document}
+\emergencystretch=2em
+
+\noindent\textbf{Douglas Pompermayer}\\
+Pesquisador Independente\\
+Louveira, S\~ao Paulo, Brasil\\
+ORCID: \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}\\
+E-mail: \href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}}
+
+\vspace{12pt}
+\noindent\textbf{Data:} 28 de dezembro de 2026 \quad\emph{[Atualizar para a data real do envio]}
+
+\vspace{12pt}
+\noindent Aos Editores-Chefe,\\
+\emph{Boletim da Sociedade Paranaense de Matem\'atica} (BSPM)\\
+Sociedade Paranaense de Matem\'atica / Universidade Estadual de Maring\'a (UEM)\\
+Maring\'a, Paran\'a, Brasil
+
+\vspace{12pt}
+\noindent\textbf{Assunto:} Minuta de Submiss\~ao --- \emph{Research Articles} --- ``Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers''
+
+\vspace{10pt}
+\noindent Prezados Editores-Chefe,
+
+\medskip
+Submeto a minuta do manuscrito intitulado \textbf{``Aut\^omato Primo: An Interactive Computational Environment for Visualization and Reproducible Primality Certification in Web Browsers''} (\emph{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}) para considera\c{c}\~ao na se\c{c}\~ao \textbf{Research Articles} do \emph{Boletim da Sociedade Paranaense de Matem\'atica} (BSPM).
+
+\medskip
+\noindent\textbf{Resumo e Ader\^encia ao Escopo.}
+O manuscrito consolida e documenta o \emph{Aut\^omato Primo} (\texttt{v9.0.1}), um ambiente computacional interativo e de c\'odigo-fonte dispon\'ivel que executa triagem alg\'ebrica visual e certifica\c{c}\~ao determin\'istica incondicional de primalidade (\texttt{phi-opt}, APR--CL, ECPP com Hilbert+Weber e testes de formas especiais) diretamente em navegadores web padr\~ao via motor Rust/WebAssembly sem depend\^encias e Web Workers por troca de mensagens. Cada prova incondicional emite um certificado JSON autocontido (\texttt{automato-primo-cert-v1}) revalidado independentemente no cliente. N\~ao s\~ao feitas alega\c{c}\~oes n\~ao comprovadas de superioridade algor\'itmica ou ineditismo absoluto; fundamentos cl\'assicos, escolhas de engenharia, observa\c{c}\~oes emp\'iricas limitadas, restri\c{c}\~oes de m\'aquina \'unica e sete lacunas formais em aberto s\~ao explicitamente separados.
+
+\medskip
+\noindent\textbf{Editor Sugerido.}
+Em conformidade com as normas do BSPM, indico respeitosamente o \textbf{Prof.\ Daniel Marinho Pellegrino} (Universidade Federal da Para\'iba, Jo\~ao Pessoa, Brasil), cujas \'areas declaradas no Conselho Editorial incluem \emph{Number Theory} e \emph{Discrete Mathematics}, compat\'iveis com o tema deste manuscrito.
+
+\medskip
+\noindent\textbf{Avalia\c{c}\~ao Duplo-Cega e Formata\c{c}\~ao.}
+Forne\c{c}o um PDF anonimizado (\texttt{01\_\allowbreak Manuscript\_\allowbreak Anonymous\_\allowbreak EN.pdf}), sem identificadores do autor nem metadados PDF pessoais, acompanhado de folha de rosto separada (\texttt{04\_\allowbreak Title\_\allowbreak Page.pdf}). Como o arquivo oficial \texttt{sample.zip} (\texttt{BSPMsample.sty}, 2004) entra em conflito com a remo\c{c}\~ao moderna de metadados via \texttt{hyperref} e define \texttt{\textbackslash 2010mathclass} enquanto as normas online citam AMS~2000, a vers\~ao inicial utiliza \texttt{amsart}, refer\^encias \texttt{amsplain} e \texttt{\textbackslash subjclass[2000]} (os quatro c\'odigos s\~ao id\^enticos em MSC 2000, 2010 e 2020). Em caso de aceita\c{c}\~ao, adaptarei prontamente o fonte \LaTeX{} ao modelo desejado pela secretaria editorial.
+
+\medskip
+\noindent\textbf{Divulga\c{c}\~ao de Software Pr\'evio e Similaridade.}
+O software (\texttt{v9.0.1}, 28/12/2026) est\'a arquivado publicamente no Zenodo como \emph{Software} (DOI de vers\~ao: \href{https://doi.org/10.5281/zenodo.25724652}{10.5281/zenodo.25724652}; DOI conceitual: \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}) e hospedado no GitHub (\url{https://github.com/DougPomp/automato-primo}) junto a relat\'orios t\'ecnicos e apresenta\c{c}\~oes. Nenhum desses itens \'e artigo revisado por pares. Como o \emph{Crossref Similarity Check} poder\'a apontar sobreposi\c{c}\~oes leg\'itimas com esses documentos p\'ublicos do pr\'oprio autor, declaro-os aqui de forma transparente.
+
+\medskip
+\noindent\textbf{Declara\c{c}\~ao sobre Submiss\~oes Anteriores \emph{[A\c{C}\~AO NECESS\'ARIA ANTES DO ENVIO]}.}
+H\'a uma submiss\~ao ativa sobre o \emph{Aut\^omato Primo} registrada na revista \emph{Mathematics of Computation} (AMS) sob o identificador oficial \texttt{261228-Pompemayer} (mantido exatamente como atribu\'ido pela revista). Em 29/12/2026 foi enviado e-mail \`a AMS solicitando a corre\c{c}\~ao do sobrenome para \emph{Pompermayer} e autoriza\c{c}\~ao para substituir o documento inicial de $2$ p\'aginas pelo manuscrito completo de $15$ p\'aginas; a resposta editorial permanece pendente. \textbf{N\~ao envie esta carta nem o manuscrito ao BSPM enquanto aquela submiss\~ao anterior na AMS n\~ao estiver formalmente encerrada ou retirada por escrito.} Ap\'os o encerramento, atualize este par\'agrafo confirmando que o texto n\~ao est\'a em avalia\c{c}\~ao em outro peri\'odico.
+
+\medskip
+\noindent\textbf{Declara\c{c}\~ao de Uso de IA (COPE).}
+Conforme as diretrizes do COPE, nenhum sistema de IA \'e listado como autor. Um assistente ag\^entico de IA (Google Antigravity, baseado na fam\'ilia Google Gemini) foi utilizado em tarefas substantivas de apoio documentadas no manuscrito e em \texttt{09\_AI\_Disclosure.txt} (reorganiza\c{c}\~ao estrutural, reda\c{c}\~ao assistida e tradu\c{c}\~ao portugu\^es--ingl\^es, formata\c{c}\~ao \LaTeX{}/TikZ, verifica\c{c}\~ao bibliogr\'afica assistida por API e assist\^encia pr\'evia no c\'odigo). Antes do envio, concluirei a revis\~ao humana integral linha a linha e assumirei plena responsabilidade pelo conte\'udo final.
+
+\medskip
+\noindent\textbf{Materiais Suplementares e Licenciamento.}
+O reposit\'orio complementar e a demonstra\c{c}\~ao interativa est\~ao sob licen\c{c}a \emph{source-available} n\~ao comercial com reserva expl\'icita de direitos patent\'arios (nenhuma licen\c{c}a de patente concedida). Agrade\c{c}o a confirma\c{c}\~ao, durante a avalia\c{c}\~ao/aceita\c{c}\~ao, de que eventual publica\c{c}\~ao sob CC~BY~4.0 e transfer\^encia de direitos autorais restringem-se ao texto do artigo, sem alterar a licen\c{c}a separada do software complementar.
+
+\vspace{16pt}
+\noindent Respeitosamente submetido,
+
+\vspace{20pt}
+\noindent\rule{7cm}{0.4pt}\\
+\textbf{Douglas Pompermayer} \quad\emph{[Assinatura / aprova\c{c}\~ao pendente --- N\~AO assinado digitalmente]}\\
+Pesquisador Independente --- Louveira, S\~ao Paulo, Brasil\\
+\href{mailto:contatoinfomega@gmail.com}{\texttt{contatoinfomega@gmail.com}} \quad$\cdot$\quad \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}
+
+\end{document}

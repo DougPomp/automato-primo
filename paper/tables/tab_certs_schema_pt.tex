@@ -1,0 +1,16 @@
+\begin{table}[ht]
+  \centering
+  \caption{Esquemas de prova e invariantes revalidados independentemente sob \texttt{automato-primo-cert-v1}.}
+  \label{tab:certs-schema}
+  \footnotesize
+  \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{6.0cm}@{}}
+    \toprule
+    \textbf{Esquema} & \textbf{Principais Campos} & \textbf{Invariantes Revalidados} \\
+    \midrule
+    \texttt{ecpp} & \texttt{steps[]}, \texttt{d}, \texttt{m}, \texttt{q}, \texttt{a}, \texttt{b}, \texttt{px}, \texttt{py}, \texttt{base\_prime} & Continuidade $q_i = N_{i+1}$; $q > (N^{1/4}+1)^2$; curva n\~ao singular; $Q = kP$ na curva; $(q-1)Q = -Q$; base $\le 64$b provada por APR--CL. \\
+    \texttt{aprcl} & \texttt{t}, \texttt{e\_bits}, \texttt{lp\_satisfied[]}, \texttt{checks[]} & $e(t)^2 > N$; $\gcd(te(t),N)=1$; cobertura completa de $(p^k,q)$; somas de Jacobi reavaliadas; $l_p=\mathrm{true}$; pot\^encias $N^i \bmod e(t)$ no Passo~5. \\
+    \texttt{phi-opt} & \texttt{r}, \texttt{order\_t}, \texttt{ell}, \texttt{bound\_checks[]}, \texttt{bases[]} & Cota assim\'etrica em $\Phi_r(X)$ irredut\'ivel; aus\^encia de bases duplicadas; congru\^encias polinomiais de pares rec\'iprocos. \\
+    \texttt{special} & \texttt{form}, \texttt{k}, \texttt{exp}, \texttt{witness\_a}, \texttt{lucas\_p} & Correspond\^encia estrutural exata com $N$; primalidade do expoente (Mersenne); reexecu\c{c}\~ao completa de Lucas--Lehmer / Proth / P\'epin / LLR. \\
+    \bottomrule
+  \end{tabular}
+\end{table}

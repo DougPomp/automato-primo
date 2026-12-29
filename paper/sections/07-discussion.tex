@@ -1,0 +1,19 @@
+\section{Discussion}
+\label{sec:discussion}
+
+The empirical results in \cref{sec:experiments} support several narrow, engineering-level observations, which we deliberately separate from broader mathematical conclusions.
+
+\subsection{Observations Supported by Measurements}
+
+\begin{enumerate}
+  \item \textbf{Feasibility of client-side unconditional certification without \texttt{SharedArrayBuffer}:} Using message-passing Web Workers sharing a single compiled \texttt{WebAssembly.Module}, modern browsers can generate unconditional proofs up to $2{,}048$~bits (APR--CL in $24.2$~s on $12$ workers) and $M_{19937}$ ($6{,}002$~digits in $2.4$~s on $1$ worker), and audit a $71$-step $2{,}048$-bit ECPP certificate ($144{,}334$~B) in $5.3$~s across $8$ workers without cross-origin isolation headers or backend servers.
+  \item \textbf{Asymmetry between proving and auditing in ECPP vs.\ APR--CL:} Consistent with classical complexity expectations \cite{atkinmorain1993,cohenlenstra1984}, ECPP yields substantially faster verification than APR--CL at $1{,}024$--$2{,}048$~bits ($223.6$~ms vs.\ $7.57$~s natively at $2{,}048$~bits, a $\approx 33.9\times$ ratio; $5.3$~s vs.\ $43.7$~s across $8$ Wasm workers, $\approx 8.2\times$), even though APR--CL proved $2{,}048$~bits faster than ECPP ($8.54$~s vs.\ $197.8$~s natively).
+  \item \textbf{Value of empirical threshold calibration:} In \texttt{v9.0}, tuning \texttt{NTT\_THRESHOLD} from $160$ to $384$ improved $M_{19937}$ proving by $7.10\times$, and in \texttt{v3} microbenchmarks, keeping schoolbook REDC below $k = 80$ avoided overhead from Karatsuba--Hensel lifting. Similarly, expanding the CM discriminant pool from $420$ Hilbert polynomials to $1{,}638$ Hilbert+Weber polynomials (plus \texttt{EcScratch} and \texttt{MontCtx} polynomial arithmetic) reduced native $1{,}024$-bit ECPP proving from $22.4$~s (\texttt{v8.1.0}) to $5.1$~s (\texttt{v9.0.0}) and enabled $2{,}048$-bit ECPP completion in $197.8$~s.
+  \item \textbf{Importance of negative and contract testing:} Enforcing strict JSON scanning and a $25/25$ Worker$\leftrightarrow$App message-contract test directly caught structural integration bugs that unit tests of pure arithmetic alone would miss.
+\end{enumerate}
+
+\subsection{Qualitative Positioning}
+
+\Cref{tab:related} positions \emph{Aut\^omato Primo} relative to established primality proving tools. This comparison is strictly qualitative and reflects deployment models rather than head-to-head throughput. For world-record ECPP proofs exceeding $10{,}000$ decimal digits, specialized native systems such as \texttt{Primo} remain orders of magnitude more capable. The niche addressed by \emph{Aut\^omato Primo} is self-contained, zero-install browser execution combining visual pedagogy, zero-dependency Rust auditable code, and tamper-evident standalone JSON certificates.
+
+\input{\tabdir/tab_related_en.tex}

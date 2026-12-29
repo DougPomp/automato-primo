@@ -1,0 +1,92 @@
+% BSPM Submission — Portuguese Review Manuscript (1:1 Equivalence, amsart + amsplain)
+\documentclass[11pt,a4paper,reqno]{amsart}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  \usepackage{fontspec}
+  \usepackage{lmodern}
+\fi
+
+\usepackage[brazilian,english]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathreplacing,babel}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black!75!blue,
+  citecolor=black!70!green,
+  urlcolor=black!70!blue,
+  pdftitle={Automato Primo: um ambiente computacional interativo para visualizacao e certificacao reproduzivel de primalidade em navegadores web},
+  pdfauthor={Douglas Pompermayer},
+  pdfsubject={Versao de Revisao em Portugues — BSPM},
+  pdfkeywords={certificacao de primalidade, APR-CL, ECPP, polinomios de classe de Weber, aneis ciclotomicos, Lucas-Lehmer, WebAssembly, Rust, certificados reproduziveis}
+}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Teorema}[section]
+\newtheorem{proposition}[theorem]{Proposi\c{c}\~ao}
+\newtheorem{lemma}[theorem]{Lema}
+\newtheorem{corollary}[theorem]{Corol\'ario}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Defini\c{c}\~ao}
+\newtheorem{example}[theorem]{Exemplo}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Observa\c{c}\~ao}
+
+\newcommand{\figdir}{figures}
+\newcommand{\tabdir}{tables}
+\graphicspath{{figures/}}
+
+\title[Aut\^omato Primo: Certifica\c{c}\~ao de Primalidade em Navegadores]{Aut\^omato Primo: um ambiente computacional interativo para visualiza\c{c}\~ao e certifica\c{c}\~ao reproduz\'ivel de primalidade em navegadores web}
+
+\author[D. Pompermayer]{Douglas Pompermayer}
+\address{Pesquisador Independente, Louveira, S\~ao Paulo, Brasil}
+\email{contatoinfomega@gmail.com}
+\thanks{Vers\~ao em portugu\^es destinada \`a revis\~ao do autor (equival\^encia 1:1 com a vers\~ao principal em ingl\^es). ORCID: \href{https://orcid.org/0009-0005-0398-3895}{https://orcid.org/0009-0005-0398-3895}. Software \texttt{v9.0.1} arquivado em \href{https://doi.org/10.5281/zenodo.25724652}{doi:10.5281/zenodo.25724652} (DOI conceitual \href{https://doi.org/10.5281/zenodo.25724651}{10.5281/zenodo.25724651}). Um DOI do Zenodo identifica um arquivo persistente de software e n\~ao constitui revis\~ao por pares nem endosso cient\'ifico.}
+
+\subjclass[2000]{Primary 11Y11, 11-04; Secondary 11Y16, 68W30}
+\keywords{certifica\c{c}\~ao de primalidade, APR--CL, ECPP, polin\^omios de classe de Weber, an\'eis ciclot\^omicos, Lucas--Lehmer, WebAssembly, Rust, certificados reproduz\'iveis}
+
+\begin{document}
+\emergencystretch=1.5em
+
+\selectlanguage{english}
+\begin{abstract}
+Determining whether a large integer is prime is fundamental in number theory. Unlike probabilistic tests, deterministic primality certification emits an independently checkable proof. We document \emph{Aut\^omato Primo} (\texttt{v9.0.1}), an interactive, source-available environment executing visual screening and unconditional primality certification inside standard web browsers without backend servers. Its zero-dependency Rust core compiles to native binaries and an $815{,}845$-byte WebAssembly module parallelized via Web Workers. The architecture separates three algebraic screening layers from four unconditional provers: a cyclotomic polynomial prover, APR--CL up to $8{,}278$ bits, Hilbert and Weber ECPP using $1{,}638$ discriminants, and special-form tests. Each prover emits a JSON certificate audited client-side. On one Windows~11 laptop, browser workers certify $2^{2048}-1557$ in $24.2$~s via APR--CL and audit a $2{,}048$-bit ECPP certificate in $5.3$~s. Remaining formal gaps and limitations are explicitly documented.
+\end{abstract}
+\selectlanguage{brazilian}
+
+\maketitle
+
+\medskip
+\noindent\begin{small}\textbf{Resumo:} Determinar se um inteiro grande \'e primo \'e um problema fundamental na teoria dos n\'umeros. Diferentemente de testes probabil\'isticos, a certifica\c{c}\~ao determin\'istica de primalidade emite uma prova verific\'avel de forma independente. Documentamos o \emph{Aut\^omato Primo} (\texttt{v9.0.1}), um ambiente interativo e de c\'odigo-fonte dispon\'ivel que executa triagem visual e certifica\c{c}\~ao incondicional de primalidade diretamente em navegadores web padr\~ao, sem servidores de retaguarda. Seu n\'ucleo Rust sem depend\^encias compila para bin\'arios nativos e um m\'odulo WebAssembly de $815.845$~bytes paralelizado via Web Workers. A arquitetura separa tr\^es camadas alg\'ebricas de triagem de quatro provadores incondicionais: um provador polinomial ciclot\^omico, APR--CL at\'e $8.278$ bits, ECPP com Hilbert e Weber ($1.638$ discriminantes) e testes de formas especiais. Cada provador emite um certificado JSON auditado no cliente. Em um \'unico notebook Windows~11, o navegador certifica $2^{2048}-1557$ em $24{,}2$~s via APR--CL e audita um certificado ECPP de $2.048$ bits em $5{,}3$~s. Lacunas formais e limita\c{c}\~oes s\~ao explicitamente documentadas.\end{small}
+\medskip
+
+\input{sections_pt/01-introduction.tex}
+\input{sections_pt/02-background.tex}
+\input{sections_pt/03-notation.tex}
+\input{sections_pt/04-mathematical-framework.tex}
+\input{sections_pt/05-existing-results.tex}
+\input{sections_pt/06-experimental-results.tex}
+\input{sections_pt/07-discussion.tex}
+\input{sections_pt/08-limitations.tex}
+\input{sections_pt/09-conclusion.tex}
+
+\bibliographystyle{amsplain}
+\bibliography{references}
+
+\end{document}

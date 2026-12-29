@@ -1,0 +1,23 @@
+\section{Background and Related Work}
+\label{sec:background}
+
+The certification methods implemented in \emph{Aut\^omato Primo} build directly on established results from computational number theory and systems engineering. We summarize the classical foundations cited throughout this work.
+
+\subsection{Pseudoprimes, Conditional Tests, and Classical Special Forms}
+
+The theory of Lucas sequences and their application to primality testing dates to Lucas's foundational three-part memoir \cite{lucas1878a,lucas1878b,lucas1878c} and Lehmer's extended formulation \cite{lehmer1930}, which underpins the deterministic Lucas--Lehmer test for Mersenne numbers $M_p = 2^p - 1$. For integers of the form $N = k \cdot 2^n - 1$ ($k < 2^n$ odd), R\"odseth \cite{rodseth1994} provided a rigorous refinement of Lucas-sequence starting values (LLR). Deterministic tests for Fermat numbers $2^{2^m}+1$ (historically attributed to P\'epin, 1877) and Proth numbers $k \cdot 2^n + 1$ with $k < 2^n$ (historically attributed to Proth, 1878) are also implemented in the software; primary archival citations for P\'epin (1877) and Proth (1878) remain pending direct facsimiles verification and are therefore documented separately in \ifanonymous the supplementary bibliography-audit note\else \texttt{paper/\allowbreak supplementary/\allowbreak BIBLIOGRAFIA\_\allowbreak VERIFICACAO.md}\fi rather than entered in the verified bibliography.
+
+For general integers, Pomerance, Selfridge, and Wagstaff \cite{psw1980} analyzed the distribution of pseudoprimes up to $25 \cdot 10^9$, while Baillie and Wagstaff \cite{bailliewagstaff1980} examined Lucas pseudoprimes and their interaction with base-$2$ Fermat/strong pseudoprimes. Assuming the Generalized Riemann Hypothesis (GRH), Miller \cite{miller1976} established a deterministic polynomial-time test, and Bach \cite{bach1990} derived explicit witness bounds $a \le 2(\ln N)^2$. Comprehensive treatments of these tests appear in Cohen \cite{cohen1993} and Crandall and Pomerance \cite{crandallpomerance2005}.
+
+\subsection{Unconditional General-Purpose Primality Proving}
+
+Three main families of unconditional deterministic primality proofs are represented in \emph{Aut\^omato Primo}:
+\begin{enumerate}
+  \item \textbf{Cyclotomic Jacobi-sum tests (APR--CL):} Adleman, Pomerance, and Rumely \cite{apr1983} introduced a near-polynomial-time test using higher reciprocity laws, which Cohen and Lenstra \cite{cohenlenstra1984} recast into the practical APR--CL framework using Jacobi sums in cyclotomic rings $\mathbb{Z}_N[\zeta_{p^k}]$.
+  \item \textbf{Elliptic curve primality proving (ECPP):} Goldwasser and Kilian \cite{goldwasserkilian1999} proposed recursive primality certificates based on elliptic curve point orders over $\mathbb{Z}_N$. Atkin and Morain \cite{atkinmorain1993} replaced costly point counting with complex multiplication (CM) using Hilbert class polynomials $H_D(X)$. Smaller class polynomials obtained from Weber modular functions were analyzed by Yui and Zagier \cite{yuizagier1997}, and quasi-linear computation of modular/class polynomials was developed by Enge \cite{enge2009}.
+  \item \textbf{Polynomial-ring congruence tests (AKS and variants):} Agrawal, Kayal, and Saxena \cite{aks2004} proved that primality testing lies in $\mathbf{P}$ via $(X+a)^N \equiv X^N + a \pmod{X^r - 1, N}$. Subsequent work by Lenstra and Pomerance \cite{lenstrapomerance2019} reduced asymptotic complexity using Gaussian periods and sharper combinatorial bounds.
+\end{enumerate}
+
+\subsection{Arithmetic Kernels and WebAssembly Execution}
+
+Practical large-integer certification relies heavily on division-free modular reduction and subquadratic multiplication. Montgomery reduction \cite{montgomery1985} replaces trial division by word-level multiplications modulo a radix power, while Barrett reduction \cite{barrett1987} avoids representation conversions when moduli change or normal-form comparisons are frequent. Above schoolbook and Karatsuba ranges, Bodrato's Toom--Cook 3-way interpolation \cite{bodrato2007} provides balanced evaluation at $\{0, +1, -1, -2, \infty\}$. Finally, WebAssembly \cite{haas2017} enables near-native, sandboxed execution of statically typed systems languages such as Rust directly in web browsers. \ifanonymous The documented software release implementing these components is archived persistently (identifier withheld for double-blind review).\else The documented software release implementing these components is archived in \cite{pompermayer2026zenodo}.\fi
