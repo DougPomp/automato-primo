@@ -41,8 +41,10 @@ documentation, code creation, and research assistance):
    - Research assistance (presenting ideas to help understand, develop,
      create, and iteratively test them over several months).
    [PENDING: exact ChatGPT model version is not confirmed — do not invent
-   a version number — and any additional unconfirmed roles remain pending
-   author confirmation.]
+   a version number; the author reported "GPT 6.3" and mentioned an
+   additional model/tool name whose exact spelling was not reliably
+   understood and remains pending written clarification. Any additional
+   unconfirmed roles also remain pending author confirmation.]
 
 All numerical claims, mathematical proofs, classical attributions,
 bibliographic entries, and editorial disclosures require full line-by-line

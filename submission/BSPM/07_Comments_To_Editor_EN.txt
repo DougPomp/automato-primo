@@ -60,7 +60,9 @@ and the manuscript: (a) Google Gemini (including the Gemini Neon
 orchestrator within Google Antigravity; session-documented editorial tasks
 also include structural reorganization, assisted drafting/translation,
 LaTeX/TikZ typesetting, and API-assisted bibliographic checks); and
-(b) OpenAI ChatGPT (exact model version not confirmed). Any additional
+(b) OpenAI ChatGPT (exact model version not confirmed; author reported
+"GPT 6.3" and mentioned an additional model/tool name awaiting exact
+spelling clarification). Any additional
 unconfirmed roles, full human review, and final approval remain pending
 before submitting.
 
