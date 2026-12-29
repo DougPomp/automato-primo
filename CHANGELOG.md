@@ -2,6 +2,12 @@
 
 Registro histórico baseado nas tags e GitHub Releases reais de [`DougPomp/automato-primo`](https://github.com/DougPomp/automato-primo/releases).
 
+## [v9.0.2] — 2026-12-29
+- **Escopo (documentação acadêmica e licença):** consolidação editorial e bibliográfica sem alteração no código-fonte do motor (`rust-cyclotomic/`, `rust-siqs/`, `dist/`, `serve.mjs`), que permanece idêntico à `v9.0.1`. O DOI de versão existente no Zenodo (`10.5281/zenodo.25724652`) permanece vinculado ao depósito da **`v9.0.1`** (`CITATION.cff` e `.zenodo.json` preservados intactos).
+- **Manuscritos e bibliografia (`paper/` e `submission/BSPM/`):** padronização em `amsart` + `amsplain` + `\subjclass[2020]`, verificação primária de **Proth (1878)** (**25 referências verificadas**; apenas **Pépin 1877** pendente), recompilação dos 9 PDFs e dos 3 pacotes ZIP (`Automato_Primo_Academic_Package.zip`, `11_LaTeX_Source.zip`, `Automato_Primo_BSPM_Review_Package.zip`), mantendo as 7 lacunas formais e pendências de reprodutibilidade explicitamente documentadas.
+- **Licença (`LICENSE`, inglês e português):** Seção 2 esclarecida em ambos os idiomas para reforçar que usos não comerciais são permitidos, uso comercial exige acordo escrito prévio e **citação/atribuição obrigatória a Douglas Pompermayer (*Autômato Primo*) sempre que terceiros utilizarem sua criação**; demais cláusulas (incluindo Seções 1 e 4–7) e `PATENTS.md` preservados sem alteração.
+- **Declarações editoriais consolidadas:** **Google Gemini** (incluindo **Gemini Neon**) e **OpenAI ChatGPT** (relatado e soletrado pelo autor como **`GPT Astra 6.3`**), sem outras ferramentas de IA, incluindo auxílio na redação, documentação, código e pesquisa/testes; pesquisa independente sem financiamento externo; sem conflitos externos nem agradecimentos externos; desejo futuro de patente (sem pedido depositado nem patente concedida; registros/hashes no GitHub não são patente); **AMS descartada** (histórico `261228-Pompemayer` → `261228-Pompermayer` → `Withdrawn` preservado); **nenhuma revista escolhida**, editor e seção indefinidos, titularidade do artigo mantida pelo autor (sem cessão presumida). Leitura integral do manuscrito atualizado e aprovação da declaração de autoria permanecem pendentes.
+
 ## [v9.0.1] — 2026-12-28
 - **Commit / tag:** `58604632d6e81039046b1f65dd00e2ca5aafa53f` (release sem binários anexados; binários `.exe` permanecem na `v9.0.0`).
 - **Correções web:** restaurado o handler `aprcl_finalized` em `dist/app.mjs` (`09022ed`) para evitar travamento da execução APR-CL em `99%`.
