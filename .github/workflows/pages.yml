@@ -37,6 +37,8 @@ jobs:
           cp -r dist/. _site/
           cp Apresentacao_Automato_Primo.pdf _site/Apresentacao_Automato_Primo.pdf
           cp Apresentacao_Foco_Automato_Primo.pdf _site/Apresentacao_Foco_Automato_Primo.pdf
+          cp paper/pt-BR/Automato_Primo_PT.pdf _site/Automato_Primo_PT.pdf
+          cp paper/en/Automato_Primo_EN.pdf _site/Automato_Primo_EN.pdf
           cp artefatos/apresentacao_automato_primo.html _site/apresentacao.html
           cp artefatos/apresentacao_foco_automato_primo.html _site/apresentacao-automato.html
           cp artefatos/capturas_interface/*.png _site/capturas_interface/
