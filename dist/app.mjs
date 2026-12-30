@@ -280,6 +280,116 @@ function detectSpecialFormClient(n) {
   return null;
 }
 
+function isPlainIntegerInput(rawText) {
+  return /^\s*[-−]?[\d.\s]+$/.test(String(rawText ?? ''));
+}
+
+function groupDigitsWithDots(digits) {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function applyPlainIntegerMask(el) {
+  const val = el.value;
+  const m = /^(\s*)([-−]?)([\d.\s]+)$/.exec(val);
+  if (!m) return;
+  const rawDigits = m[3].replace(/[^\d]/g, '');
+  if (!rawDigits) return;
+  const sign = m[2] ? '-' : '';
+  const formatted = sign + groupDigitsWithDots(rawDigits);
+  if (formatted === val) return;
+
+  const sel = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+  const before = val.slice(0, sel);
+  const digitsBefore = before.replace(/[^\d]/g, '').length;
+  el.value = formatted;
+
+  let newPos = 0;
+  if (digitsBefore === 0 && sign && /^[-−]/.test(before.trimStart())) {
+    newPos = 1;
+  } else if (digitsBefore > 0) {
+    let seen = 0;
+    for (let i = 0; i < formatted.length; i += 1) {
+      if (formatted[i] >= '0' && formatted[i] <= '9') {
+        seen += 1;
+        if (seen === digitsBefore) { newPos = i + 1; break; }
+      }
+    }
+    if (seen < digitsBefore) newPos = formatted.length;
+  }
+  try { el.setSelectionRange(newPos, newPos); } catch {}
+}
+
+function detectCompactPowerForm(n) {
+  if (typeof n !== 'bigint' || n <= 0n) return null;
+  const bits = n.toString(2).length;
+  const dec = n.toString();
+  if (dec.length < 15 && bits < 50) return null;
+
+  // 1. Exact power of 2
+  if ((n & (n - 1n)) === 0n) {
+    return `2^${bits - 1}`;
+  }
+  // 2. Near power of 2: 2^b - hi or 2^(b-1) + lo (offset <= 1e9)
+  const MAX_OFF = 1_000_000_000n;
+  if (bits <= MAX_EXPR_BITS) {
+    const hiPow = 1n << BigInt(bits);
+    const hi = hiPow - n;
+    if (hi > 0n && hi <= MAX_OFF) return `2^${bits} - ${hi}`;
+    const loPow = 1n << BigInt(bits - 1);
+    const lo = n - loPow;
+    if (lo > 0n && lo <= MAX_OFF) return `2^${bits - 1} + ${lo}`;
+  }
+  // 3. Exact or near power of 10 (m >= 15, |c| <= 1e9)
+  const exp = dec.length - 1;
+  if (exp >= 15) {
+    const p10Lo = 10n ** BigInt(exp);
+    const lo10 = n - p10Lo;
+    if (lo10 === 0n) return `10^${exp}`;
+    if (lo10 > 0n && lo10 <= MAX_OFF) return `10^${exp} + ${lo10}`;
+    const p10Hi = p10Lo * 10n;
+    const hi10 = p10Hi - n;
+    if (hi10 > 0n && hi10 <= MAX_OFF) return `10^${exp + 1} - ${hi10}`;
+  }
+  // 4. Exact Proth / LLR compact form: k * 2^m ± 1 (k <= 1e6, m >= 32)
+  const MAX_K = 1_000_000n;
+  const countTrailingZeros = (v) => {
+    const bin = v.toString(2);
+    const idx = bin.lastIndexOf('1');
+    return idx === -1 ? 0 : bin.length - 1 - idx;
+  };
+  const nm1 = n - 1n;
+  if (nm1 > 0n) {
+    const tz = countTrailingZeros(nm1);
+    if (tz >= 32) {
+      const k = nm1 >> BigInt(tz);
+      if (k >= 1n && k <= MAX_K) return `${k}*2^${tz} + 1`;
+    }
+  }
+  const np1 = n + 1n;
+  const tzL = countTrailingZeros(np1);
+  if (tzL >= 32) {
+    const k = np1 >> BigInt(tzL);
+    if (k >= 1n && k <= MAX_K) return `${k}*2^${tzL} - 1`;
+  }
+  return null;
+}
+
+function formatMagnitudePreview(n) {
+  const abs = n < 0n ? -n : n;
+  const s = abs.toString();
+  if (s.length < 10) return null;
+  const exp = s.length - 1;
+  const mant = `${s[0]},${s.slice(1, 3).padEnd(2, '0')}`;
+  const head = s.slice(0, 15);
+  const log2Approx = Math.log2(Number(head)) + (s.length - head.length) * Math.LOG2E * Math.LN10;
+  const pow2Str = Number.isFinite(log2Approx)
+    ? (Math.abs(log2Approx - Math.round(log2Approx)) < 0.08
+      ? integers.format(Math.round(log2Approx))
+      : log2Approx.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }))
+    : integers.format(abs.toString(2).length);
+  return `≈ ${n < 0n ? '−' : ''}${mant} × 10^${integers.format(exp)} (≈ 2^${pow2Str})`;
+}
+
 function updateExprPreview() {
   const el = $('expr-preview');
   if (!el) return;
@@ -287,26 +397,65 @@ function updateExprPreview() {
   const hasExprOps = /[+*×^()]/.test(rawText) || /[-−]/.test(rawText.replace(/^\s*[-−+]/, ''));
   try {
     const n = parseMathExpr(rawText);
-    const bits = n > 0n ? n.toString(2).length : 0;
-    const digits = (n < 0n ? -n : n).toString().length;
+    const abs = n < 0n ? -n : n;
+    const bits = abs > 0n ? abs.toString(2).length : 0;
+    const digits = abs.toString().length;
     const spec = detectSpecialFormClient(n);
-    if (!hasExprOps && bits < 64 && !spec) {
+    if (!hasExprOps && digits < 10 && bits < 64 && !spec) {
       el.hidden = true;
       el.classList.remove('is-special');
+      el.textContent = '';
       return;
     }
-    const baseMsg = `= ${integers.format(bits)} bits · ${integers.format(digits)} ${digits === 1 ? 'dígito' : 'dígitos'}`;
+    const parts = [`= ${integers.format(bits)} bits`, `${integers.format(digits)} ${digits === 1 ? 'dígito' : 'dígitos'}`];
+    const mag = formatMagnitudePreview(n);
+    if (mag) parts.push(mag);
+    let baseMsg = parts.join(' · ');
     if (spec) {
-      el.textContent = `${baseMsg} · Forma especial detectada: ${spec.label} — recomendamos o método "Formas Especiais (Rust Wasm)".`;
+      baseMsg += ` · Forma especial: ${spec.label} — recomendamos "Formas Especiais (Rust Wasm)".`;
       el.classList.add('is-special');
     } else {
-      el.textContent = baseMsg;
       el.classList.remove('is-special');
+    }
+
+    el.replaceChildren();
+    const span = document.createElement('span');
+    span.textContent = baseMsg;
+    el.appendChild(span);
+
+    const compactExpr = !hasExprOps ? detectCompactPowerForm(n) : null;
+    if (compactExpr) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'expr-toggle-btn';
+      btn.textContent = `Compactar: ${compactExpr}`;
+      btn.addEventListener('click', () => {
+        input.value = compactExpr;
+        clearError();
+        try { syncPresets(n.toString()); } catch {}
+        updateExprPreview();
+        updateHint();
+      });
+      el.appendChild(btn);
+    } else if (hasExprOps && digits <= 2000 && abs > 0n) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'expr-toggle-btn';
+      btn.textContent = 'Ver dígitos completos';
+      btn.addEventListener('click', () => {
+        input.value = formatN(n.toString());
+        clearError();
+        try { syncPresets(n.toString()); } catch {}
+        updateExprPreview();
+        updateHint();
+      });
+      el.appendChild(btn);
     }
     el.hidden = false;
   } catch {
     el.hidden = true;
     el.classList.remove('is-special');
+    el.textContent = '';
   }
 }
 
@@ -1835,10 +1984,30 @@ form.addEventListener('submit', event => {
   else startPrimality();
 });
 input.addEventListener('input', () => {
+  applyPlainIntegerMask(input);
   clearError();
   try { syncPresets(parseInteger(input.value)); } catch { syncPresets(null); }
   updateExprPreview();
   updateHint();
+});
+input.addEventListener('paste', () => {
+  queueMicrotask(() => {
+    const raw = input.value.trim();
+    if (!isPlainIntegerInput(raw)) return;
+    const digits = raw.replace(/[^\d]/g, '');
+    if (digits.length < 25) return;
+    try {
+      const n = parseMathExpr(raw);
+      const compact = detectCompactPowerForm(n);
+      if (compact) {
+        input.value = compact;
+        clearError();
+        syncPresets(n.toString());
+        updateExprPreview();
+        updateHint();
+      }
+    } catch {}
+  });
 });
 methodSelect.addEventListener('change', updateHint);
 $('lab-skip-anim').addEventListener('click', () => { if (lastLabResult) finalizePrimality(lastLabResult); });
@@ -2778,6 +2947,219 @@ $('shor-form').addEventListener('submit', event => {
 window.addEventListener('resize', () => {
   if (!$('view-shor').hidden && lastShorVisual) drawShorVisual(lastShorVisual);
 });
+
+/* ==================== MÍDIA, BOAS-VINDAS & MANUSCRITO CIENTÍFICO ==================== */
+function fmtMediaTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '00:00';
+  const s = Math.floor(sec);
+  const mm = Math.floor(s / 60);
+  const ss = s % 60;
+  return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
+function initMediaSuite() {
+  const audio = $('site-audio');
+  const video = $('site-video');
+  const miniBar = $('audio-mini-bar');
+  const topAudioBtn = $('top-audio-btn');
+  const topAudioIcon = $('top-audio-icon');
+  const topAudioLabel = $('top-audio-label');
+  const miniToggle = $('mini-audio-toggle');
+  const miniIcon = $('mini-audio-icon');
+  const miniTime = $('mini-audio-time');
+  const miniSeek = $('mini-audio-seek');
+  const miniMute = $('mini-audio-mute');
+  const miniVolIcon = $('mini-audio-vol-icon');
+  const miniClose = $('mini-audio-close');
+  const welcomeBanner = $('welcome-audio-banner');
+
+  const WELCOME_KEY = 'ap_welcome_dismissed';
+  const dismissWelcome = () => {
+    if (welcomeBanner) welcomeBanner.hidden = true;
+    try { sessionStorage.setItem(WELCOME_KEY, '1'); } catch {}
+  };
+  try {
+    if (sessionStorage.getItem(WELCOME_KEY) === '1' && welcomeBanner) {
+      welcomeBanner.hidden = true;
+    }
+  } catch {}
+
+  const syncAudioUi = () => {
+    if (!audio) return;
+    const playing = !audio.paused && !audio.ended;
+    topAudioBtn?.classList.toggle('is-playing', playing);
+    topAudioIcon?.setAttribute('href', playing ? '#i-pause' : '#i-headphones');
+    miniIcon?.setAttribute('href', playing ? '#i-pause' : '#i-play');
+    miniVolIcon?.setAttribute('href', audio.muted ? '#i-volume-mute' : '#i-volume');
+    const cur = audio.currentTime || 0;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 1151;
+    if (topAudioLabel) {
+      topAudioLabel.textContent = playing ? fmtMediaTime(cur) : 'Áudio';
+    }
+    if (miniTime) {
+      miniTime.textContent = `${fmtMediaTime(cur)} / ${fmtMediaTime(dur)}`;
+    }
+    if (miniSeek && !miniSeek.dataset.dragging) {
+      miniSeek.value = String(Math.round((cur / dur) * 1000));
+    }
+  };
+
+  const playAudio = () => {
+    if (!audio) return;
+    if (video && !video.paused) video.pause();
+    if (miniBar) miniBar.hidden = false;
+    const p = audio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        if (miniBar) miniBar.hidden = false;
+        syncAudioUi();
+      });
+    }
+    syncAudioUi();
+  };
+
+  const toggleAudio = () => {
+    if (!audio) return;
+    if (audio.paused || audio.ended) playAudio();
+    else { audio.pause(); syncAudioUi(); }
+  };
+
+  topAudioBtn?.addEventListener('click', toggleAudio);
+  miniToggle?.addEventListener('click', toggleAudio);
+  miniMute?.addEventListener('click', () => {
+    if (!audio) return;
+    audio.muted = !audio.muted;
+    syncAudioUi();
+  });
+  miniClose?.addEventListener('click', () => {
+    if (audio) audio.pause();
+    if (miniBar) miniBar.hidden = true;
+    syncAudioUi();
+  });
+  miniSeek?.addEventListener('pointerdown', () => { miniSeek.dataset.dragging = '1'; });
+  miniSeek?.addEventListener('pointerup', () => { delete miniSeek.dataset.dragging; });
+  miniSeek?.addEventListener('input', () => {
+    if (!audio) return;
+    const dur = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 1151;
+    audio.currentTime = (Number(miniSeek.value) / 1000) * dur;
+    syncAudioUi();
+  });
+  audio?.addEventListener('play', syncAudioUi);
+  audio?.addEventListener('pause', syncAudioUi);
+  audio?.addEventListener('timeupdate', syncAudioUi);
+  audio?.addEventListener('loadedmetadata', syncAudioUi);
+  audio?.addEventListener('ended', syncAudioUi);
+
+  video?.addEventListener('play', () => {
+    if (audio && !audio.paused) audio.pause();
+  });
+
+  // Generic close/backdrop handling for media dialogs
+  const bindDialogBackdrop = (dlg) => {
+    if (!dlg) return;
+    dlg.addEventListener('click', event => {
+      if (event.target !== dlg) return;
+      const b = dlg.getBoundingClientRect();
+      if (event.clientX < b.left || event.clientX > b.right || event.clientY < b.top || event.clientY > b.bottom) {
+        dlg.close();
+      }
+    });
+  };
+  document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dlg = $(btn.dataset.closeDialog);
+      if (dlg?.open) dlg.close();
+    });
+  });
+
+  const videoDlg = $('media-video-dialog');
+  const pdfDlg = $('media-pdf-dialog');
+  const imgDlg = $('media-img-dialog');
+  const msDlg = $('media-manuscript-dialog');
+  [videoDlg, pdfDlg, imgDlg, msDlg].forEach(bindDialogBackdrop);
+
+  const openVideoDialog = (autoplay = false) => {
+    if (audio && !audio.paused) audio.pause();
+    if (videoDlg && !videoDlg.open) videoDlg.showModal();
+    if (autoplay && video) {
+      const p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    }
+  };
+  videoDlg?.addEventListener('close', () => {
+    if (video && !video.paused) video.pause();
+  });
+  $('open-video')?.addEventListener('click', () => openVideoDialog(false));
+
+  const pdfFrame = $('site-pdf-frame');
+  pdfDlg?.addEventListener('close', () => {
+    pdfFrame?.removeAttribute('src');
+  });
+  $('open-pdf')?.addEventListener('click', () => {
+    if (pdfFrame && !pdfFrame.getAttribute('src')) {
+      pdfFrame.setAttribute('src', pdfFrame.dataset.src);
+    }
+    if (pdfDlg && !pdfDlg.open) pdfDlg.showModal();
+  });
+
+  const infoImg = $('site-infographic-img');
+  const zoomBtn = $('img-zoom-toggle');
+  const toggleZoom = () => {
+    if (!infoImg) return;
+    const zoomed = infoImg.classList.toggle('is-zoomed');
+    if (zoomBtn) zoomBtn.textContent = zoomed ? 'Ajustar' : 'Zoom 100%';
+  };
+  zoomBtn?.addEventListener('click', toggleZoom);
+  infoImg?.addEventListener('click', toggleZoom);
+  $('open-infographic')?.addEventListener('click', () => {
+    if (imgDlg && !imgDlg.open) imgDlg.showModal();
+  });
+
+  const msFrame = $('site-manuscript-frame');
+  const msPtBtn = $('ms-lang-pt');
+  const msEnBtn = $('ms-lang-en');
+  const msOpenTab = $('ms-open-tab');
+  const msDownload = $('ms-download');
+  let msLang = 'pt';
+  const setMsLang = (lang, loadFrame = true) => {
+    msLang = lang === 'en' ? 'en' : 'pt';
+    const url = msLang === 'en' ? msFrame?.dataset.srcEn : msFrame?.dataset.srcPt;
+    const file = msLang === 'en' ? 'Automato_Primo_EN.pdf' : 'Automato_Primo_PT.pdf';
+    msPtBtn?.classList.toggle('is-active', msLang === 'pt');
+    msEnBtn?.classList.toggle('is-active', msLang === 'en');
+    if (msOpenTab && url) msOpenTab.setAttribute('href', url);
+    if (msDownload && url) {
+      msDownload.setAttribute('href', url);
+      msDownload.setAttribute('download', file);
+    }
+    if (loadFrame && msFrame && url && msFrame.getAttribute('src') !== url) {
+      msFrame.setAttribute('src', url);
+    }
+  };
+  msPtBtn?.addEventListener('click', () => setMsLang('pt', true));
+  msEnBtn?.addEventListener('click', () => setMsLang('en', true));
+  msDlg?.addEventListener('close', () => {
+    msFrame?.removeAttribute('src');
+  });
+  const openManuscript = () => {
+    setMsLang(msLang, true);
+    if (msDlg && !msDlg.open) msDlg.showModal();
+  };
+  $('open-manuscript')?.addEventListener('click', openManuscript);
+
+  $('welcome-play-audio')?.addEventListener('click', () => {
+    dismissWelcome();
+    playAudio();
+  });
+  $('welcome-open-video')?.addEventListener('click', () => {
+    dismissWelcome();
+    openVideoDialog(true);
+  });
+  $('welcome-open-manuscript')?.addEventListener('click', openManuscript);
+  $('welcome-dismiss')?.addEventListener('click', dismissWelcome);
+}
+
+initMediaSuite();
 
 /* ==================== MODAL DE AJUDA & LOOP PRINCIPAL ==================== */
 const help = $('help');

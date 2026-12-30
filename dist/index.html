@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
   <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, certifique primos até 1.024+ bits via APR-CL/ECPP em Rust WebAssembly, audite certificados JSON e teste RSA &amp; Shor com WebGPU.">
   <title>Autômato Primo · Primalidade, Certificação Wasm &amp; Shor</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=19">
+  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -29,6 +29,16 @@
  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.4-2"/></symbol>
  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 16c2.5 0 2.5-10 5-10s2.5 12 5 12 2.5-14 5-14 2.5 12 5 12"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="4" width="4.5" height="16" rx="1" fill="currentColor" stroke="none"/></symbol>
+ <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="7" rx="1.5"/><rect x="17" y="13" width="4" height="7" rx="1.5"/></symbol>
+ <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="13.5" height="13" rx="2"/><path d="m16 10 5.5-3v10L16 14z"/></symbol>
+ <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M14 2.5H6a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8.5z"/><path d="M14 2.5v6h6M8 14h8M8 17.5h5"/></symbol>
+ <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M9 7h7M9 11h7"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19.5h16"/></symbol>
+ <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 3h7v7m0-7L10 14M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></symbol>
+ <symbol id="i-volume" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4"/></symbol>
+ <symbol id="i-volume-mute" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6m0-6-5 6"/></symbol>
 </svg>
 
 <header class="topbar">
@@ -39,6 +49,24 @@
   </a>
 
   <div class="top-right">
+   <div class="top-media-bar" role="group" aria-label="Mídia e manuscrito">
+    <button type="button" id="top-audio-btn" class="media-audio-pill" title="Ouvir explicação em áudio (Deep Dive · 19 min)" aria-label="Ouvir explicação em áudio">
+     <svg class="ic sm"><use id="top-audio-icon" href="#i-headphones"/></svg>
+     <span id="top-audio-label">Áudio</span>
+    </button>
+    <button type="button" id="open-video" class="icon-circle" title="Vídeo explicativo (11 min)" aria-label="Assistir vídeo explicativo de 11 minutos">
+     <svg class="ic sm"><use href="#i-video"/></svg>
+    </button>
+    <button type="button" id="open-pdf" class="icon-circle" title="Slides Triagem Algébrica (PDF)" aria-label="Ver ou baixar slides Triagem Algébrica em PDF">
+     <svg class="ic sm"><use href="#i-pdf"/></svg>
+    </button>
+    <button type="button" id="open-infographic" class="icon-circle" title="Infográfico Arquitetura Wasm" aria-label="Ver infográfico da arquitetura WebAssembly">
+     <svg class="ic sm"><use href="#i-image"/></svg>
+    </button>
+    <button type="button" id="open-manuscript" class="icon-circle is-academic" title="Manuscrito Científico (PT-BR / EN)" aria-label="Abrir manuscrito científico em português ou inglês">
+     <svg class="ic sm"><use href="#i-book"/></svg>
+    </button>
+   </div>
    <div class="local-status" id="hw-status" title="Execução local no navegador"><span></span><b id="hw-status-text">Execução local</b></div>
    <button type="button" id="open-help" class="help-circle" aria-label="Como funciona e fundamentos científicos" title="Ajuda científica">?</button>
   </div>
@@ -60,6 +88,33 @@
 </header>
 
 <main class="wrap" id="inicio">
+ <section id="welcome-audio-banner" class="panel welcome-banner" aria-label="Boas-vindas e materiais guiados">
+  <div class="welcome-copy">
+   <span class="welcome-badge" aria-hidden="true"><svg class="ic sm"><use href="#i-headphones"/></svg></span>
+   <div>
+    <strong>Bem-vindo ao Autômato Primo</strong>
+    <p>Ouça a explicação guiada (Deep Dive) enquanto explora as animações, veja o vídeo explicativo de 11 min ou acesse direto o manuscrito científico.</p>
+   </div>
+  </div>
+  <div class="welcome-actions">
+   <button type="button" id="welcome-play-audio" class="welcome-btn-primary">
+    <svg class="ic sm"><use href="#i-play"/></svg>
+    <span>Ouvir explicação</span>
+   </button>
+   <button type="button" id="welcome-open-video" class="welcome-btn-secondary">
+    <svg class="ic sm"><use href="#i-video"/></svg>
+    <span>Vídeo (11 min)</span>
+   </button>
+   <button type="button" id="welcome-open-manuscript" class="welcome-btn-academic">
+    <svg class="ic sm"><use href="#i-book"/></svg>
+    <span>Manuscrito (PT / EN)</span>
+   </button>
+   <button type="button" id="welcome-dismiss" class="welcome-close" aria-label="Fechar aviso de boas-vindas" title="Agora não">
+    <svg class="ic sm"><use href="#i-x"/></svg>
+   </button>
+  </div>
+ </section>
+
  <!-- ==================== ABA 1: COMO FUNCIONA ==================== -->
  <div id="view-tour">
   <section class="panel tour-hero" aria-labelledby="tour-title">
@@ -212,7 +267,7 @@
       <div class="phenom-head"><b class="mono">M₃₁</b><span class="tag-ok">31b · Φᵣ</span></div>
       <small>2³¹ − 1 · Prova incondicional phi-opt em Wasm.</small>
      </button>
-     <button type="button" data-example="115792089237316195423570985008687907853269984665640564039457584007913129639747" data-method="ecpp" class="phenom-card">
+     <button type="button" data-example="2^256 - 189" data-method="ecpp" class="phenom-card">
       <div class="phenom-head"><b class="mono">2²⁵⁶ − 189</b><span class="tag-ok">256b · ECPP</span></div>
       <small>Curvas CM (Hilbert + Weber) gerando certificado JSON.</small>
      </button>
@@ -220,7 +275,7 @@
       <div class="phenom-head"><b class="mono">2⁵¹² − 569</b><span class="tag-ok">512b · ECPP</span></div>
       <small>Cadeia Atkin–Morain com curvas CM em Rust Wasm.</small>
      </button>
-     <button type="button" data-example="179769313486231590772930519078902473361797697894230657273430081157732675805500963132708477322407536021120113879871393357658789768814416622492847430639474124377767893424865485276302219601246094119453082952085005768838150682342462881473913110540827237163350510684586298239947245938479716304835356329624224137111" data-method="aprcl" class="phenom-card">
+     <button type="button" data-example="2^1024 - 105" data-method="aprcl" class="phenom-card">
       <div class="phenom-head"><b class="mono">2¹⁰²⁴ − 105</b><span class="tag-ok">1.024b · APR-CL</span></div>
       <small>Somas de Jacobi em Rust Wasm direto no browser.</small>
      </button>
@@ -453,7 +508,7 @@
  </div>
 </main>
 
-<footer class="wrap foot"><span>Autômato Primo · <a href="./Apresentacao_Foco_Automato_Primo.pdf" target="_blank" rel="noopener">Slides Autômato Primo (PDF)</a> · <a href="./apresentacao-automato.html" target="_blank" rel="noopener">Slides Autômato Primo (Web)</a> · <a href="./Apresentacao_Automato_Primo.pdf" target="_blank" rel="noopener">Slides Gerais (PDF)</a> · <a href="./apresentacao.html" target="_blank" rel="noopener">Slides Gerais (Web)</a> · <a href="https://github.com/DougPomp/automato-primo" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/LICENSE" target="_blank" rel="noopener">Licença</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/PATENTS.md" target="_blank" rel="noopener">Patentes</a></span><span>© 2026 Douglas Pompermayer · Uso Não-Comercial · Direitos de Patente Reservados</span></footer>
+<footer class="wrap foot"><span>Autômato Primo · <a href="./Automato_Primo_PT.pdf" target="_blank" rel="noopener">Manuscrito (PT-BR)</a> · <a href="./Automato_Primo_EN.pdf" target="_blank" rel="noopener">Manuscript (EN)</a> · <a href="./media/Triagem_Algebrica_Automato_Primo.pdf" target="_blank" rel="noopener">Triagem Algébrica (PDF)</a> · <a href="./Apresentacao_Foco_Automato_Primo.pdf" target="_blank" rel="noopener">Slides Autômato Primo (PDF)</a> · <a href="./apresentacao-automato.html" target="_blank" rel="noopener">Slides Autômato Primo (Web)</a> · <a href="./Apresentacao_Automato_Primo.pdf" target="_blank" rel="noopener">Slides Gerais (PDF)</a> · <a href="./apresentacao.html" target="_blank" rel="noopener">Slides Gerais (Web)</a> · <a href="https://github.com/DougPomp/automato-primo" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/LICENSE" target="_blank" rel="noopener">Licença</a> · <a href="https://github.com/DougPomp/automato-primo/blob/main/PATENTS.md" target="_blank" rel="noopener">Patentes</a></span><span>© 2026 Douglas Pompermayer · Uso Não-Comercial · Direitos de Patente Reservados</span></footer>
 
 <dialog id="help" aria-labelledby="help-title"><div class="dialog-inner"><div class="section-title"><svg class="ic accent"><use href="#i-help"/></svg><h2 id="help-title">Como funciona</h2><button type="button" id="close-help" aria-label="Fechar"><svg class="ic"><use href="#i-x"/></svg></button></div>
 <h3>O que as células mostram?</h3><p>Cada célula exibe o resto de um coeficiente da linha de Pascal ao dividir pelo número testado. Para um primo, todos os restos internos são zero. Em um composto, a primeira célula ativa tem como índice o menor fator primo e como valor o outro fator — em 35, a célula 5 contém 7. Como o painel mostra até as 48 primeiras células, compostos cujo menor fator primo seja maior que 48 aparecem com todas as 48 células visíveis em zero.</p>
@@ -463,9 +518,93 @@
 <h3>Certificação Incondicional Rust Wasm (APR-CL, ECPP, Formas Especiais &amp; Auditor JSON)</h3><p>O motor <strong>rust-cyclotomic</strong> (zero dependências, 797 KB em WebAssembly puro) executa diretamente no navegador provas determinísticas sem depender da GRH: <strong>APR-CL</strong> (Somas de Jacobi em ℤ_N[ζ_{p^k}] até 8.192 bits), <strong>ECPP</strong> (1.638 discriminantes: 420 Hilbert + 1.218 Weber), <strong>Formas Especiais</strong> (Mersenne, Proth, Pépin e LLR com Toom-3 + Goldilocks NTT) e <strong>phi-opt</strong> (cota assimétrica em Φᵣ). Todo primo certificado gera um arquivo JSON auditável localmente pelo <strong>Auditor Independente (--verify)</strong>; qualquer adulteração de 1 único dígito é imediatamente rejeitada.</p>
 <h3>O que muda com a Hipótese de Riemann Generalizada (GRH)?</h3><p>Sob a <strong>Hipótese de Riemann Generalizada (GRH)</strong>, o teorema explícito de <strong>Miller–Bach</strong> garante que todo número composto possui uma testemunha prima forte menor ou igual a <strong>2(ln N)²</strong>. O modo <strong>Miller–Bach · GRH (2026)</strong> testa todas essas bases sem sorteio.</p>
 <p>Todos os cálculos rodam neste navegador. Você pode interromper um teste a qualquer momento.</p></div></dialog>
+<audio id="site-audio" preload="none" src="./media/deep-dive-automato-primo.m4a"></audio>
+<aside id="audio-mini-bar" class="audio-mini-bar" hidden aria-label="Player de áudio Deep Dive">
+ <div class="audio-mini-top">
+  <button type="button" id="mini-audio-toggle" class="mini-play-btn" aria-label="Reproduzir ou pausar áudio">
+   <svg class="ic sm"><use id="mini-audio-icon" href="#i-play"/></svg>
+  </button>
+  <div class="audio-mini-info">
+   <strong>Deep Dive · Autômato Primo</strong>
+   <span id="mini-audio-time" class="mono">00:00 / 19:11</span>
+  </div>
+  <button type="button" id="mini-audio-mute" class="mini-icon-btn" aria-label="Silenciar ou ativar som" title="Som">
+   <svg class="ic sm"><use id="mini-audio-vol-icon" href="#i-volume"/></svg>
+  </button>
+  <button type="button" id="mini-audio-close" class="mini-icon-btn" aria-label="Fechar player de áudio" title="Fechar">
+   <svg class="ic sm"><use href="#i-x"/></svg>
+  </button>
+ </div>
+ <input id="mini-audio-seek" class="mini-seek" type="range" min="0" max="1000" value="0" aria-label="Progresso do áudio">
+ <p class="audio-mini-note">Áudio gerado via NotebookLM · Software não comercial (<a href="https://github.com/DougPomp/automato-primo/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>) · RSA forte não é quebrado no navegador.</p>
+</aside>
+
+<dialog id="media-video-dialog" class="media-dialog media-dialog-video" aria-labelledby="video-dialog-title">
+ <div class="media-dialog-head">
+  <div class="section-title"><svg class="ic accent"><use href="#i-video"/></svg><h2 id="video-dialog-title">Vídeo Explicativo (11 min)</h2></div>
+  <div class="media-dialog-actions">
+   <a class="cert-btn media-link-btn" href="./media/video-automato-primo.mp4" download="Automato_Primo_Video_Explicativo.mp4"><svg class="ic sm"><use href="#i-download"/></svg><span>Baixar MP4</span></a>
+   <button type="button" data-close-dialog="media-video-dialog" class="dialog-close-btn" aria-label="Fechar vídeo"><svg class="ic sm"><use href="#i-x"/></svg></button>
+  </div>
+ </div>
+ <div class="media-video-body">
+  <video id="site-video" controls playsinline preload="none" poster="./media/video-poster.webp" src="./media/video-automato-primo.mp4"></video>
+ </div>
+ <p class="media-dialog-note">Vídeo explicativo completo (11 min 31 s · 720p) sobre a fita de Pascal, anéis concêntricos e certificação determinística do Autômato Primo. Hospedado localmente, sem YouTube.</p>
+</dialog>
+
+<dialog id="media-pdf-dialog" class="media-dialog media-dialog-wide" aria-labelledby="pdf-dialog-title">
+ <div class="media-dialog-head">
+  <div class="section-title"><svg class="ic accent"><use href="#i-pdf"/></svg><h2 id="pdf-dialog-title">Triagem Algébrica do Autômato Primo (Slides PDF)</h2></div>
+  <div class="media-dialog-actions">
+   <a class="cert-btn media-link-btn" href="./media/Triagem_Algebrica_Automato_Primo.pdf" target="_blank" rel="noopener"><svg class="ic sm"><use href="#i-external"/></svg><span>Abrir aba</span></a>
+   <a class="cert-btn media-link-btn" href="./media/Triagem_Algebrica_Automato_Primo.pdf" download="Triagem_Algebrica_do_Automato_Primo.pdf"><svg class="ic sm"><use href="#i-download"/></svg><span>Baixar PDF</span></a>
+   <button type="button" data-close-dialog="media-pdf-dialog" class="dialog-close-btn" aria-label="Fechar PDF"><svg class="ic sm"><use href="#i-x"/></svg></button>
+  </div>
+ </div>
+ <div class="media-frame-wrap">
+  <iframe id="site-pdf-frame" data-src="./media/Triagem_Algebrica_Automato_Primo.pdf" title="Slides Triagem Algébrica do Autômato Primo"></iframe>
+ </div>
+ <p class="media-dialog-note">Slides didáticos gerados via NotebookLM (11 págs., 2,9 MB). <strong>Slides 6 e 11 revisados</strong> conforme a Proposição 5.4 de <code>paper/</code> (<code>k = (N − 1)/2</code>, 8 pares <code>TARGET8</code> e “Unconditional Proof”).</p>
+</dialog>
+
+<dialog id="media-img-dialog" class="media-dialog media-dialog-xl" aria-labelledby="img-dialog-title">
+ <div class="media-dialog-head">
+  <div class="section-title"><svg class="ic accent"><use href="#i-image"/></svg><h2 id="img-dialog-title">Infográfico · Fluxo WebAssembly (v9.0.1)</h2></div>
+  <div class="media-dialog-actions">
+   <button type="button" id="img-zoom-toggle" class="cert-btn">Zoom 100%</button>
+   <a class="cert-btn media-link-btn" href="./media/infografico-wasm.webp" download="Automato_Primo_Infografico_Wasm.webp"><svg class="ic sm"><use href="#i-download"/></svg><span>Baixar</span></a>
+   <button type="button" data-close-dialog="media-img-dialog" class="dialog-close-btn" aria-label="Fechar infográfico"><svg class="ic sm"><use href="#i-x"/></svg></button>
+  </div>
+ </div>
+ <div class="media-img-wrap" id="media-img-wrap">
+  <img id="site-infographic-img" src="./media/infografico-wasm.webp" loading="lazy" alt="Fluxo de execução sem servidor do Autômato Primo via WebAssembly (v9.0.1)">
+ </div>
+ <p class="media-dialog-note">Infográfico ilustrativo gerado via NotebookLM (2000×1125 WebP · 238 KB). Clique na imagem ou no botão acima para alternar o zoom.</p>
+</dialog>
+
+<dialog id="media-manuscript-dialog" class="media-dialog media-dialog-wide" aria-labelledby="ms-dialog-title">
+ <div class="media-dialog-head">
+  <div class="section-title"><svg class="ic accent"><use href="#i-book"/></svg><h2 id="ms-dialog-title">Manuscrito Científico (Preliminar · v9.0.2)</h2></div>
+  <div class="media-dialog-actions">
+   <div class="ms-lang-switch" role="group" aria-label="Idioma do manuscrito">
+    <button type="button" id="ms-lang-pt" class="preset-pill is-active">Português</button>
+    <button type="button" id="ms-lang-en" class="preset-pill">English</button>
+   </div>
+   <a id="ms-open-tab" class="cert-btn media-link-btn" href="./Automato_Primo_PT.pdf" target="_blank" rel="noopener"><svg class="ic sm"><use href="#i-external"/></svg><span>Abrir aba</span></a>
+   <a id="ms-download" class="cert-btn media-link-btn" href="./Automato_Primo_PT.pdf" download="Automato_Primo_PT.pdf"><svg class="ic sm"><use href="#i-download"/></svg><span>Baixar PDF</span></a>
+   <button type="button" data-close-dialog="media-manuscript-dialog" class="dialog-close-btn" aria-label="Fechar manuscrito"><svg class="ic sm"><use href="#i-x"/></svg></button>
+  </div>
+ </div>
+ <div class="media-frame-wrap">
+  <iframe id="site-manuscript-frame" data-src-pt="./Automato_Primo_PT.pdf" data-src-en="./Automato_Primo_EN.pdf" title="Manuscrito Científico do Autômato Primo"></iframe>
+ </div>
+ <p class="media-dialog-note">Manuscrito científico preliminar (<strong>ainda não revisado por pares</strong>) · Douglas Pompermayer · ORCID <a href="https://orcid.org/0009-0005-0398-3895" target="_blank" rel="noopener">0009-0005-0398-3895</a> · Software DOI <a href="https://doi.org/10.5281/zenodo.25724652" target="_blank" rel="noopener">10.5281/zenodo.25724652</a>.</p>
+</dialog>
+
 <div id="num-tooltip" class="num-tooltip" role="tooltip" hidden>
  <div class="num-tooltip-head"><span id="num-tooltip-meta" class="mono"></span><button type="button" id="num-tooltip-copy" class="num-tooltip-copy">Copiar</button></div>
  <div id="num-tooltip-val" class="num-tooltip-val mono"></div>
 </div>
 <noscript>Ative o JavaScript para executar o Autômato Primo neste navegador.</noscript>
-<script type="module" src="./app.mjs?v=26"></script></body></html>
+<script type="module" src="./app.mjs?v=28"></script></body></html>
