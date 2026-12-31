@@ -1,10 +1,76 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0d1010">
-  <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, certifique primos até 1.024+ bits via APR-CL/ECPP em Rust WebAssembly, audite certificados JSON e teste RSA &amp; Shor com WebGPU.">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1010">
   <title>Autômato Primo · Primalidade, Certificação Wasm &amp; Shor</title>
-  <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=21">
+  <meta name="description" content="Explore como o Autômato Primo dobra a linha de Pascal em anéis fechados, certifique primos até 2.048+ bits via APR-CL e ECPP em Rust WebAssembly, audite certificados JSON e teste RSA &amp; Shor com WebGPU.">
+  <meta name="author" content="Douglas Pompermayer">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="keywords" content="Autômato Primo, primalidade determinística, números primos, APR-CL, ECPP, AKS, anéis ciclotômicos, triângulo de Pascal, WebAssembly, Rust, WebGPU, algoritmo de Shor, RSA, certificados de primalidade, Douglas Pompermayer">
+  <link rel="canonical" href="https://dougpomp.github.io/automato-primo/">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <!-- Open Graph (WhatsApp, LinkedIn, Facebook, Discord, Slack) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Autômato Primo">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:url" content="https://dougpomp.github.io/automato-primo/">
+  <meta property="og:title" content="Autômato Primo · Primalidade Determinística em WebAssembly &amp; Shor">
+  <meta property="og:description" content="Dobre a linha de Pascal em anéis fechados, certifique primos até 2.048+ bits com APR-CL e ECPP em Rust WebAssembly (zero servidor), audite certificados JSON e explore RSA &amp; Shor com WebGPU.">
+  <meta property="og:image" content="https://dougpomp.github.io/automato-primo/og-card.jpg">
+  <meta property="og:image:secure_url" content="https://dougpomp.github.io/automato-primo/og-card.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Autômato Primo: certificação determinística de primalidade e órbitas em anéis fechados rodando em Rust WebAssembly e WebGPU direto no navegador.">
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:url" content="https://dougpomp.github.io/automato-primo/">
+  <meta name="twitter:title" content="Autômato Primo · Primalidade Determinística em WebAssembly &amp; Shor">
+  <meta name="twitter:description" content="Certificação determinística de primalidade (APR-CL, ECPP, anéis ciclotômicos) em Rust WebAssembly, auditoria de certificados JSON e laboratório RSA &amp; Shor com WebGPU.">
+  <meta name="twitter:image" content="https://dougpomp.github.io/automato-primo/og-card.jpg">
+  <meta name="twitter:image:alt" content="Autômato Primo: certificação determinística de primalidade em Rust WebAssembly e WebGPU.">
+
+  <!-- Dados estruturados Schema.org -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Autômato Primo",
+    "alternateName": "APR",
+    "applicationCategory": "ScientificApplication",
+    "applicationSubCategory": "Number Theory & Primality Certification",
+    "operatingSystem": "Web Browser (WebAssembly, WebGPU)",
+    "url": "https://dougpomp.github.io/automato-primo/",
+    "image": "https://dougpomp.github.io/automato-primo/og-card.jpg",
+    "softwareVersion": "9.0.2",
+    "inLanguage": ["pt-BR", "en"],
+    "isAccessibleForFree": true,
+    "description": "Ambiente computacional interativo para visualização de anéis e órbitas de Frobenius, certificação determinística de primalidade (APR-CL, ECPP, phi-opt, Formas Especiais) em Rust WebAssembly sem servidor, auditoria independente de certificados JSON e laboratório RSA & Shor com WebGPU.",
+    "codeRepository": "https://github.com/DougPomp/automato-primo",
+    "license": "https://github.com/DougPomp/automato-primo/blob/main/LICENSE",
+    "identifier": "https://doi.org/10.5281/zenodo.25724652",
+    "author": {
+      "@type": "Person",
+      "name": "Douglas Pompermayer",
+      "url": "https://orcid.org/0009-0005-0398-3895",
+      "identifier": "https://orcid.org/0009-0005-0398-3895"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "BRL"
+    }
+  }
+  </script>
+
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
